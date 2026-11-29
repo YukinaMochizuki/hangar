@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+
+// A project's quota tiles: what is left beside each limit, and the part of
+// the limit the tenant's other projects hold hatched on its bar.
+
+import { create } from "@bufbuild/protobuf";
+import { LimitsSchema, UsageSchema } from "@hangar/api/hangar/tenancy/v1alpha1/plan_pb";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { computeTiles, leftOf, QuotaTiles } from "@/components/quota";
+
+afterEach(cleanup);
+
+// A new project of a tenant whose plan is 10 machines, 12 vCPU, 48 GiB and
+// 400 GiB, the other projects holding 4, 7, 10 GiB and 160 GiB of it.
+const plan = create(LimitsSchema, { machines: 10, cpu: "12", memory: "48Gi", disk: "400Gi" });
+const none = create(UsageSchema, {});
+const left = create(LimitsSchema, { machines: 6, cpu: "5", memory: "38Gi", disk: "240Gi" });
+
+describe("a project's quota tiles", () => {
+  it("say what is left and how much of the limit the tenant's other projects hold", () => {
+    const [machines, , memory] = computeTiles(plan, none, left);
+    expect(memory).toMatchObject({ used: 0, limit: 48, left: 38 });
+    expect(leftOf(memory)).toMatchObject({ taken: 10, notes: ["38 GiB left · shared", "38 left", ""] });
+    expect(leftOf(memory)!.title).toBe("This project may add 38 GiB more of its 48 GiB: its tenant's other projects use part of the plan they share with it.");
+    expect(leftOf(machines)).toMatchObject({ taken: 4, notes: ["6 left · shared", "6 left", ""] });
+  });
+
+  it("hatch nothing where the project's own limit is all that holds it", () => {
+    const own = create(LimitsSchema, { memory: "16Gi" });
+    const [, , memory] = computeTiles(own, create(UsageSchema, { memory: "4Gi" }), create(LimitsSchema, { memory: "12Gi" }));
+    expect(leftOf(memory)).toEqual({ taken: 0, notes: ["12 GiB left", "12 left", ""], title: "This project may add 12 GiB more." });
+  });
+
+  it("hatch what the tenant's other projects keep from a project's own limit, and say nothing untrue of it", () => {
+    // Own 16 GiB, 4 used; the plan's 48 GiB leaves 4, the other projects holding 40.
+    const [, , memory] = computeTiles(create(LimitsSchema, { memory: "16Gi" }), create(UsageSchema, { memory: "4Gi" }), create(LimitsSchema, { memory: "4Gi" }));
+    const l = leftOf(memory)!;
+    expect(l.taken).toBe(8);
+    expect(l.notes[0]).toBe("4 GiB left · shared");
+    expect(l.title).toBe("This project may add 4 GiB more of its 16 GiB: its tenant's other projects use part of the plan they share with it.");
+  });
+
+  it("say what is left on a pool tile while within the plan, unhatched, and keep the pool's own note past it", () => {
+    const tiles = computeTiles(plan, none, left);
+    render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, ceilingGi: 20, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24 }} />);
+    expect(document.body.textContent).toContain("38 GiB left");
+    expect(document.body.textContent).not.toContain("38 GiB left · shared");
+    expect(screen.getByText("5 left")).toBeTruthy();
+    // Machines and disk are plain tiles: two hatches, none on the pool tiles.
+    expect(screen.getAllByTestId("meter-taken")).toHaveLength(2);
+    cleanup();
+    render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, ceilingGi: 51, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24, slowedPercent: 12 }} />);
+    expect(document.body.textContent).toContain("3 GiB over plan · shared");
+    expect(document.body.textContent).not.toContain("38 GiB left");
+    expect(document.body.textContent).toContain("slowed 12%");
+    expect(document.body.textContent).not.toContain("5 left");
+    cleanup();
+    render(<QuotaTiles tiles={computeTiles(plan, none, create(LimitsSchema, { memory: "0" }))} loading={false} pool={{ planGi: 48, ceilingGi: 40, capGi: 96 }} />);
+    expect(screen.getByText("0 GiB left").className).toContain("text-fail");
+  });
+
+  it("say nothing of what is left without status.available, as a tenant's Overview has none", () => {
+    for (const t of computeTiles(plan, none)) expect(leftOf(t)).toBeUndefined();
+    render(<QuotaTiles tiles={computeTiles(plan, none)} loading={false} />);
+    expect(document.body.textContent).not.toContain("left");
+    expect(screen.queryByTestId("meter-taken")).toBeNull();
+  });
+
+  it("draw the note and the hatched part, which turns the bar amber with little left and red with none", () => {
+    render(<QuotaTiles tiles={computeTiles(plan, none, left)} loading={false} />);
+    expect(document.body.textContent).toContain("38 GiB left · shared");
+    const taken = screen.getAllByTestId("meter-taken");
+    expect(taken).toHaveLength(4);
+    // Memory: 10 of 48 GiB.
+    expect(parseFloat(taken[2].style.width)).toBeCloseTo((10 / 48) * 100, 1);
+    cleanup();
+    const full = create(LimitsSchema, { machines: 1, cpu: "0", memory: "38Gi", disk: "240Gi" });
+    render(<QuotaTiles tiles={computeTiles(plan, none, full)} loading={false} />);
+    const bars = [...document.querySelectorAll("[data-testid=meter-taken]")].map((t) => t.previousElementSibling!.className);
+    expect(bars[0]).toContain("bg-pending");
+    expect(bars[1]).toContain("bg-fail");
+    expect(screen.getByText("0 left · shared").className).toContain("text-fail");
+  });
+});

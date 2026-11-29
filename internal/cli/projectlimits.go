@@ -74,8 +74,10 @@ func (a *app) projectLimitsCmd() *cobra.Command {
 
 OWN is what the project's spec.limits sets, set with ` + "`hangar project set-limits`" + `;
 PLAN is the tenant's plan's, shown only to whoever may read the tenant; IN
-EFFECT is the smaller of the two, and USAGE what the project holds. An empty
-cell is no limit. The plan alone limits projects, domains and machine calls.`,
+EFFECT is the smaller of the two, and USAGE what the project holds. AVAILABLE
+is what it may still add: what IN EFFECT leaves it, or less where the
+tenant's other projects hold part of the plan. An empty cell is no limit.
+The plan alone limits projects, domains and machine calls.`,
 		Args: args(0, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if output != "" && output != "json" && output != "yaml" {
@@ -131,10 +133,10 @@ func (a *app) limitsProject(args []string, c *Context) (string, error) {
 }
 
 func printProjectLimits(w io.Writer, output string, p *tenancyv1alpha1.Project, plan *tenancyv1alpha1.Limits) error {
-	own, effect, usage := p.GetSpec().GetLimits(), p.GetStatus().GetLimits(), p.GetStatus().GetUsage()
+	own, effect, usage, avail := p.GetSpec().GetLimits(), p.GetStatus().GetLimits(), p.GetStatus().GetUsage(), p.GetStatus().GetAvailable()
 	if output == "json" || output == "yaml" {
 		doc := map[string]any{"project": p.GetMetadata().GetName(), "tenant": p.GetSpec().GetTenant()}
-		for key, m := range map[string]proto.Message{"own": own, "plan": plan, "inEffect": effect, "usage": usage} {
+		for key, m := range map[string]proto.Message{"own": own, "plan": plan, "inEffect": effect, "usage": usage, "available": avail} {
 			if key == "plan" && plan == nil {
 				continue
 			}
@@ -167,13 +169,13 @@ func printProjectLimits(w io.Writer, output string, p *tenancyv1alpha1.Project, 
 		return err
 	}
 	tw := tabwriter.NewWriter(w, 0, 4, 3, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "LIMIT\tOWN\tPLAN\tIN EFFECT\tUSAGE")
+	_, _ = fmt.Fprintln(tw, "LIMIT\tOWN\tPLAN\tIN EFFECT\tUSAGE\tAVAILABLE")
 	for _, n := range projectLimitNames {
 		planCell := limitText(plan, n)
 		if plan == nil {
 			planCell = "?"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", limitFlag(n), dash(limitText(own, n)), dash(planCell), dash(limitText(effect, n)), limitText(usage, n))
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", limitFlag(n), dash(limitText(own, n)), dash(planCell), dash(limitText(effect, n)), limitText(usage, n), dash(limitText(avail, n)))
 	}
 	if err := tw.Flush(); err != nil {
 		return err

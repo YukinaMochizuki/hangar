@@ -680,3 +680,175 @@ func TestUsageIsReported(t *testing.T) {
 		return ts.GetUsage().GetNetworks() == 1 && ps.GetUsage().GetNetworks() == 1
 	})
 }
+
+// TestAvailable: what a project may still add is the smaller of what its own
+// limits and its tenant's plan leave, the tenant's counting every project.
+func TestAvailable(t *testing.T) {
+	t.Parallel()
+	gi := int64(quantity.GiB)
+	limits := func(l *tenancyv1alpha1.Limits) limitSet {
+		ls, err := parseLimits(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ls
+	}
+	held := func(cpu, memory, ceiling, machines int64) amounts {
+		var a amounts
+		a[dimCPU], a[dimMemory], a[dimMemoryCeiling], a[dimMachines] = cpu, memory, ceiling, machines
+		return a
+	}
+	for _, tc := range []struct {
+		name         string
+		plan, own    *tenancyv1alpha1.Limits
+		tenant, proj amounts
+		cpuPercent   int64
+		want         *tenancyv1alpha1.Limits
+	}{{
+		name:   "no own limits: other projects' use comes off the plan",
+		plan:   &tenancyv1alpha1.Limits{Memory: proto.String("48Gi"), Machines: proto.Int32(10), Projects: proto.Int32(5)},
+		tenant: held(0, 10*gi, 10*gi, 4),
+		want:   &tenancyv1alpha1.Limits{Memory: proto.String("38Gi"), Machines: proto.Int32(6)},
+	}, {
+		name:   "own limits tighter",
+		plan:   &tenancyv1alpha1.Limits{Memory: proto.String("48Gi")},
+		own:    &tenancyv1alpha1.Limits{Memory: proto.String("16Gi")},
+		tenant: held(0, 34*gi, 34*gi, 0),
+		proj:   held(0, 4*gi, 4*gi, 0),
+		want:   &tenancyv1alpha1.Limits{Memory: proto.String("12Gi")},
+	}, {
+		name:   "the tenant tighter than the project's own room",
+		plan:   &tenancyv1alpha1.Limits{Cpu: proto.String("12")},
+		own:    &tenancyv1alpha1.Limits{Cpu: proto.String("4")},
+		tenant: held(11000, 0, 0, 0),
+		proj:   held(2000, 0, 0, 0),
+		want:   &tenancyv1alpha1.Limits{Cpu: proto.String("1")},
+	}, {
+		name:       "a CPU pool's percent",
+		plan:       &tenancyv1alpha1.Limits{Cpu: proto.String("4"), CpuLimitPercent: proto.Int32(200)},
+		tenant:     held(6500, 0, 0, 0),
+		cpuPercent: 200,
+		want:       &tenancyv1alpha1.Limits{Cpu: proto.String("1500m")},
+	}, {
+		name:   "a memory pool: the ceiling leaves less than the reservations",
+		plan:   &tenancyv1alpha1.Limits{Memory: proto.String("8Gi"), MemoryLimitPercent: proto.Int32(200)},
+		tenant: held(0, 3*gi, 14*gi, 0),
+		want:   &tenancyv1alpha1.Limits{Memory: proto.String("2Gi")},
+	}, {
+		name:   "past a lowered limit, none",
+		plan:   &tenancyv1alpha1.Limits{Machines: proto.Int32(2)},
+		tenant: held(0, 0, 0, 3),
+		want:   &tenancyv1alpha1.Limits{Machines: proto.Int32(0)},
+	}, {
+		name: "no limit at all",
+		want: &tenancyv1alpha1.Limits{},
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := limits(tc.plan)
+			got := available(plan, limits(tc.own), tc.tenant, tc.proj, max(tc.cpuPercent, 100), plan.memoryLimitPercent()).proto()
+			if !proto.Equal(got, tc.want) {
+				t.Errorf("available = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestAvailableCountsOtherProjects runs the controllers: a project's
+// status.available shrinks when another project of its tenant grows, and
+// admission lets the project add exactly that much.
+func TestAvailableCountsOtherProjects(t *testing.T) {
+	t.Parallel()
+	s, _, user := runningWith(t, func(c *Config) { c.DisableControllers = false })
+	setDefaultPlan(t, s, &tenancyv1alpha1.Limits{Machines: proto.Int32(3), Projects: proto.Int32(5)})
+	if _, err := s.backend(registry.Project).Apply(user, &tenancyv1alpha1.Project{
+		Metadata: &metav1.ObjectMeta{Name: "api"}, Spec: &tenancyv1alpha1.ProjectSpec{Tenant: "acme"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	other := ctr("a1")
+	other.Metadata.Project = "api"
+	if _, err := s.backend(registry.Container).Apply(user, other); err != nil {
+		t.Fatal(err)
+	}
+	waitUsage(t, s, user, "web's room after api's machine", func(_ *tenancyv1alpha1.TenantStatus, ps *tenancyv1alpha1.ProjectStatus) bool {
+		return ps.GetUsage().GetMachines() == 0 && ps.GetLimits().GetMachines() == 3 && ps.GetAvailable().GetMachines() == 2
+	})
+	for _, name := range []string{"c1", "c2"} {
+		if _, err := s.backend(registry.Container).Apply(user, ctr(name)); err != nil {
+			t.Fatalf("%s, within what web had available: %v", name, err)
+		}
+	}
+	_, err := s.backend(registry.Container).Apply(user, ctr("c3"))
+	wantExhausted(t, err, "machines limit is 3", "a machine past what web had available")
+	waitUsage(t, s, user, "web with none left", func(_ *tenancyv1alpha1.TenantStatus, ps *tenancyv1alpha1.ProjectStatus) bool {
+		return ps.GetAvailable() != nil && ps.GetAvailable().Machines != nil && ps.GetAvailable().GetMachines() == 0
+	})
+}
+
+// TestAvailableInPools runs the controllers for a tenant in a CPU pool and a
+// memory pool: status.available counts the plan's percents as admission
+// does, which then admits exactly that much.
+func TestAvailableInPools(t *testing.T) {
+	t.Parallel()
+	s, _, user := runningWith(t, func(c *Config) { c.DisableControllers = false })
+	setDefaultPlan(t, s, &tenancyv1alpha1.Limits{
+		Cpu: proto.String("2"), CpuLimitPercent: proto.Int32(200), Memory: proto.String("4Gi"), MemoryLimitPercent: proto.Int32(200), Projects: proto.Int32(5),
+	})
+	if _, err := s.backend(registry.Project).Apply(user, &tenancyv1alpha1.Project{
+		Metadata: &metav1.ObjectMeta{Name: "api"}, Spec: &tenancyv1alpha1.ProjectSpec{Tenant: "acme"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Shared: 1 GiB of its 6 GiB reserved, so the ceiling of 8 GiB, not the
+	// 4 GiB of reservations, is what holds web's memory.
+	other := quotaCtr("a1", "1", "6Gi", "")
+	other.Metadata.Project = "api"
+	other.Spec.Resources.MemoryReserved = "1Gi"
+	if _, err := s.backend(registry.Container).Apply(user, other); err != nil {
+		t.Fatal(err)
+	}
+	waitUsage(t, s, user, "web's room in the pools", func(_ *tenancyv1alpha1.TenantStatus, ps *tenancyv1alpha1.ProjectStatus) bool {
+		return ps.GetAvailable().GetCpu() == "3" && ps.GetAvailable().GetMemory() == "2Gi"
+	})
+	if _, err := s.backend(registry.Container).Apply(user, quotaCtr("c1", "3", "2Gi", "")); err != nil {
+		t.Fatalf("all web had available: %v", err)
+	}
+	_, err := s.backend(registry.Container).Apply(user, quotaCtr("c2", "1", "256Mi", ""))
+	wantExhausted(t, err, "quota exceeded", "past what web had available")
+}
+
+// TestNoneAvailableWithoutAPlan: a tenant whose Plan is gone may create
+// nothing, and its projects' status.available says so.
+func TestNoneAvailableWithoutAPlan(t *testing.T) {
+	t.Parallel()
+	s, _, user := runningWith(t, func(c *Config) { c.DisableControllers = false })
+	setDefaultPlan(t, s, &tenancyv1alpha1.Limits{Machines: proto.Int32(3)})
+	waitUsage(t, s, user, "web's room under its plan", func(_ *tenancyv1alpha1.TenantStatus, ps *tenancyv1alpha1.ProjectStatus) bool {
+		return ps.GetAvailable().GetMachines() == 3
+	})
+	// Past admission, which keeps a tenant from naming a plan that does not exist.
+	tn := getTenant(t, s, "acme")
+	if tn.Spec == nil {
+		tn.Spec = &tenancyv1alpha1.TenantSpec{}
+	}
+	tn.Spec.Plan = "gone"
+	data, err := encode(tn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := store.Key{Kind: "Tenant", Name: "acme"}
+	o, err := s.store.Get(context.Background(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.Update(context.Background(), key, data, o.Revision); err != nil {
+		t.Fatal(err)
+	}
+	waitUsage(t, s, user, "web with nothing available", func(_ *tenancyv1alpha1.TenantStatus, ps *tenancyv1alpha1.ProjectStatus) bool {
+		a := ps.GetAvailable()
+		return a != nil && a.Machines != nil && a.GetMachines() == 0 && a.GetMemory() == "0" && a.GetCpu() == "0" && a.Projects == nil
+	})
+	if _, err := s.backend(registry.Container).Apply(user, ctr("c1")); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a machine with no plan: %v, want failed precondition", err)
+	}
+}

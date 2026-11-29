@@ -294,6 +294,26 @@ function Legend({ current }: { current: boolean }) {
 }
 
 /**
+ * The scale's left end on a project's Overview, longest first: what the
+ * project's machines use, and what the other projects' use and reserve, as
+ * the project's tiles count reservations; undefined while no other project
+ * has a machine in the pool.
+ */
+function projectScale(o: PoolOccupancy, segments: Segment[], project: string): string[] | undefined {
+  const rest = o.entries.filter((e) => e.project !== project);
+  if (!o.other && rest.length === 0) return undefined;
+  const here = segments.filter((s) => s.key !== "other").reduce((sum, s) => sum + s.lengthGi, 0);
+  const inUse = segments.find((s) => s.key === "other")?.lengthGi ?? 0;
+  const reserved = (o.other?.reservedGi ?? 0) + rest.reduce((sum, e) => sum + e.reservedGi, 0);
+  return [
+    `${gib(here)} this project · other projects ${gib(inUse)} in use, ${gib(reserved)} reserved`,
+    `${gib(here)} here · others ${gib(inUse)} in use, ${gib(reserved)} reserved`,
+    `${gib(here)} here · others ${gib(inUse)}`,
+    gib(here + inUse),
+  ];
+}
+
+/**
  * The legend, the strip and its card, for a pool's occupancy; project set,
  * that project's machines named and the rest muted. Not current, the strip
  * is dimmed and the legend says so. linked, the machine open in the CPU
@@ -367,6 +387,7 @@ export function PoolStrip({
   const used = segments.reduce((sum, s) => sum + s.lengthGi, 0);
   const freeGi = Math.max(0, occupancy.sizeGi - used);
   const full = freeGi < fullBelowGi;
+  const scale = project ? projectScale(occupancy, all, project) : undefined;
 
   const handlers = (s: Segment) => ({
     onPointerEnter: (ev: React.PointerEvent) => ev.pointerType === "mouse" && !pinned && setOpen(s.key),
@@ -405,7 +426,9 @@ export function PoolStrip({
                 <SegmentLabel name={s.e.name} mark={markOf(s.e)} onDark={onDark} />
               ) : s.group ? (
                 <span className="w-full truncate text-center leading-[14px]">+{s.group.length}</span>
-              ) : null;
+              ) : (
+                <span className="hidden w-full truncate leading-[14px] text-foreground/75 @[84px]:block">Other projects</span>
+              );
             const className = cn(
               "relative flex min-w-0 cursor-pointer overflow-hidden rounded-[2px] outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-accent max-sm:min-w-[26px]",
               !lit && "opacity-35",
@@ -438,10 +461,14 @@ export function PoolStrip({
           })}
           {freeGi > 0 && <span className="min-w-0" style={{ flex: `${freeGi} 1 0` }} />}
         </div>
-        <div className="mt-1 flex justify-between font-mono text-[10.5px] text-subtle tabular">
+        <div className="mt-1 flex justify-between gap-3 font-mono text-[10.5px] text-subtle tabular">
           {/* What is in use, until it is all of it: then only the pool's size, in ink. */}
-          <span>{!full && gib(used)}</span>
-          <span className={cn(full && "font-medium text-foreground")}>{gib(occupancy.sizeGi)}</span>
+          {scale && !full ? (
+            <FittingText texts={scale} render={figures} className="min-w-0 truncate whitespace-nowrap font-sans" />
+          ) : (
+            <span>{!full && gib(used)}</span>
+          )}
+          <span className={cn("shrink-0", full && "font-medium text-foreground")}>{gib(occupancy.sizeGi)}</span>
         </div>
       </div>
       {openSegment && (
