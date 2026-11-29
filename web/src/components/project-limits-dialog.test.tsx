@@ -125,6 +125,16 @@ describe("Edit limits", () => {
     expect(second.spec?.limits?.cpu).toBe("4");
   });
 
+  it("shows the API's refusal, and claims no change of limits, when the version keeps moving past its last try", async () => {
+    const a = show({ may: true, applies: [stale()] });
+    await open();
+    fireEvent.change(screen.getByLabelText("vCPU"), { target: { value: "4" } });
+    fireEvent.click(applyButton());
+    expect(await screen.findByText("Changing the limits failed")).toBeTruthy();
+    expect(applied(a)).toHaveLength(5);
+    expect(screen.queryByText(/changed since this dialog opened/)).toBeNull();
+  });
+
   it("says when the limits themselves changed meanwhile, and starts again from them on Reload", async () => {
     const changed = readAt(8n, (p) => (p.spec!.limits = create(LimitsSchema, { cpu: "6" })));
     const a = show({ may: true, applies: [stale(), "ok"], fresh: changed });

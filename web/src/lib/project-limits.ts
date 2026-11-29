@@ -169,6 +169,13 @@ export function ownLimitCount(p: Project | undefined): number {
   return limitDims.filter((d) => limitValue(d, p?.spec?.limits) !== undefined).length;
 }
 
+/** applyLimits' refusal when the project's own limits changed after the dialog read it. */
+export class LimitsChangedMeanwhile extends Error {
+  constructor(name: string, cause: unknown) {
+    super(`The limits of ${name} changed since this dialog opened.`, { cause });
+  }
+}
+
 /** How many times applyLimits reads the project anew before it gives up. */
 const tries = 5;
 
@@ -177,8 +184,9 @@ const tries = 5;
  * alone replaced, at the resource version it was read at. The usage
  * controller writes a project's status whenever what its tenant holds
  * changes, which moves that version: when the project read anew has the
- * same own limits, the change is made on it instead. When they changed, the
- * API's Aborted stands, for the dialog to state.
+ * same own limits, the change is made on it instead. When they changed, it
+ * throws LimitsChangedMeanwhile, for the dialog to state; any other refusal,
+ * an Aborted after the last try too, stands as the API gave it.
  */
 export async function applyLimits(t: Transport, opened: Project, limits: Limits): Promise<void> {
   const c = createClient(ProjectService, t);
@@ -196,7 +204,8 @@ export async function applyLimits(t: Transport, opened: Project, limits: Limits)
     } catch (err) {
       if (!isStale(err) || i + 1 >= tries) throw err;
       const fresh = (await c.getProject({ name })).project;
-      if (!fresh || !equals(LimitsSchema, fresh.spec?.limits ?? create(LimitsSchema), was)) throw err;
+      if (!fresh) throw err;
+      if (!equals(LimitsSchema, fresh.spec?.limits ?? create(LimitsSchema), was)) throw new LimitsChangedMeanwhile(name, err);
       cur = fresh;
     }
   }
