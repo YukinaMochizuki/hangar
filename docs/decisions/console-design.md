@@ -142,6 +142,22 @@ the front door (`front-door.md`) from the same release as the binaries.
   is not to be discouraged. Editing or resizing a machine warns the same
   way, on what the change adds to the project, never on the machine's whole
   size. The Overview shows usage against limits.
+- **A project's tiles say what it may still get.** Its limits are its
+  tenant's plan, shared with the tenant's other projects, unless its own are
+  smaller, so "0 / 48 GiB" alone read as all of it free. Each of a project's
+  four tiles keeps its "used / limit" and adds, from `status.available`
+  (`tenancy-and-iam.md`), what is left beside the number, in the longest of
+  "38 GiB left · shared", "38 left" or nothing that fits ("· shared" while
+  other projects hold part of the limit), muted, amber from a fifth of the
+  limit left and red at none. Its bar hatches what other projects hold of
+  the limit after the project's own use, and its colour counts both; the
+  whole sentence is the tile's title. A tile in a memory or CPU pool keeps
+  its own notes and only says what is left while within its plan (and, for
+  CPU, while the pool has not slowed its machines), unhatched, as its bar
+  counts something else. A tenant whose Plan is missing reads "0 left"
+  everywhere, as admission refuses every create. The tenant's Overview is as before.
+  Settled with the owner on mock screens (2026-11-29), over making what is
+  left the headline, or a limit that moved with other projects' use.
 
 ### Pages and gating
 
@@ -679,8 +695,14 @@ language; the plan's percent is never shown.
   machines' limits added up past the pool, since the squeeze hands spare
   room out; the owner chose what they use instead (2026-11-27). On a
   project's Overview the other projects' machines, with what the API
-  summed of those the caller may not read, are one muted, unnamed piece.
-  When what is in use nearly fills the pool (under 1/8 GiB free), the
+  summed of those the caller may not read, are one muted piece, named
+  "Other projects" where it is 84 px wide or more; the scale's left end
+  then says what the project uses and what the other projects' running
+  machines in the pool use and reserve, "2.4 GiB this project · other
+  projects 9.61 GiB in use, 10 GiB reserved", shorter where that does not
+  fit, so the strip's figure is not read as what the tiles count, which is
+  reservations, and of every machine asked to run, a starting one too (the
+  owner's choice on mock screens, 2026-11-29). When what is in use nearly fills the pool (under 1/8 GiB free), the
   track's edge turns ink and the scale says only the pool's size, in bold.
   The legend reads "reserved · shared · free"; no percent. A machine
   stopped for memory within the day has a faint red tint and a stop glyph

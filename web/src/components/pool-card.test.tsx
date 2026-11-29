@@ -112,8 +112,10 @@ describe("the pool card", () => {
     expect(segment("web").getAttribute("href")).toBe("/projects/web/containers/web");
     const card = screen.getByLabelText("Memory pool");
     for (const word of ["reserved", "shared", "free"]) expect(within(card).getByText(word)).toBeTruthy();
-    // 3.4 of 8 GiB in use, though they hold 5.95: the rest is free.
+    // 3.4 of 8 GiB in use, though they hold 5.95: the rest is free. A tenant's
+    // Overview says no more on the scale.
     expect(within(card).getByText("3.4 GiB")).toBeTruthy();
+    expect(card.textContent).not.toContain("other projects");
     expect(within(card).getByText("8 GiB")).toBeTruthy();
     expect(screen.getByTestId("pool-track").hasAttribute("data-full")).toBe(false);
     expect(card.textContent).not.toContain("%");
@@ -133,7 +135,7 @@ describe("the pool card", () => {
     expect(segment("worker").querySelector("[data-mark]")).toBeNull();
   });
 
-  it("on a project's Overview, names its machines and folds the rest, and what the API summed, into one muted piece", async () => {
+  it("on a project's Overview, names its machines and folds the rest, and what the API summed, into one muted piece, named where it fits", async () => {
     const answer = acme({ other: { memoryBytes: 4n * GiB, reservedBytes: 1n * GiB, currentBytes: gi(3), inUseBytes: gi(1.5) } });
     render(<PoolCard tenant="acme" project="web" />, { wrapper: withApi(api(() => answer)) });
     await waitFor(() => expect(segments()).toHaveLength(4));
@@ -142,7 +144,10 @@ describe("the pool card", () => {
     expect(other.tagName).toBe("BUTTON");
     // batch's 1 GiB, from what it holds, and the 1.5 GiB in use of projects the caller does not read.
     expect(other.style.flex).toBe("2.5 1 0px");
-    expect(other.textContent).toBe("");
+    // Shown from 84 px of the piece, by a container query jsdom does not run.
+    expect(other.textContent).toBe("Other projects");
+    // The scale: what web uses, and what the others use and reserve, which the tiles count.
+    expect(screen.getByLabelText("Memory pool").textContent).toContain("2.4 GiB this project · other projects 2.5 GiB in use, 2 GiB reserved");
     fireEvent.pointerEnter(other, { pointerType: "mouse" });
     expect(screen.getByRole("tooltip").textContent).toBe("Other projects · 2.5 GiB in use");
   });

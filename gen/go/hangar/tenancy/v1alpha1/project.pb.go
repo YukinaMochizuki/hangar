@@ -179,7 +179,19 @@ type ProjectStatus struct {
 	// all its projects, not a budget of the project's own.
 	Limits *Limits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
 	// What the project holds.
-	Usage         *Usage `protobuf:"bytes,4,opt,name=usage,proto3" json:"usage,omitempty"`
+	Usage *Usage `protobuf:"bytes,4,opt,name=usage,proto3" json:"usage,omitempty"`
+	// What the project may still add before a create is refused: in each
+	// dimension, the smaller of what its own limit leaves and what its
+	// tenant's limit leaves once all the tenant's projects are counted, never
+	// below zero. cpu is in vCPUs as limits counts them, and in a CPU pool
+	// what cpu_limit_percent lets them reach. memory is what a machine that
+	// reserves all its memory could still get, so in a memory pool also what
+	// memory_limit_percent leaves. An unset field has no limit; projects,
+	// domains, machine_calls and the percents are never set. While the
+	// tenant's Plan is missing, which admission refuses every create for,
+	// every field it sets is zero. It holds the room, not the room on a node:
+	// a start that fits may still wait there.
+	Available     *Limits `protobuf:"bytes,5,opt,name=available,proto3" json:"available,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -238,6 +250,13 @@ func (x *ProjectStatus) GetLimits() *Limits {
 func (x *ProjectStatus) GetUsage() *Usage {
 	if x != nil {
 		return x.Usage
+	}
+	return nil
+}
+
+func (x *ProjectStatus) GetAvailable() *Limits {
+	if x != nil {
+		return x.Available
 	}
 	return nil
 }
@@ -891,14 +910,15 @@ const file_hangar_tenancy_v1alpha1_project_proto_rawDesc = "" +
 	"\vProjectSpec\x12\x1e\n" +
 	"\x06tenant\x18\x01 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\x06tenant\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x127\n" +
-	"\x06limits\x18\x03 \x01(\v2\x1f.hangar.tenancy.v1alpha1.LimitsR\x06limits\"\xea\x01\n" +
+	"\x06limits\x18\x03 \x01(\v2\x1f.hangar.tenancy.v1alpha1.LimitsR\x06limits\"\xa9\x02\n" +
 	"\rProjectStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
 	"\n" +
 	"conditions\x18\x02 \x03(\v2\x19.hangar.meta.v1.ConditionR\n" +
 	"conditions\x127\n" +
 	"\x06limits\x18\x03 \x01(\v2\x1f.hangar.tenancy.v1alpha1.LimitsR\x06limits\x124\n" +
-	"\x05usage\x18\x04 \x01(\v2\x1e.hangar.tenancy.v1alpha1.UsageR\x05usage\"'\n" +
+	"\x05usage\x18\x04 \x01(\v2\x1e.hangar.tenancy.v1alpha1.UsageR\x05usage\x12=\n" +
+	"\tavailable\x18\x05 \x01(\v2\x1f.hangar.tenancy.v1alpha1.LimitsR\tavailable\"'\n" +
 	"\x11GetProjectRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"P\n" +
 	"\x12GetProjectResponse\x12:\n" +
@@ -993,32 +1013,33 @@ var file_hangar_tenancy_v1alpha1_project_proto_depIdxs = []int32{
 	17, // 4: hangar.tenancy.v1alpha1.ProjectStatus.conditions:type_name -> hangar.meta.v1.Condition
 	16, // 5: hangar.tenancy.v1alpha1.ProjectStatus.limits:type_name -> hangar.tenancy.v1alpha1.Limits
 	18, // 6: hangar.tenancy.v1alpha1.ProjectStatus.usage:type_name -> hangar.tenancy.v1alpha1.Usage
-	0,  // 7: hangar.tenancy.v1alpha1.GetProjectResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
-	0,  // 8: hangar.tenancy.v1alpha1.ListProjectsResponse.items:type_name -> hangar.tenancy.v1alpha1.Project
-	19, // 9: hangar.tenancy.v1alpha1.WatchProjectsResponse.type:type_name -> hangar.meta.v1.EventType
-	0,  // 10: hangar.tenancy.v1alpha1.WatchProjectsResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
-	0,  // 11: hangar.tenancy.v1alpha1.ApplyProjectRequest.project:type_name -> hangar.tenancy.v1alpha1.Project
-	0,  // 12: hangar.tenancy.v1alpha1.ApplyProjectResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
-	0,  // 13: hangar.tenancy.v1alpha1.DeleteProjectResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
-	2,  // 14: hangar.tenancy.v1alpha1.UpdateProjectStatusRequest.status:type_name -> hangar.tenancy.v1alpha1.ProjectStatus
-	0,  // 15: hangar.tenancy.v1alpha1.UpdateProjectStatusResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
-	3,  // 16: hangar.tenancy.v1alpha1.ProjectService.GetProject:input_type -> hangar.tenancy.v1alpha1.GetProjectRequest
-	5,  // 17: hangar.tenancy.v1alpha1.ProjectService.ListProjects:input_type -> hangar.tenancy.v1alpha1.ListProjectsRequest
-	7,  // 18: hangar.tenancy.v1alpha1.ProjectService.WatchProjects:input_type -> hangar.tenancy.v1alpha1.WatchProjectsRequest
-	9,  // 19: hangar.tenancy.v1alpha1.ProjectService.ApplyProject:input_type -> hangar.tenancy.v1alpha1.ApplyProjectRequest
-	11, // 20: hangar.tenancy.v1alpha1.ProjectService.DeleteProject:input_type -> hangar.tenancy.v1alpha1.DeleteProjectRequest
-	13, // 21: hangar.tenancy.v1alpha1.ProjectService.UpdateProjectStatus:input_type -> hangar.tenancy.v1alpha1.UpdateProjectStatusRequest
-	4,  // 22: hangar.tenancy.v1alpha1.ProjectService.GetProject:output_type -> hangar.tenancy.v1alpha1.GetProjectResponse
-	6,  // 23: hangar.tenancy.v1alpha1.ProjectService.ListProjects:output_type -> hangar.tenancy.v1alpha1.ListProjectsResponse
-	8,  // 24: hangar.tenancy.v1alpha1.ProjectService.WatchProjects:output_type -> hangar.tenancy.v1alpha1.WatchProjectsResponse
-	10, // 25: hangar.tenancy.v1alpha1.ProjectService.ApplyProject:output_type -> hangar.tenancy.v1alpha1.ApplyProjectResponse
-	12, // 26: hangar.tenancy.v1alpha1.ProjectService.DeleteProject:output_type -> hangar.tenancy.v1alpha1.DeleteProjectResponse
-	14, // 27: hangar.tenancy.v1alpha1.ProjectService.UpdateProjectStatus:output_type -> hangar.tenancy.v1alpha1.UpdateProjectStatusResponse
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	16, // 7: hangar.tenancy.v1alpha1.ProjectStatus.available:type_name -> hangar.tenancy.v1alpha1.Limits
+	0,  // 8: hangar.tenancy.v1alpha1.GetProjectResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
+	0,  // 9: hangar.tenancy.v1alpha1.ListProjectsResponse.items:type_name -> hangar.tenancy.v1alpha1.Project
+	19, // 10: hangar.tenancy.v1alpha1.WatchProjectsResponse.type:type_name -> hangar.meta.v1.EventType
+	0,  // 11: hangar.tenancy.v1alpha1.WatchProjectsResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
+	0,  // 12: hangar.tenancy.v1alpha1.ApplyProjectRequest.project:type_name -> hangar.tenancy.v1alpha1.Project
+	0,  // 13: hangar.tenancy.v1alpha1.ApplyProjectResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
+	0,  // 14: hangar.tenancy.v1alpha1.DeleteProjectResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
+	2,  // 15: hangar.tenancy.v1alpha1.UpdateProjectStatusRequest.status:type_name -> hangar.tenancy.v1alpha1.ProjectStatus
+	0,  // 16: hangar.tenancy.v1alpha1.UpdateProjectStatusResponse.project:type_name -> hangar.tenancy.v1alpha1.Project
+	3,  // 17: hangar.tenancy.v1alpha1.ProjectService.GetProject:input_type -> hangar.tenancy.v1alpha1.GetProjectRequest
+	5,  // 18: hangar.tenancy.v1alpha1.ProjectService.ListProjects:input_type -> hangar.tenancy.v1alpha1.ListProjectsRequest
+	7,  // 19: hangar.tenancy.v1alpha1.ProjectService.WatchProjects:input_type -> hangar.tenancy.v1alpha1.WatchProjectsRequest
+	9,  // 20: hangar.tenancy.v1alpha1.ProjectService.ApplyProject:input_type -> hangar.tenancy.v1alpha1.ApplyProjectRequest
+	11, // 21: hangar.tenancy.v1alpha1.ProjectService.DeleteProject:input_type -> hangar.tenancy.v1alpha1.DeleteProjectRequest
+	13, // 22: hangar.tenancy.v1alpha1.ProjectService.UpdateProjectStatus:input_type -> hangar.tenancy.v1alpha1.UpdateProjectStatusRequest
+	4,  // 23: hangar.tenancy.v1alpha1.ProjectService.GetProject:output_type -> hangar.tenancy.v1alpha1.GetProjectResponse
+	6,  // 24: hangar.tenancy.v1alpha1.ProjectService.ListProjects:output_type -> hangar.tenancy.v1alpha1.ListProjectsResponse
+	8,  // 25: hangar.tenancy.v1alpha1.ProjectService.WatchProjects:output_type -> hangar.tenancy.v1alpha1.WatchProjectsResponse
+	10, // 26: hangar.tenancy.v1alpha1.ProjectService.ApplyProject:output_type -> hangar.tenancy.v1alpha1.ApplyProjectResponse
+	12, // 27: hangar.tenancy.v1alpha1.ProjectService.DeleteProject:output_type -> hangar.tenancy.v1alpha1.DeleteProjectResponse
+	14, // 28: hangar.tenancy.v1alpha1.ProjectService.UpdateProjectStatus:output_type -> hangar.tenancy.v1alpha1.UpdateProjectStatusResponse
+	23, // [23:29] is the sub-list for method output_type
+	17, // [17:23] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_hangar_tenancy_v1alpha1_project_proto_init() }

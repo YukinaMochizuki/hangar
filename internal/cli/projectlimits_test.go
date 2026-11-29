@@ -50,21 +50,22 @@ func TestProjectLimits(t *testing.T) {
 
 	testutil.Eventually(t, "the limits in effect written", func() (bool, string) {
 		out := w.must("", "project", "limits", "web")
-		return limitsRow(out, "cpu") == "cpu 4 8 4 0" && limitsRow(out, "memory") == "memory - 16Gi 16Gi 0" &&
-			limitsRow(out, "machines") == "machines - 5 5 0" && limitsRow(out, "disk") == "disk - - - 0", out
+		return limitsRow(out, "cpu") == "cpu 4 8 4 0 4" && limitsRow(out, "memory") == "memory - 16Gi 16Gi 0 16Gi" &&
+			limitsRow(out, "machines") == "machines - 5 5 0 5" && limitsRow(out, "disk") == "disk - - - 0 -", out
 	})
 	var doc struct {
-		Project  string         `json:"project"`
-		Own      map[string]any `json:"own"`
-		Plan     map[string]any `json:"plan"`
-		InEffect map[string]any `json:"inEffect"`
-		Usage    map[string]any `json:"usage"`
+		Project   string         `json:"project"`
+		Own       map[string]any `json:"own"`
+		Plan      map[string]any `json:"plan"`
+		InEffect  map[string]any `json:"inEffect"`
+		Usage     map[string]any `json:"usage"`
+		Available map[string]any `json:"available"`
 	}
 	if err := json.Unmarshal([]byte(w.must("", "project", "limits", "-o", "json")), &doc); err != nil {
 		t.Fatal(err)
 	}
 	// A count of zero is written, not left out.
-	if doc.Project != "web" || doc.Own["cpu"] != "4" || len(doc.Own) != 1 || doc.Plan["cpu"] != "8" || doc.InEffect["cpu"] != "4" || doc.Usage["machines"] != 0.0 {
+	if doc.Project != "web" || doc.Own["cpu"] != "4" || len(doc.Own) != 1 || doc.Plan["cpu"] != "8" || doc.InEffect["cpu"] != "4" || doc.Usage["machines"] != 0.0 || doc.Available["cpu"] != "4" {
 		t.Errorf("limits -o json: %+v", doc)
 	}
 
@@ -88,11 +89,12 @@ func TestProjectLimits(t *testing.T) {
 	}
 
 	// Bob owns the project but not the tenant: he may read the project's
-	// limits, not the plan's, and may not raise his own budget.
+	// limits and what it may still add, not the plan's, and may not raise
+	// his own budget.
 	w.must("", "member", "add", "bob@example.com", "--role", "project.owner", "--project", "web")
 	w.as("bob@example.com")
 	out = w.must("", "project", "limits")
-	if limitsRow(out, "cpu") != "cpu 4 ? 4 0" || !strings.Contains(out, `may not read tenant "acme"`) {
+	if limitsRow(out, "cpu") != "cpu 4 ? 4 0 4" || !strings.Contains(out, `may not read tenant "acme"`) {
 		t.Errorf("limits as a project owner:\n%s", out)
 	}
 	if r := w.run("", "project", "set-limits", "--cpu", "6"); r.code != cli.ExitError || !strings.Contains(r.err, "needs apply on projects at tenant") {

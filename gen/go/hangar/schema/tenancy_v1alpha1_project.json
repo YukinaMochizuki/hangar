@@ -248,6 +248,10 @@
       "additionalProperties": false,
       "description": "ProjectStatus is the observed state of a project.",
       "properties": {
+        "available": {
+          "$ref": "#/$defs/hangar.tenancy.v1alpha1.Limits",
+          "description": "What the project may still add before a create is refused: in each dimension, the smaller of what its own limit leaves and what its tenant's limit leaves once all the tenant's projects are counted, never below zero. cpu is in vCPUs as limits counts them, and in a CPU pool what cpu_limit_percent lets them reach. memory is what a machine that reserves all its memory could still get, so in a memory pool also what memory_limit_percent leaves. An unset field has no limit; projects, domains, machine_calls and the percents are never set. While the tenant's Plan is missing, which admission refuses every create for, every field it sets is zero. It holds the room, not the room on a node: a start that fits may still wait there."
+        },
         "conditions": {
           "items": {
             "$ref": "#/$defs/hangar.meta.v1.Condition"

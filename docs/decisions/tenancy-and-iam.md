@@ -377,9 +377,18 @@ tenant's: what all its projects together hold, against its Plan.
   the two. Changing it needs apply on projects at the tenant (a grant on the
   tenant or the platform), so a role held on the project alone cannot raise
   its own budget, however broad. `hangar project limits` shows a project's
-  own limits beside the plan's, those in effect and its usage, and
-  `hangar project set-limits` sets or unsets some of them, keeping the rest;
-  the console's Edit limits does the same (`console-design.md`).
+  own limits beside the plan's, those in effect, its usage and what it may
+  still add, and `hangar project set-limits` sets or unsets some of them,
+  keeping the rest; the console's Edit limits does the same
+  (`console-design.md`).
+- The plan's limits are shared by all of a tenant's projects, so a project's
+  limits in effect are not what it may still get: other projects may hold
+  part of them. A project's `status.available` says what it may still add
+  in each dimension, the smaller of what its own limits and the plan leave
+  once every project of the tenant is counted, as admission counts them,
+  written with its usage. A project member reads it without reading the
+  tenant, which shows them a sum of the other projects' use and nothing of
+  any one of them.
 - Containers and VMs count alike, as the machines they become, with the
   defaults and the rounding their controllers apply: what the node is asked
   for. cpu and memory count only machines asked to run; a stopped machine

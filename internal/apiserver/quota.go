@@ -771,6 +771,55 @@ func (s *Server) checkFits(ctx context.Context, r registry.Resource, obj proto.M
 	return nil
 }
 
+// available is ProjectStatus.available for a project holding proj, of a
+// tenant holding tenant, with the tenant's percents as checkFits takes them.
+func available(plan, own limitSet, tenant, proj amounts, cpuPercent, memoryPercent int64) limitSet {
+	var out limitSet
+	for d := range numDims {
+		if !projectDim(d) {
+			continue
+		}
+		room, limited := int64(math.MaxInt64), false
+		leave := func(limit, held int64) {
+			room, limited = min(room, limit-held), true
+		}
+		if plan.set[d] {
+			leave(plan.limitOf(d, cpuPercent), tenant[d])
+		}
+		if own.set[d] {
+			leave(own.limitOf(d, cpuPercent), proj[d])
+		}
+		if d == dimMemory {
+			if c, ok := plan.memoryCeiling(memoryPercent); ok {
+				leave(c, tenant[dimMemoryCeiling])
+			}
+			if c, ok := own.memoryCeiling(memoryPercent); ok {
+				leave(c, proj[dimMemoryCeiling])
+			}
+		}
+		if limited {
+			out.val[d], out.set[d] = max(room, 0), true
+		}
+	}
+	return out
+}
+
+// noneAvailable is ProjectStatus.available while the tenant's Plan is
+// missing, which checkFits refuses every create for.
+func noneAvailable() limitSet {
+	var out limitSet
+	for d := range numDims {
+		out.set[d] = projectDim(d)
+	}
+	return out
+}
+
+// projectDim says whether a project holds d: the tenant alone holds
+// projects and domains, and dimMemoryCeiling is no limit of its own.
+func projectDim(d dim) bool {
+	return d != dimProjects && d != dimDomains && d != dimMemoryCeiling
+}
+
 // ceilingRaised says whether going from before to after raises the memory
 // of machines asked to run past ceiling.
 func ceilingRaised(before, after amounts, ceiling int64) bool {
@@ -1091,7 +1140,8 @@ func (s *Server) reconcileUsage(ctx context.Context, k controller.Key) error {
 	}
 	t := obj.(*tenancyv1alpha1.Tenant)
 	planName, planLimits, err := s.planOf(ctx, t)
-	if isNoPlan(err) {
+	noPlan := isNoPlan(err)
+	if noPlan {
 		// The usage is still worth showing; the plan's absence is in the
 		// admission errors.
 		err = nil
@@ -1121,6 +1171,11 @@ func (s *Server) reconcileUsage(ctx context.Context, k controller.Key) error {
 			ps = &tenancyv1alpha1.ProjectStatus{}
 		}
 		ps.Limits, ps.Usage = tighter(planLimits, own).proto(), counted.projects[name].usage()
+		avail := available(planLimits, own, counted.tenant, counted.projects[name], counted.cpuPercent, planLimits.memoryLimitPercent())
+		if noPlan {
+			avail = noneAvailable()
+		}
+		ps.Available = avail.proto()
 		if proto.Equal(ps, p.GetStatus()) {
 			continue
 		}
