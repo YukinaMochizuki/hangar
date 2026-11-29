@@ -251,6 +251,27 @@ it shows the project's usage against its limits.
   after what it uses, as `1 / 2`, for the four that size machines. Settled
   with the owner on screenshots: a column of limits in words beside an Edit
   button in every row read as clutter.
+- **Rename and Delete a project** sit in the "..." after the Overview's
+  head buttons (Edit limits, New machine), and in the project's row menu on
+  its tenant's Overview after Edit limits
+  (`web/src/components/project-actions.tsx`). Both are asked of the
+  project, not the tenant, as its owner holds `tenancy.projects.apply` and
+  `.delete` there with no role at the tenant; each row asks its own.
+  Rename changes the display name alone: the name is the project's ID,
+  global and never changed. It applies the project as it opened, at its
+  resource version, with its limits sent back as they were, which needs no
+  grant at the tenant; on Aborted it makes the change on the project read
+  anew when its display name is as it was, and otherwise says it was
+  renamed, with Reload. Delete is the typed-name dialog every kind has,
+  saying what goes with the project, each kind it holds any of counted
+  (its endpoint services too, which have no page), and "anything else in
+  it" for a kind whose list did not answer; that its ID is never used
+  again; and how many of its machines are running or starting, which are
+  stopped, or that this could not be read. Only the machines' answer not
+  having come yet holds the delete back, as the API holds back none. Once
+  taken, the console goes to the tenant's Overview. Settled with the
+  owner on screenshots: Rename and Delete as buttons beside New machine
+  were too much for something seldom done.
 
 ### Members
 
@@ -304,7 +325,8 @@ Settled with the owner on screenshots before the dialogs sent anything.
   The built-in `default` security groups, which are no objects, have none.
 - **What a page's head does seldom sits in a "..." after its buttons**:
   a VM's Create image (an action marked `more`) and its serial console
-  (`docs/decisions/serial-console.md`). A row's menu holds Create image
+  (`docs/decisions/serial-console.md`), and a project's Rename and Delete
+  on its Overview. A row's menu holds Create image
   as it holds every action; the serial console is the page's alone.
 - **A page's head buttons move as one row**: beside the name while the
   name keeps 20rem, below it otherwise (where a phone too narrow for the

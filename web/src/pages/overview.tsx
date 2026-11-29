@@ -12,6 +12,8 @@ import { CliSetupCard } from "@/components/cli-setup";
 import { PageBanner } from "@/components/notice";
 import { MemoryText } from "@/components/machine-memory";
 import { PoolCard } from "@/components/pool-card";
+import { HeadActions } from "@/components/object-actions";
+import { useProjectActions, useProjectCan } from "@/components/project-actions";
 import { EditLimitsButton } from "@/components/project-limits-dialog";
 import { computeTiles, OtherLimits, otherTiles, QuotaTiles } from "@/components/quota";
 import { usePoolTile } from "@/lib/memory-pool";
@@ -243,6 +245,7 @@ export function Overview() {
   const p = q.data?.project;
   const pool = usePoolTile(p?.spec?.tenant ?? "", p?.status?.limits, p?.status?.usage);
   const cpuPool = useCpuPoolTile(p?.spec?.tenant ?? "", p?.status?.limits, p?.status?.usage);
+  const actions = useProjectActions(p, useProjectCan(project).can);
 
   // Either answer means this member sees no project of that name.
   if (q.error && (isNotFound(q.error) || isPermissionDenied(q.error))) {
@@ -266,8 +269,9 @@ export function Overview() {
       )}
       <SilentHosts project={project} />
       {q.error && <ErrorNotice error={q.error} title="The project did not load" onRetry={() => void q.refetch()} className="px-4 pb-0 md:px-8" />}
-      <div className="flex items-end justify-between gap-6 px-4 pb-5 pt-6 md:px-8">
-        <div className="min-w-0">
+      {/* The actions sit beside the name while it keeps 20rem and below it otherwise, as DetailHead's do. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 px-4 pb-5 pt-6 md:px-8">
+        <div className="min-w-0 flex-1 basis-80">
           {q.isPending ? (
             <Skeleton className="h-7 w-40" />
           ) : (
@@ -278,9 +282,11 @@ export function Overview() {
             <CopyButton text={project} />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <EditLimitsButton project={p} />
           <NewMachineLink project={project} />
+          <HeadActions set={actions} />
+          {actions.dialogs}
         </div>
       </div>
       <div className="space-y-5 px-4 pb-10 md:px-8">

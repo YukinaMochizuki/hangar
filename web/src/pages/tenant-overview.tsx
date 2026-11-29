@@ -6,7 +6,8 @@ import { useQuery } from "@connectrpc/connect-query";
 import { Link } from "@tanstack/react-router";
 import type { Project } from "@hangar/api/hangar/tenancy/v1alpha1/project_pb";
 import { TenantService } from "@hangar/api/hangar/tenancy/v1alpha1/tenant_pb";
-import { RowMenu } from "@/components/menu";
+import { ObjectRowMenu, type ObjectAction } from "@/components/object-actions";
+import { useProjectActions, useProjectCan } from "@/components/project-actions";
 import { ProjectLimitsDialog, useMaySetLimits } from "@/components/project-limits-dialog";
 import { limitDims, limitValue, ownLimitCount, type LimitKey } from "@/lib/project-limits";
 import { PoolCard } from "@/components/pool-card";
@@ -38,14 +39,21 @@ function UsageCell({ p, dim }: { p: Project; dim: LimitKey }) {
   );
 }
 
-/** A project's actions: Edit limits, where the caller may change them; the cell stays, empty, where it may not. */
-function ProjectRowMenu({ p, may }: { p: Project; may: boolean }) {
-  const [open, setOpen] = useState(false);
-  if (!may) return <span className="block size-8" />;
+/**
+ * A project's actions, those of its Overview's head in its order: Edit
+ * limits where the caller may change them at the tenant, then Rename and
+ * Delete, asked of the project itself, as a project's owner who holds no
+ * role at the tenant holds them there. The cell stays, empty, where it may
+ * do none; a project being deleted says so.
+ */
+function ProjectRowMenu({ p, maySetLimits }: { p: Project; maySetLimits: boolean }) {
+  const [limits, setLimits] = useState(false);
+  const set = useProjectActions(p, useProjectCan(p.metadata?.name).can);
+  const own: ObjectAction[] = maySetLimits ? [{ label: "Edit limits", icon: Gauge, onSelect: () => setLimits(true) }] : [];
   return (
-    <RowMenu label={`Actions for ${p.metadata?.name}`} actions={[{ label: "Edit limits", icon: Gauge, onSelect: () => setOpen(true) }]}>
-      {() => open && <ProjectLimitsDialog project={p} onClose={() => setOpen(false)} />}
-    </RowMenu>
+    <ObjectRowMenu name={p.metadata?.name ?? ""} set={{ ...set, actions: [...own, ...set.actions] }}>
+      {() => limits && <ProjectLimitsDialog project={p} onClose={() => setLimits(false)} />}
+    </ObjectRowMenu>
   );
 }
 
@@ -103,7 +111,7 @@ function Projects({ tenant, pooled }: { tenant: string; pooled: boolean }) {
                   <UsageCell p={p} dim="memory" />
                   <UsageCell p={p} dim="disk" />
                   <td className="px-2 py-1.5">
-                    <ProjectRowMenu p={p} may={maySetLimits} />
+                    <ProjectRowMenu p={p} maySetLimits={maySetLimits} />
                   </td>
                 </tr>
               );
