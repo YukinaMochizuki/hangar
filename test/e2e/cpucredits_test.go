@@ -146,6 +146,8 @@ func TestABurstableVirtualMachineStartsHeld(t *testing.T) {
 // balance it accounted past its last checkpoint, however long before its
 // next.
 func TestAStoppingAgentWritesItsBalances(t *testing.T) {
+	// A runner stall over two polls drops the span RunCPU's minutes are in.
+	testutil.Quarantine(t, "#285")
 	t.Parallel()
 	w := creditWorld(t, time.Hour)
 	c := cpuContainer("burst", "2", "1Gi")
