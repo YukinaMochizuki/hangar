@@ -18,10 +18,10 @@ export type DeleteMutation = {
 };
 
 /**
- * ConfirmDeleteDialog says what deleting takes with it, asks for the name
- * typed, and sends the delete; its error is shown here. When the console
- * already knows the API will refuse, the blocked fact stands above the
- * button and the button is off.
+ * ConfirmDeleteDialog says what deleting takes with it, and what in use it
+ * stops, asks for the name typed, and sends the delete; its error is shown
+ * here. When the console already knows the API will refuse, the blocked fact
+ * stands above the button and the button is off.
  */
 export function ConfirmDeleteDialog({
   open,
@@ -29,6 +29,7 @@ export function ConfirmDeleteDialog({
   title,
   name,
   consequence,
+  warning,
   cli,
   blocked,
   del,
@@ -39,6 +40,8 @@ export function ConfirmDeleteDialog({
   title: string;
   name: string;
   consequence: ReactNode;
+  /** What deleting stops that is in use now, stood above the name field without holding the delete back. */
+  warning?: ReactNode;
   /** The command that does the same. */
   cli?: string;
   blocked?: ReactNode;
@@ -55,6 +58,7 @@ export function ConfirmDeleteDialog({
   return (
     <Dialog open={open} onClose={close} title={title}>
       <p>{consequence}</p>
+      {warning && <Notice tone="warning" title={warning} className="mt-3" />}
       <label className="mt-4 block">
         <span className="text-[12.5px] text-foreground">
           Name, to confirm: <span className="font-mono">{name}</span>

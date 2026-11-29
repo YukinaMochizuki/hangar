@@ -12,13 +12,13 @@ import { Dialog } from "@/components/dialog";
 import { FormEquivalent, Input } from "@/components/form";
 import { FormFooter, StaleNotice } from "@/components/resource";
 import { Button } from "@/components/ui";
-import { isStale } from "@/lib/network-actions";
 import { useCan } from "@/lib/permissions";
 import {
   changeText,
   draftOf,
   limitDims,
   limitValue,
+  LimitsChangedMeanwhile,
   readDraft,
   setLimitsCommand,
   setLimitsPermission,
@@ -99,7 +99,7 @@ export function ProjectLimitsDialog({ project, onClose }: { project: Project; on
   const plan = tq.data?.tenant?.status?.limits;
   const apply = useApplyLimits();
   const reload = useReadProject(name);
-  const stale = isStale(apply.error);
+  const stale = apply.error instanceof LimitsChangedMeanwhile;
   const { limits, changes, problems } = readDraft(base.spec?.limits, draft, plan);
   const usage = base.status?.usage;
   const startAgain = () =>

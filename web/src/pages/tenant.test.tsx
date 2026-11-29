@@ -44,6 +44,8 @@ type Setup = {
   used?: number;
   /** The tenants where the caller may create projects; acme and empty unless said. */
   creatableIn?: string[];
+  /** The projects the caller owns, holding apply and delete on projects there; none unless said. */
+  owns?: string[];
   permissions?: "never" | "fail";
   checkName?: "never" | "fail" | boolean;
   /** Someone else holds the name by the time the apply comes. */
@@ -107,6 +109,9 @@ function api(s: Setup = {}): Api {
         if (s.permissions === "never") return never();
         if (s.permissions === "fail") throw new ConnectError("unavailable", Code.Unavailable);
         if (req.scope?.target.case === "platform") return { permissions: s.platform ? req.permissions.filter((p) => p === "platform.monitoring.read") : [] };
+        if (req.scope?.target.case === "project") {
+          return { permissions: (s.owns ?? []).includes(req.scope.target.value) ? req.permissions.filter((p) => p.startsWith("tenancy.projects.")) : [] };
+        }
         const at = req.scope?.target.case === "tenant" ? req.scope.target.value : "";
         return { permissions: (s.creatableIn ?? ["acme", "empty"]).includes(at) ? req.permissions.filter((p) => p === create) : [] };
       },
@@ -199,6 +204,18 @@ describe("TenantOverview", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /Edit limits/ }));
     expect(await screen.findByText("Limits of Agents")).toBeTruthy();
     expect((screen.getByLabelText("vCPU") as HTMLInputElement).value).toBe("2");
+  });
+
+  it("offers Rename and Delete in the menu of a project the caller owns, asked of the project, after Edit limits", async () => {
+    // An owner of acme-web alone, with no role at the tenant.
+    show({ creatableIn: [], owns: ["acme-web"] });
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for acme-web" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Rename", "Delete"]);
+    expect(screen.queryByRole("button", { name: "Actions for acme-agents" })).toBeNull();
+    cleanup();
+    show({ owns: ["acme-web"] });
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for acme-web" }));
+    await waitFor(() => expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Edit limits", "Rename", "Delete"]));
   });
 });
 
