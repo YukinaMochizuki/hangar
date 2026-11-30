@@ -75,8 +75,14 @@ type WhoAmIResponse struct {
 	// "platform.sponsor", sorted. They say who the caller is, for a badge;
 	// what the caller may do is TestPermissions'.
 	PlatformRoles []string `protobuf:"bytes,6,rep,name=platform_roles,json=platformRoles,proto3" json:"platform_roles,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Of a burstable machine's memory, the percent reserved for it and
+	// billed, before rounding up to 256Mi, while the platform puts the
+	// burstable machines of tenants paying as they go in their node's host
+	// memory pool, Shared; 0 while it does not, and each holds all its
+	// memory. The same for every caller. See docs/decisions/memory-pool.md.
+	BurstableMemoryReservedPercent int32 `protobuf:"varint,7,opt,name=burstable_memory_reserved_percent,json=burstableMemoryReservedPercent,proto3" json:"burstable_memory_reserved_percent,omitempty"`
+	unknownFields                  protoimpl.UnknownFields
+	sizeCache                      protoimpl.SizeCache
 }
 
 func (x *WhoAmIResponse) Reset() {
@@ -149,6 +155,13 @@ func (x *WhoAmIResponse) GetPlatformRoles() []string {
 		return x.PlatformRoles
 	}
 	return nil
+}
+
+func (x *WhoAmIResponse) GetBurstableMemoryReservedPercent() int32 {
+	if x != nil {
+		return x.BurstableMemoryReservedPercent
+	}
+	return 0
 }
 
 type SignUpRequest struct {
@@ -460,14 +473,15 @@ var File_hangar_iam_v1alpha1_account_proto protoreflect.FileDescriptor
 const file_hangar_iam_v1alpha1_account_proto_rawDesc = "" +
 	"\n" +
 	"!hangar/iam/v1alpha1/account.proto\x12\x13hangar.iam.v1alpha1\x1a&hangar/iam/v1alpha1/role_binding.proto\x1a\x1ehangar/iam/v1alpha1/user.proto\"\x0f\n" +
-	"\rWhoAmIRequest\"\xbc\x01\n" +
+	"\rWhoAmIRequest\"\x87\x02\n" +
 	"\x0eWhoAmIResponse\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x18\n" +
 	"\ainvited\x18\x03 \x01(\bR\ainvited\x12\x16\n" +
 	"\x06member\x18\x04 \x01(\bR\x06member\x12-\n" +
 	"\x04user\x18\x05 \x01(\v2\x19.hangar.iam.v1alpha1.UserR\x04user\x12%\n" +
-	"\x0eplatform_roles\x18\x06 \x03(\tR\rplatformRoles\"N\n" +
+	"\x0eplatform_roles\x18\x06 \x03(\tR\rplatformRoles\x12I\n" +
+	"!burstable_memory_reserved_percent\x18\a \x01(\x05R\x1eburstableMemoryReservedPercent\"N\n" +
 	"\rSignUpRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\"q\n" +

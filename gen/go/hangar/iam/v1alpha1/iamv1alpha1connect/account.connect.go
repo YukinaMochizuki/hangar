@@ -47,7 +47,8 @@ const (
 
 // AccountServiceClient is a client for the hangar.iam.v1alpha1.AccountService service.
 type AccountServiceClient interface {
-	// WhoAmI answers any authenticated caller, about themselves only.
+	// WhoAmI answers any authenticated caller, about themselves only, and
+	// with how the platform keeps burstable machines' memory.
 	WhoAmI(context.Context, *connect.Request[v1alpha1.WhoAmIRequest]) (*connect.Response[v1alpha1.WhoAmIResponse], error)
 	// SignUp creates the caller's User, and with it, in the same store
 	// transaction, a tenant they own, a project in it and the project's
@@ -131,7 +132,8 @@ func (c *accountServiceClient) TestPermissions(ctx context.Context, req *connect
 
 // AccountServiceHandler is an implementation of the hangar.iam.v1alpha1.AccountService service.
 type AccountServiceHandler interface {
-	// WhoAmI answers any authenticated caller, about themselves only.
+	// WhoAmI answers any authenticated caller, about themselves only, and
+	// with how the platform keeps burstable machines' memory.
 	WhoAmI(context.Context, *connect.Request[v1alpha1.WhoAmIRequest]) (*connect.Response[v1alpha1.WhoAmIResponse], error)
 	// SignUp creates the caller's User, and with it, in the same store
 	// transaction, a tenant they own, a project in it and the project's

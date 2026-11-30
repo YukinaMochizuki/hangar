@@ -74,6 +74,7 @@ import { manifestOf, toYaml } from "@/lib/manifest";
 import { useMachines } from "@/lib/machines";
 import {
   burstReservedMiB,
+  withReservedPercent,
   clampCPU,
   maxMiBPerCPU,
   minMiBPerCPU,
@@ -230,6 +231,12 @@ function shapeText(cpu: number, memoryGi: number): string {
   return `${formatNumber(cpu)} vCPU · ${formatNumber(memoryGi)} GiB`;
 }
 
+/** The memory a burstable size keeps for certain, when it is less than all of it. */
+function guaranteedMiB(size: Size): number | undefined {
+  const reservedMiB = burstReservedMiB(size);
+  return reservedMiB !== undefined && reservedMiB < Math.round(size.memoryGi * 1024) ? reservedMiB : undefined;
+}
+
 /** What the chosen size is: all its own, or for a burstable one what it may drop to. */
 function SizeDetail({ size }: { size: Size }) {
   if (size.baseline === 100) {
@@ -237,11 +244,10 @@ function SizeDetail({ size }: { size: Size }) {
       <div className="mt-3 max-w-2xl rounded-lg border bg-surface px-4 py-3 text-[12.5px] text-muted">All of its CPU and memory is yours, all the time.</div>
     );
   }
-  const reservedMiB = burstReservedMiB(size);
-  const memMiB = Math.round(size.memoryGi * 1024);
+  const reservedMiB = guaranteedMiB(size);
   const rows: [string, string, string][] = [
     ["CPU", `${formatNumber(size.cpu)} vCPU`, `${size.baseline}% baseline when its CPU credits run out`],
-    ...(reservedMiB !== undefined && reservedMiB < memMiB
+    ...(reservedMiB !== undefined
       ? [["Memory", `${formatNumber(size.memoryGi)} GiB`, `${gibText(reservedMiB)} GiB guaranteed; the rest can be taken back when the server is busy`] as [string, string, string]]
       : []),
   ];
@@ -380,7 +386,10 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const machineSizes = useMachineSizes();
   // The sizes offered: those a machine may have under the shape rules, in
   // two series: standard, and burstable (a baseline below 100).
-  const offered = machineSizes.sizes.filter(withinRules);
+  // A burstable machine is in its node's host memory pool, and reserved part
+  // of its memory, only for a tenant paying as it goes.
+  const reservedPercent = burstable.payg ? machineSizes.reservedPercent : 0;
+  const offered = machineSizes.sizes.filter(withinRules).map((z) => withReservedPercent(z, reservedPercent));
   const standardSizes = offered.filter((z) => z.baseline === 100);
   const burstSizes = offered.filter((z) => z.baseline !== 100);
   // A tenant that left PAYG still edits the burstable machine it has.
@@ -408,16 +417,21 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const currentMatch = edit
     ? sizeOf({ cpu: quantityCPU(res?.cpu || defaults.cpu), memoryGi: quantityGiB(res?.memory || defaults.memory), baseline: initialBaseline }, offered)
     : undefined;
-  const current: Size | undefined = edit && {
-    name: currentMatch?.name ?? "",
-    label: currentMatch?.label ?? "Current",
-    order: -1,
-    cpu: quantityCPU(res?.cpu || defaults.cpu),
-    memoryGi: quantityGiB(res?.memory || defaults.memory),
-    diskGi: 0,
-    baseline: initialBaseline,
-    resources: { cpu: res?.cpu ?? "", memory: res?.memory ?? "", disk: "" },
-  };
+  const current: Size | undefined =
+    edit &&
+    withReservedPercent(
+      {
+        name: currentMatch?.name ?? "",
+        label: currentMatch?.label ?? "Current",
+        order: -1,
+        cpu: quantityCPU(res?.cpu || defaults.cpu),
+        memoryGi: quantityGiB(res?.memory || defaults.memory),
+        diskGi: 0,
+        baseline: initialBaseline,
+        resources: { cpu: res?.cpu ?? "", memory: res?.memory ?? "", disk: "" },
+      },
+      reservedPercent,
+    );
   // The edited machine's own size is shown in its own series alone.
   const currentHere = !!current && (current.baseline !== 100) === inBurst;
   const chosen = seriesSizes.find((z) => z.name === size);
@@ -476,6 +490,8 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const saving = burstable.payg ? burstSaving(burstable.prices, burstSizes) : undefined;
   // The Summary's price: the chosen size's, or Custom's once the rules take its shape.
   const sPrice = s && !(customSize && customProblem) ? priceOf(s) : undefined;
+  // What of a burstable size's memory is guaranteed, as its panel says it.
+  const sGuaranteedMiB = s && guaranteedMiB(s);
   // Switching series starts on its first size, or an edit's own in its series.
   const switchSeries = (to: "standard" | "burstable") => {
     setSeriesChosen(to);
@@ -805,6 +821,9 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
                 </div>
                 {shared && <div className="mt-0.5 text-[12.5px] text-muted tabular">Shared memory, {gibText(reservedMiB)} GiB reserved</div>}
                 {cpuBaseline > 0 && <div className="mt-0.5 text-[12.5px] text-muted tabular">Burstable, {cpuBaseline}% baseline</div>}
+                {sGuaranteedMiB !== undefined && (
+                  <div className="mt-0.5 text-[12.5px] text-muted tabular">{gibText(sGuaranteedMiB)} GiB memory guaranteed</div>
+                )}
               </>
             ) : (
               <div className="text-[13px] text-muted">No size</div>

@@ -5,9 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
+	iamv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/iam/v1alpha1"
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
@@ -45,6 +47,29 @@ func nodeMemory(t *testing.T, s *Server, system context.Context) uint64 {
 		t.Fatal(err)
 	}
 	return used["n1"].memory()
+}
+
+// TestWhoAmISaysWhatBurstableMachinesAreReserved: WhoAmI tells every caller,
+// a stranger too, the percent of its memory a burstable machine is reserved
+// with the host pool on, and 0 with it off.
+func TestWhoAmISaysWhatBurstableMachinesAreReserved(t *testing.T) {
+	t.Parallel()
+	for _, on := range []bool{true, false} {
+		s, _, alice := runningWith(t, func(c *Config) { c.HostMemoryPool = on })
+		want := int32(0)
+		if on {
+			want = hostReservedPercent
+		}
+		for who, ctx := range map[string]context.Context{"alice": alice, "a stranger": asUser("stranger@example.com")} {
+			me, err := (account{s}).WhoAmI(ctx, connect.NewRequest(&iamv1alpha1.WhoAmIRequest{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := me.Msg.GetBurstableMemoryReservedPercent(); got != want {
+				t.Errorf("pool on %v, %s's WhoAmI: burstable_memory_reserved_percent %d, want %d", on, who, got, want)
+			}
+		}
+	}
 }
 
 func TestAHostPoolMachineIsReservedHalfItsMemory(t *testing.T) {

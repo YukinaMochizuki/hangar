@@ -6,6 +6,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { MachineSizeService, type MachineSize } from "@hangar/api/hangar/compute/v1alpha1/machine_size_pb";
+import { AccountService } from "@hangar/api/hangar/iam/v1alpha1/account_pb";
 import { quantityCPU, quantityGiB } from "@/lib/quantity";
 
 export type Size = {
@@ -24,6 +25,12 @@ export type Size = {
   baseline: number;
   /** The quantities as the size writes them, which a machine is sent. */
   resources: { cpu: string; memory: string; disk: string };
+  /**
+   * For a burstable size, the percent of its memory a machine of it is
+   * reserved and billed, in its node's host memory pool; unset while it
+   * keeps all of it (withReservedPercent).
+   */
+  reservedPercent?: number;
 };
 
 // The API's largest page: a platform defines far fewer sizes than this.
@@ -52,11 +59,19 @@ export function sortSizes(items: MachineSize[]): Size[] {
   return items.map(sizeView).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
 
-/** The platform's machine sizes, sorted by order. */
+/**
+ * The platform's machine sizes, sorted by order, and the percent of its
+ * memory a burstable machine of a tenant paying as it goes is reserved: 0
+ * while the platform keeps no host memory pool, or WhoAmI, which says it,
+ * has not answered.
+ */
 export function useMachineSizes() {
   const q = useQuery(MachineSizeService.method.listMachineSizes, { pageSize }, { staleTime });
+  // The gate's own query, so answered from its cache.
+  const who = useQuery(AccountService.method.whoAmI, {});
   return {
     sizes: q.data ? sortSizes(q.data.items) : [],
+    reservedPercent: who.data?.burstableMemoryReservedPercent ?? 0,
     loading: q.isPending,
     error: q.error,
     refetch: () => void q.refetch(),
@@ -142,13 +157,29 @@ export function clampCPU(cpu: number, memMiB: number): number {
 }
 
 /**
+ * z with the percent of its memory it is reserved, when it is burstable and
+ * percent is above 0: a burstable machine of a tenant paying as it goes,
+ * while the platform keeps a host memory pool (docs/decisions/memory-pool.md).
+ * Otherwise z keeps all its memory, and carries no percent.
+ */
+export function withReservedPercent(z: Size, percent: number): Size {
+  const rest = { ...z };
+  delete rest.reservedPercent;
+  return z.baseline !== 100 && percent > 0 ? { ...rest, reservedPercent: percent } : rest;
+}
+
+/**
  * The memory in MiB a burstable size keeps for certain when its server is
  * busy, the rest of its memory being taken back then; undefined while it
- * keeps all of it. No size holds a reservation yet: once MachineSize carries
- * one, it is read here and the Size step's memory line shows by itself.
+ * keeps all of it. As the apiserver reserves it (hostReservation in
+ * internal/apiserver/memorypool.go): its percent of the memory, rounded up
+ * to a whole number of 256 MiB steps, and at most all of it.
  */
-export function burstReservedMiB(_z: Size): number | undefined {
-  return undefined;
+export function burstReservedMiB(z: Pick<Size, "memoryGi" | "baseline" | "reservedPercent">): number | undefined {
+  if (z.baseline === 100 || !z.reservedPercent || z.reservedPercent <= 0) return undefined;
+  const memMiB = Math.round(z.memoryGi * 1024);
+  const steps = Math.ceil(Math.ceil((memMiB * z.reservedPercent) / 100) / memoryStepMiB);
+  return Math.min(memMiB, steps * memoryStepMiB);
 }
 
 /** The listed size whose cpu and memory a machine has, if any. */

@@ -829,18 +829,25 @@ plain, for people whose English is a second language.
   for (mostly idle, sometimes busy) and that it can drop; a CPU row,
   "1 vCPU ↓ 20% baseline when its CPU credits run out"; a Memory row,
   "↓ 0.5 GiB guaranteed; the rest can be taken back when the server is
-  busy", only for a size that reserves less than its memory (none does
-  yet: `burstReservedMiB` in `web/src/lib/machine-sizes.ts` answers
-  undefined until MachineSize carries a reservation); and "It earns CPU
-  credits while idle, so short bursts run at full speed." No bars, and no
-  advice to choose Standard (owner decision).
+  busy"; and "It earns CPU credits while idle, so short bursts run at
+  full speed." No bars, and no advice to choose Standard (owner decision).
+  The Memory row shows only while the platform runs with the host memory
+  pool (`--host-memory-pool`, `docs/decisions/memory-pool.md`), for a
+  PAY_AS_YOU_GO tenant, and for a size that reserves less than its memory.
+  WhoAmI's `burstable_memory_reserved_percent` says the percent, and 0
+  means no pool. The reservation is that percent of the memory, rounded
+  up to 256 MiB, as the apiserver reserves it (`burstReservedMiB` in
+  `web/src/lib/machine-sizes.ts`). Under the same conditions the Summary
+  says "0.5 GiB memory guaranteed" under "Burstable, 20% baseline", on
+  the new-machine form and the edit form alike.
 - **A PAY_AS_YOU_GO tenant sees each size's price a month on its card**,
   "TWD 53 / mo": its hourly price × 730, rounded to a whole unit
   (`monthlyPrice`), standard and burstable alike, and Custom's once its
   shape is one the rules take. The hourly price is its vCPUs and memory
   while it runs, at the price list in effect, a burstable size's vCPUs at
   their own price or, unset, at cpu's times the baseline, as the meter
-  rates them (`sizePrice`). A burstable card follows its price with the
+  rates them, and its memory, at its reservation while the Memory row
+  shows (`sizePrice`). A burstable card follows its price with the
   same cpu and memory at standard prices, struck through
   (`standardSizePrice`). The Summary shows "Price TWD 53 / mo" (with the
   struck-through price for a burstable size) and under it "0.072 / hour

@@ -12,7 +12,8 @@ import "hangar/iam/v1alpha1/user.proto";
 // resource's service, so it is written by hand rather than generated. See
 // docs/decisions/tenancy-and-iam.md.
 service AccountService {
-  // WhoAmI answers any authenticated caller, about themselves only.
+  // WhoAmI answers any authenticated caller, about themselves only, and
+  // with how the platform keeps burstable machines' memory.
   rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
   // SignUp creates the caller's User, and with it, in the same store
   // transaction, a tenant they own, a project in it and the project's
@@ -47,6 +48,12 @@ message WhoAmIResponse {
   // "platform.sponsor", sorted. They say who the caller is, for a badge;
   // what the caller may do is TestPermissions'.
   repeated string platform_roles = 6;
+  // Of a burstable machine's memory, the percent reserved for it and
+  // billed, before rounding up to 256Mi, while the platform puts the
+  // burstable machines of tenants paying as they go in their node's host
+  // memory pool, Shared; 0 while it does not, and each holds all its
+  // memory. The same for every caller. See docs/decisions/memory-pool.md.
+  int32 burstable_memory_reserved_percent = 7;
 }
 
 message SignUpRequest {

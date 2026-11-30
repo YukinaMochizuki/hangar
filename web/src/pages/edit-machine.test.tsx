@@ -70,6 +70,8 @@ type Fake = {
   forwards?: PortForward[];
   /** The prices, in TWD, of the project's tenant, which is PAY_AS_YOU_GO when they are set; the project has no tenant unless set. */
   prices?: { cpu?: string; cpuBurstable20?: string; memory?: string };
+  /** The percent of its memory a burstable machine is reserved, as WhoAmI says it; 0, no host memory pool, unless set. */
+  hostPool?: number;
 };
 
 const applyPerms = ["compute.containers.apply", "compute.virtualmachines.apply"];
@@ -121,7 +123,10 @@ function api(f: Fake = {}) {
         ],
       }),
     });
-    r.service(AccountService, { testPermissions: async () => ({ permissions: await (f.perms?.() ?? applyPerms) }) });
+    r.service(AccountService, {
+      testPermissions: async () => ({ permissions: await (f.perms?.() ?? applyPerms) }),
+      whoAmI: () => ({ type: "user", member: true, burstableMemoryReservedPercent: f.hostPool ?? 0 }),
+    });
     r.service(ProjectService, {
       getProject: () => ({ project: { metadata: { name: "demo" }, spec: { tenant: f.prices ? "acme" : "" }, status: f.quota ?? { limits: {}, usage: {} } } }),
       listProjects: () => ({ items: [] }),
@@ -656,5 +661,29 @@ describe("the edit page of a burstable machine", () => {
     // The Summary, for the machine's own B2.
     expect(screen.getByText("0.70 / hour while running")).toBeTruthy();
     expect(screen.getAllByText("1,168", { selector: "s" })).toHaveLength(2);
+  });
+
+  it("with the host memory pool on, says what memory its size keeps for certain, and prices it at that", async () => {
+    await openEdit("Container", { container: burstable, prices: { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" }, hostPool: 50 });
+    // B2, 2 GiB, keeps 1: (2 × 0.15 + 1 × 0.2) × 730 = 365.
+    await waitFor(() => expect(within(sizeCard("B2")).getByText("TWD 365")).toBeTruthy());
+    expect(within(sizeCard("B2")).getByText("1,168", { selector: "s" })).toBeTruthy();
+    expect(screen.getByText("1 GiB guaranteed; the rest can be taken back when the server is busy")).toBeTruthy();
+    expect(screen.getByText("1 GiB memory guaranteed")).toBeTruthy();
+    expect(screen.getByText("0.50 / hour while running")).toBeTruthy();
+  });
+
+  it("with the host memory pool on, keeps all its memory for a tenant not paying as it goes", async () => {
+    // No prices: the project's tenant is none, so it does not pay as it goes.
+    const a = await openEdit("Container", { container: burstable, hostPool: 50 });
+    await waitFor(() => expect(a.calls).toContain("WhoAmI"));
+    expect(screen.getByText("20% baseline when its CPU credits run out")).toBeTruthy();
+    expect(screen.queryByText(/guaranteed/)).toBeNull();
+  });
+
+  it("with the host memory pool off, has no memory line", async () => {
+    await openEdit("Container", { container: burstable, prices: { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" } });
+    await waitFor(() => expect(within(sizeCard("B2")).getByText("TWD 511")).toBeTruthy());
+    expect(screen.queryByText(/guaranteed/)).toBeNull();
   });
 });
