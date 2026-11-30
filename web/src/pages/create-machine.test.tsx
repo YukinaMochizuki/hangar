@@ -439,7 +439,7 @@ describe("CreateMachine's custom size", () => {
     typeCPU("3");
     // 1.5 GiB allows 1 to 3 vCPUs: the ruler says the rest need more memory.
     expect(screen.getByText(/^4\+ need more memory$/)).toBeTruthy();
-    expect(within(screen.getByRole("radio", { name: "Size Custom" })).getByText("1.5")).toBeTruthy();
+    expect(within(screen.getByRole("radio", { name: "Size Custom" })).getByText("3 vCPU · 1.5 GiB")).toBeTruthy();
     expect(manifest()).toContain("memory: 1536Mi");
     await createAllowed(a, "api");
     expect(sentResources(a)).toMatchObject({ cpu: "3", memory: "1536Mi", disk: "20Gi" });
@@ -983,23 +983,37 @@ describe("CreateMachine's burstable sizes", () => {
   // Burstable sizes are a series of their own, offered to a PAY_AS_YOU_GO
   // tenant alone (docs/decisions/cpu-credits.md).
   const sizes = [...madeUpSizes, size("b1", "B1", "1", "1Gi", "10Gi", 40, 20), size("b2", "B2", "2", "4Gi", "20Gi", 41, 40)];
-  const link = () => screen.queryByRole("button", { name: "A burstable machine costs less →" });
+  // The two series are tabs, Burstable's carrying what it saves at most.
+  const tab = (name: "Standard" | "Burstable") => screen.queryByRole("radio", { name: new RegExp(`^${name}`) });
   const card = (label: string) => screen.queryByRole("radio", { name: `Size ${label}` });
   const prices = { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" };
 
-  it("shows a PAYG tenant the standard sizes, a link to the burstable ones, and sends a burstable size's baseline", async () => {
+  it("shows a PAYG tenant the standard sizes, a tab to the burstable ones, and sends a burstable size's baseline", async () => {
     const a = api({ containers: async () => ({ items: [] }), sizes, billing: BillingType.PAY_AS_YOU_GO });
     render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
-    await waitFor(() => expect(link()).not.toBeNull());
+    await waitFor(() => expect(tab("Burstable")).not.toBeNull());
+    expect(tab("Standard")!.getAttribute("aria-checked")).toBe("true");
+    expect(tab("Burstable")!.getAttribute("aria-checked")).toBe("false");
     expect(card("M")).not.toBeNull();
     expect(card("Custom")).not.toBeNull();
     expect(card("B1")).toBeNull();
-    fireEvent.click(link()!);
+    expect(screen.getByText("All of its CPU and memory is yours, all the time.")).toBeTruthy();
+    fireEvent.click(tab("Burstable")!);
+    expect(tab("Burstable")!.getAttribute("aria-checked")).toBe("true");
     expect(card("M")).toBeNull();
     expect(card("Custom")).toBeNull();
     expect(card("B1")!.getAttribute("aria-checked")).toBe("true");
     expect(card("B2")).not.toBeNull();
     expect(screen.getByText("Burstable, 20% baseline")).toBeTruthy();
+    // The panel under the cards says what the chosen size may drop to.
+    expect(screen.getByText(/^For apps that are mostly idle and sometimes busy/)).toBeTruthy();
+    expect(screen.getByText("20% baseline when its CPU credits run out")).toBeTruthy();
+    expect(screen.getByText("It earns CPU credits while idle, so short bursts run at full speed.")).toBeTruthy();
+    // No size reserves less than its memory yet, so there is no memory line.
+    expect(screen.queryByText(/guaranteed; the rest can be taken back/)).toBeNull();
+    fireEvent.click(card("B2")!);
+    expect(screen.getByText("40% baseline when its CPU credits run out")).toBeTruthy();
+    fireEvent.click(card("B1")!);
     await createAllowed(a, "batch");
     expect(sentResources(a)).toMatchObject({ cpu: "1", memory: "1Gi", cpuBaseline: 20 });
   });
@@ -1007,44 +1021,57 @@ describe("CreateMachine's burstable sizes", () => {
   it("goes back to the standard sizes, which send no baseline", async () => {
     const a = api({ containers: async () => ({ items: [] }), sizes, billing: BillingType.PAY_AS_YOU_GO });
     render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
-    await waitFor(() => expect(link()).not.toBeNull());
-    fireEvent.click(link()!);
-    fireEvent.click(screen.getByRole("button", { name: "Back to standard sizes" }));
+    await waitFor(() => expect(tab("Burstable")).not.toBeNull());
+    fireEvent.click(tab("Burstable")!);
+    fireEvent.click(tab("Standard")!);
     expect(card("B1")).toBeNull();
     fireEvent.click(card("M")!);
     await createAllowed(a, "api");
     expect(sentResources(a).cpuBaseline ?? 0).toBe(0);
   });
 
-  it("offers a FIXED tenant no burstable size and no link", async () => {
+  it("offers a FIXED tenant no burstable size and no tabs", async () => {
     const a = api({ containers: async () => ({ items: [] }), sizes, billing: BillingType.FIXED, prices });
     render(<CreateMachine kind="container" size="b1" />, { wrapper: withApi(a) });
     await waitFor(() => expect(a.calls).toContain("GetBillingAccount"));
     await screen.findByRole("radio", { name: "Size M" });
-    expect(link()).toBeNull();
+    expect(tab("Burstable")).toBeNull();
+    expect(tab("Standard")).toBeNull();
     expect(card("B1")).toBeNull();
     // Nor any price: a FIXED tenant pays its plan.
     expect(screen.queryByText(/^TWD /)).toBeNull();
+    expect(screen.queryByText("Price")).toBeNull();
     await createAllowed(a, "api");
     expect(sentResources(a).cpuBaseline ?? 0).toBe(0);
   });
 
-  it("prices every card for a PAYG tenant, vCPUs and memory an hour, a missing burstable price at cpu's times its baseline", async () => {
+  it("prices every card for a PAYG tenant a month, a missing burstable price at cpu's times its baseline, struck through at standard prices", async () => {
     const a = api({ containers: async () => ({ items: [] }), sizes, billing: BillingType.PAY_AS_YOU_GO, prices });
     render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
-    // M: 2 × 0.6 + 4 × 0.2.
-    await waitFor(() => expect(within(card("M")!).getByText("TWD 2.00")).toBeTruthy());
-    // XS: 1 × 0.6 + 0.5 × 0.2.
-    expect(within(card("XS")!).getByText("TWD 0.70")).toBeTruthy();
+    // M: (2 × 0.6 + 4 × 0.2) × 730.
+    await waitFor(() => expect(within(card("M")!).getByText("TWD 1,460")).toBeTruthy());
+    // XS: (1 × 0.6 + 0.5 × 0.2) × 730; a standard size has nothing struck through.
+    expect(within(card("XS")!).getByText("TWD 511")).toBeTruthy();
+    expect(card("XS")!.querySelector("s")).toBeNull();
+    // The Summary: M's price a month, and an hour under it.
+    expect(screen.getByText("Price")).toBeTruthy();
+    expect(screen.getByText("2.00 / hour while running")).toBeTruthy();
     // Custom, once its shape is set, from M's: 2 vCPUs, 4 GiB.
     expect(within(card("Custom")!).queryByText(/^TWD /)).toBeNull();
     fireEvent.click(card("Custom")!);
-    expect(within(card("Custom")!).getByText("TWD 2.00")).toBeTruthy();
-    fireEvent.click(link()!);
-    // B1, its own 20% price: 1 × 0.15 + 1 × 0.2.
-    expect(within(card("B1")!).getByText("TWD 0.35")).toBeTruthy();
-    // B2, no 40% price, so 0.6 × 0.4 = 0.24 a vCPU: 2 × 0.24 + 4 × 0.2.
-    expect(within(card("B2")!).getByText("TWD 1.28")).toBeTruthy();
+    expect(within(card("Custom")!).getByText("TWD 1,460")).toBeTruthy();
+    // B1 saves 56%, B2 36%: up to 50%, rounded down to tens.
+    expect(within(tab("Burstable")!).getByText("up to 50% less")).toBeTruthy();
+    fireEvent.click(tab("Burstable")!);
+    // B1, its own 20% price: (1 × 0.15 + 1 × 0.2) × 730 = 255.5; at standard prices (0.6 + 0.2) × 730.
+    expect(within(card("B1")!).getByText("TWD 256")).toBeTruthy();
+    expect(within(card("B1")!).getByText("584", { selector: "s" })).toBeTruthy();
+    // B2, no 40% price, so 0.6 × 0.4 = 0.24 a vCPU: (2 × 0.24 + 4 × 0.2) × 730; standard (2 × 0.6 + 4 × 0.2) × 730.
+    expect(within(card("B2")!).getByText("TWD 934")).toBeTruthy();
+    expect(within(card("B2")!).getByText("1,460", { selector: "s" })).toBeTruthy();
+    // The Summary strikes B1's standard price through too.
+    expect(screen.getByText("0.35 / hour while running")).toBeTruthy();
+    expect(screen.getAllByText("584", { selector: "s" })).toHaveLength(2);
   });
 
   it("opens on the burstable sizes when ?size= names one", async () => {
