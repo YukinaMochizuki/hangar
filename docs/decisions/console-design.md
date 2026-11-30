@@ -809,25 +809,43 @@ plain, for people whose English is a second language.
 - **The burstable sizes are the administrator's**: the `MachineSize`s with
   a `cpu_baseline` (`machine-sizes.md`); the rest are the standard sizes.
   The console holds none of its own.
-- **The Size step shows the standard sizes first**, as before, Custom
-  last. For a PAY_AS_YOU_GO tenant with burstable sizes to offer, one
-  low-key line under the cards reads "Mostly idle? A burstable machine
-  costs less →"; it swaps the cards for the burstable ones, with
-  "← Back to standard sizes" above them and one sentence under them on
-  what burstable means: it earns credits while under its baseline, spends
-  them to use all its vCPUs, and is held to its baseline with none left.
-  A burstable card states its vCPUs, memory and baseline ("20% baseline").
-  Custom is standard only. A burstable size sends its baseline as
-  `resources.cpu_baseline`, and the Summary says "Burstable, 20%
-  baseline". A FIXED tenant sees no burstable size and no link, and the
-  form is as before (`web/src/pages/create-machine.tsx`).
-- **A PAY_AS_YOU_GO tenant sees each size's price an hour on its card**,
-  standard and burstable alike, and Custom's once its shape is one the
-  rules take: its vCPUs and memory while it runs, at the price list in
-  effect, a burstable size's vCPUs at their own price or, unset, at cpu's
-  times the baseline, as the meter rates them (`sizePrice` in
-  `web/src/lib/billing.ts`). The disk is billed apart and not counted. A
-  FIXED tenant pays its plan and sees no price.
+- **The Size step has two tabs, `Standard` | `Burstable`**, a segmented
+  control above the cards, Standard first and chosen unless the form
+  opens on a burstable size. The Burstable tab carries a green pill "up to
+  N% less": the largest saving of a burstable size against the same shape
+  at standard prices, rounded down to a multiple of ten (`burstSaving` in
+  `web/src/lib/billing.ts`); no pill when none saves ten percent. The tabs
+  show only to a PAY_AS_YOU_GO tenant with burstable sizes to offer, or on
+  the edit of a burstable machine. Custom is standard only. A burstable
+  size sends its baseline as `resources.cpu_baseline`, and the Summary
+  says "Burstable, 20% baseline". A FIXED tenant sees no tabs and no
+  burstable size (`web/src/pages/create-machine.tsx`).
+- **Cards fill as many columns as fit**, each at least 150px wide, so a
+  series of three is never stretched or squeezed to the other's count. A
+  card states only its label, "2 vCPU · 4 GiB" on one line, and its price;
+  the Current and Over quota marks stay.
+- **One panel under the cards describes the chosen size.** Standard: "All
+  of its CPU and memory is yours, all the time." Burstable: what it is
+  for (mostly idle, sometimes busy) and that it can drop; a CPU row,
+  "1 vCPU ↓ 20% baseline when its CPU credits run out"; a Memory row,
+  "↓ 0.5 GiB guaranteed; the rest can be taken back when the server is
+  busy", only for a size that reserves less than its memory (none does
+  yet: `burstReservedMiB` in `web/src/lib/machine-sizes.ts` answers
+  undefined until MachineSize carries a reservation); and "It earns CPU
+  credits while idle, so short bursts run at full speed." No bars, and no
+  advice to choose Standard (owner decision).
+- **A PAY_AS_YOU_GO tenant sees each size's price a month on its card**,
+  "TWD 53 / mo": its hourly price × 730, rounded to a whole unit
+  (`monthlyPrice`), standard and burstable alike, and Custom's once its
+  shape is one the rules take. The hourly price is its vCPUs and memory
+  while it runs, at the price list in effect, a burstable size's vCPUs at
+  their own price or, unset, at cpu's times the baseline, as the meter
+  rates them (`sizePrice`). A burstable card follows its price with the
+  same cpu and memory at standard prices, struck through
+  (`standardSizePrice`). The Summary shows "Price TWD 53 / mo" (with the
+  struck-through price for a burstable size) and under it "0.072 / hour
+  while running". The disk is billed apart and not counted. A FIXED
+  tenant pays its plan and sees no price anywhere.
 - **An edited burstable machine opens on the burstable sizes**, its own
   marked Current, and a standard size from them lists "CPU: Burstable 20%
   → Standard" as restarting nothing. A resize keeps the baseline unless

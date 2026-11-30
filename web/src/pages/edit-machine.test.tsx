@@ -7,6 +7,8 @@ import { MachineSchema, MachineService } from "@hangar/api/hangar/compute/v1alph
 import { MachineSizeSchema, MachineSizeService } from "@hangar/api/hangar/compute/v1alpha1/machine_size_pb";
 import { VirtualMachineRunState, VirtualMachineSchema, VirtualMachineService, VirtualMachineTPMSchema, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { AccountService } from "@hangar/api/hangar/iam/v1alpha1/account_pb";
+import { BillingAccountService, BillingType } from "@hangar/api/hangar/billing/v1alpha1/billing_account_pb";
+import { PriceListService } from "@hangar/api/hangar/billing/v1alpha1/price_list_pb";
 import { NetworkService } from "@hangar/api/hangar/network/v1alpha1/network_pb";
 import { SecurityGroupService } from "@hangar/api/hangar/network/v1alpha1/security_group_pb";
 import { CustomImageService } from "@hangar/api/hangar/storage/v1alpha1/custom_image_pb";
@@ -66,6 +68,8 @@ type Fake = {
   quota?: { limits: { memory?: string; memoryLimitPercent?: number }; usage: { memory?: string; memoryCeiling?: string } };
   /** The project's port forwards; none unless set. */
   forwards?: PortForward[];
+  /** The prices, in TWD, of the project's tenant, which is PAY_AS_YOU_GO when they are set; the project has no tenant unless set. */
+  prices?: { cpu?: string; cpuBurstable20?: string; memory?: string };
 };
 
 const applyPerms = ["compute.containers.apply", "compute.virtualmachines.apply"];
@@ -119,8 +123,18 @@ function api(f: Fake = {}) {
     });
     r.service(AccountService, { testPermissions: async () => ({ permissions: await (f.perms?.() ?? applyPerms) }) });
     r.service(ProjectService, {
-      getProject: () => ({ project: { metadata: { name: "demo" }, status: f.quota ?? { limits: {}, usage: {} } } }),
+      getProject: () => ({ project: { metadata: { name: "demo" }, spec: { tenant: f.prices ? "acme" : "" }, status: f.quota ?? { limits: {}, usage: {} } } }),
       listProjects: () => ({ items: [] }),
+    });
+    r.service(BillingAccountService, {
+      getBillingAccount: () => ({
+        billingAccount: { metadata: { name: "acme" }, spec: { type: BillingType.PAY_AS_YOU_GO, currency: "TWD", priceList: "standard" } },
+      }),
+    });
+    r.service(PriceListService, {
+      getPriceList: () => ({
+        priceList: { metadata: { name: "standard" }, spec: { currency: "TWD", entries: [{ effectiveTime: { seconds: 1767225600n }, prices: f.prices ?? {} }] } },
+      }),
     });
     r.service(TenantService, { listTenants: () => ({ items: [] }) });
     r.service(NetworkService, { listNetworks: () => ({ items: [{ metadata: { name: "default" }, spec: { ipv4Cidr: "10.0.0.0/24" } }] }) });
@@ -613,7 +627,8 @@ describe("the edit page of a burstable machine", () => {
     const a = await openEdit("Container", { container: burstable });
     fireEvent.click(sizeCard("B1"));
     expect(screen.queryByText("Burstable 20% → Standard")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Back to standard sizes" }));
+    expect(screen.getByRole("radio", { name: /^Burstable/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Standard" }));
     fireEvent.click(sizeCard("M"));
     expect(screen.getByText("Burstable 20% → Standard")).toBeTruthy();
     fireEvent.click(applyButton());
@@ -629,5 +644,17 @@ describe("the edit page of a burstable machine", () => {
     fireEvent.click(applyButton());
     await waitFor(() => expect(applies(a)).toHaveLength(1));
     expect((applies(a)[0]!.obj as Container).spec?.resources).toMatchObject({ cpu: "1", memory: "1Gi", cpuBaseline: 20 });
+  });
+
+  it("prices its sizes a month for a PAYG tenant, struck through at standard prices", async () => {
+    await openEdit("Container", { container: burstable, prices: { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" } });
+    // B2: (2 × 0.15 + 2 × 0.2) × 730 = 511; at standard prices (2 × 0.6 + 2 × 0.2) × 730 = 1,168.
+    await waitFor(() => expect(within(sizeCard("B2")).getByText("TWD 511")).toBeTruthy());
+    expect(within(sizeCard("B2")).getByText("1,168", { selector: "s" })).toBeTruthy();
+    // B2 saves 56%, B1 (0.35 against 0.8) 56%: up to 50%.
+    expect(within(screen.getByRole("radio", { name: /^Burstable/ })).getByText("up to 50% less")).toBeTruthy();
+    // The Summary, for the machine's own B2.
+    expect(screen.getByText("0.70 / hour while running")).toBeTruthy();
+    expect(screen.getAllByText("1,168", { selector: "s" })).toHaveLength(2);
   });
 });

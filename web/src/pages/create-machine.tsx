@@ -19,13 +19,13 @@ import { SecurityGroupService } from "@hangar/api/hangar/network/v1alpha1/securi
 import { ImageService } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
 import { customImageFloorGiB, customImageState, useCustomImages } from "@/lib/custom-images";
 import { imageFloorGiB } from "@/lib/storage";
-import { ArrowLeft, Box, Check, Clock, Globe, HardDrive, Lock, RotateCw, Server, SlidersHorizontal, Undo2, X } from "lucide-react";
+import { Box, Check, Clock, Globe, HardDrive, Lock, RotateCw, Server, SlidersHorizontal, Undo2, X } from "lucide-react";
 import { DiskLink } from "@/components/links";
 import { networksAfter, VolumePicker, volumeProblems, type ShareAdds, type VolumeRow } from "@/components/volume-picker";
 import { addNetworks, removeNetworks, sharePerms, shareName, shareUses, shareYaml, useFileShares, withNetworks } from "@/lib/file-shares";
 import { useDeclarations } from "@/components/file-shares";
 import { useCan } from "@/lib/permissions";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Input, Select } from "@/components/form";
 import { advancedSpec, ContainerAdvanced, noAdvanced, type Advanced } from "@/components/container-advanced";
 import { DiskGrowFields, diskGrowOf, diskGrowSpec, type DiskGrow } from "@/components/disk-grow";
@@ -33,7 +33,7 @@ import { Choice, FormManifest, FormPage, FormSection as Section, FormSummary } f
 import { gibText, SizeSliders } from "@/components/size-sliders";
 import { MemoryShare, type Share } from "@/components/memory-share";
 import { useProjectBurstable } from "@/lib/cpu-credits";
-import { formatMoney, sizePrice } from "@/lib/billing";
+import { burstSaving, formatMoney, formatWhole, monthlyPrice, sizePrice, standardSizePrice } from "@/lib/billing";
 import { defaultReservedMiB, reservedProblem, useProjectPool } from "@/lib/memory-pool";
 import { useProjects } from "@/lib/projects";
 import { MachinePortForwards } from "@/components/machine-port-forwards";
@@ -73,6 +73,7 @@ import {
 import { manifestOf, toYaml } from "@/lib/manifest";
 import { useMachines } from "@/lib/machines";
 import {
+  burstReservedMiB,
   clampCPU,
   maxMiBPerCPU,
   minMiBPerCPU,
@@ -200,13 +201,70 @@ export function CreateMachine({ kind, size }: { kind: CreateKind; size?: string 
   return <MachineForm kind={kind} size={size} />;
 }
 
-/** A size card's price an hour, for its vCPUs and memory while it runs; nothing when it has none. */
-function HourPrice({ price, currency }: { price?: string; currency?: string }) {
-  if (price === undefined) return null;
+/**
+ * A size's price a month, for its vCPUs and memory while it runs all month,
+ * and after it, struck through, the same shape at standard prices when that
+ * costs more, as a burstable size's does; nothing when it has no price.
+ */
+function MonthPrice({ hourly, standard, currency, className }: { hourly?: string; standard?: string; currency?: string; className?: string }) {
+  const month = monthlyPrice(hourly);
+  if (month === undefined) return null;
+  const was = monthlyPrice(standard);
   return (
-    <div className="mt-2 whitespace-nowrap font-mono text-[12px] tabular" title="vCPUs and memory, while it runs">
-      {formatMoney(price, currency)}
-      <span className="text-subtle"> / h</span>
+    <div className={cn("flex flex-wrap items-baseline gap-x-1.5 font-mono tabular", className)} title="vCPUs and memory, running all month">
+      <span className="whitespace-nowrap text-[14px] font-semibold">
+        {formatWhole(month, currency)}
+        <span className="font-sans text-[11.5px] font-normal text-muted"> / mo</span>
+      </span>
+      {was !== undefined && was > month && (
+        <s className="whitespace-nowrap text-[11.5px] text-subtle" title="The same size at standard prices">
+          {formatWhole(was)}
+        </s>
+      )}
+    </div>
+  );
+}
+
+/** The cpu and memory of a size on one line, as a card and the Summary state them. */
+function shapeText(cpu: number, memoryGi: number): string {
+  return `${formatNumber(cpu)} vCPU · ${formatNumber(memoryGi)} GiB`;
+}
+
+/** What the chosen size is: all its own, or for a burstable one what it may drop to. */
+function SizeDetail({ size }: { size: Size }) {
+  if (size.baseline === 100) {
+    return (
+      <div className="mt-3 max-w-2xl rounded-lg border bg-surface px-4 py-3 text-[12.5px] text-muted">All of its CPU and memory is yours, all the time.</div>
+    );
+  }
+  const reservedMiB = burstReservedMiB(size);
+  const memMiB = Math.round(size.memoryGi * 1024);
+  const rows: [string, string, string][] = [
+    ["CPU", `${formatNumber(size.cpu)} vCPU`, `${size.baseline}% baseline when its CPU credits run out`],
+    ...(reservedMiB !== undefined && reservedMiB < memMiB
+      ? [["Memory", `${formatNumber(size.memoryGi)} GiB`, `${gibText(reservedMiB)} GiB guaranteed; the rest can be taken back when the server is busy`] as [string, string, string]]
+      : []),
+  ];
+  return (
+    <div className="mt-3 max-w-2xl rounded-lg border bg-surface px-4 py-3.5 text-[12.5px]">
+      <p className="text-muted">
+        For apps that are mostly idle and sometimes busy: bots, small sites, dev boxes. You get all of it as much as we can, but it can drop:
+      </p>
+      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1.5">
+        {rows.map(([k, v, note]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted">{k}</dt>
+            <dd className="flex flex-wrap items-baseline gap-x-2.5">
+              <span className="whitespace-nowrap font-mono tabular">{v}</span>
+              <span className="text-[12px] text-muted">
+                <span className="text-subtle">↓ </span>
+                {note}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-[12px] text-muted">It earns CPU credits while idle, so short bursts run at full speed.</p>
     </div>
   );
 }
@@ -411,8 +469,13 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const stops = memoryStops(limits.memMiB, ownShapes.map((o) => o.memMiB));
   // The size cards of the series: an edited machine's own shape first when no size is it.
   const cards = [...(current && currentHere && !currentMatch ? [current] : []), ...seriesSizes];
-  // A PAY_AS_YOU_GO tenant sees what a size costs an hour on its card; a FIXED one sees no price.
+  // A PAY_AS_YOU_GO tenant sees what a size costs on its card; a FIXED one sees no price.
   const priceOf = (z: Size) => (burstable.payg ? sizePrice(burstable.prices, z) : undefined);
+  // A burstable size's price is set against the same shape at standard prices.
+  const standardPriceOf = (z: Size) => (burstable.payg && z.baseline !== 100 ? standardSizePrice(burstable.prices, z) : undefined);
+  const saving = burstable.payg ? burstSaving(burstable.prices, burstSizes) : undefined;
+  // The Summary's price: the chosen size's, or Custom's once the rules take its shape.
+  const sPrice = s && !(customSize && customProblem) ? priceOf(s) : undefined;
   // Switching series starts on its first size, or an edit's own in its series.
   const switchSeries = (to: "standard" | "burstable") => {
     setSeriesChosen(to);
@@ -747,6 +810,15 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
               <div className="text-[13px] text-muted">No size</div>
             )}
             <div className="mt-0.5 truncate font-mono text-[12px] text-muted">{(kind === "container" ? image : chosenImage) || "no image"}</div>
+            {sPrice !== undefined && (
+              <div className="mt-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-[12.5px] text-muted">Price</span>
+                  <MonthPrice hourly={sPrice} standard={s && standardPriceOf(s)} currency={burstable.currency} className="justify-end" />
+                </div>
+                <div className="text-right font-mono text-[11px] text-subtle tabular">{formatMoney(sPrice, undefined)} / hour while running</div>
+              </div>
+            )}
           </>
         }
         applying={edit && <WhatApplyingDoes changes={changes} noun={shortNoun} />}
@@ -944,18 +1016,39 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
           <ErrorNotice error={machineSizes.error} title="The machine sizes did not load" onRetry={machineSizes.refetch} className="max-w-xl p-0" />
         ) : (
           <>
-          {inBurst && (
-            <button type="button" onClick={() => switchSeries("standard")} className="mb-3 flex items-center gap-1 text-[12.5px] text-accent hover:underline">
-              <ArrowLeft className="size-3.5" /> Back to standard sizes
-            </button>
+          {/* Standard first, so it stays the usual choice; Burstable beside it with what it saves at most. */}
+          {burstOffered && (
+            <div role="radiogroup" aria-label="Series" className="mb-3 flex h-9 w-fit items-center rounded-md border bg-surface p-0.5">
+              {(
+                [
+                  ["standard", "Standard"],
+                  ["burstable", "Burstable"],
+                ] as const
+              ).map(([id, label]) => {
+                const on = (id === "burstable") === inBurst;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => !on && switchSeries(id)}
+                    className={cn(
+                      "flex h-full items-center gap-2 whitespace-nowrap rounded px-3 text-[13px]",
+                      on ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:text-foreground",
+                    )}
+                  >
+                    {label}
+                    {id === "burstable" && saving !== undefined && (
+                      <span className="rounded-full bg-ok/12 px-1.5 py-px text-[11px] font-medium text-ok">up to {saving}% less</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           )}
-          {/* One row on a wide screen, whatever the number of sizes; Custom last, in the standard series alone. */}
-          <div
-            role="radiogroup"
-            aria-label={inBurst ? "Burstable size" : "Size"}
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[repeat(var(--cards),minmax(0,1fr))]"
-            style={{ "--cards": inBurst ? Math.max(cards.length, standardSizes.length + 1) : cards.length + 1 } as CSSProperties}
-          >
+          {/* As many cards a row as fit, each wide enough for its shape and price; Custom last, in Standard alone. */}
+          <div role="radiogroup" aria-label={inBurst ? "Burstable size" : "Size"} className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
             {cards.map((z) => {
               const tooBig = cardOver(z).length > 0;
               const selected = !customFields && (z === current ? s === current : s === current ? isCurrent(z) : s?.name === z.name);
@@ -966,7 +1059,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
                   label={`Size ${z.label}`}
                   selected={selected}
                   onClick={() => pickSize(own ? undefined : z.name)}
-                  className={cn("p-4", tooBig && (selected ? "border-fail ring-fail [&>span:first-child]:bg-fail" : "opacity-60"))}
+                  className={cn("min-w-0 p-3.5", tooBig && (selected ? "border-fail ring-fail [&>span:first-child]:bg-fail" : "opacity-60"))}
                 >
                   <div
                     className={cn(
@@ -976,38 +1069,21 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
                   >
                     {z.label}
                   </div>
-                  <div className="mt-3 space-y-1 font-mono text-[12.5px] tabular">
-                    <div>
-                      {formatNumber(z.cpu)} <span className="text-muted">vCPU</span>
-                    </div>
-                    <div>
-                      {formatNumber(z.memoryGi)} <span className="text-muted">GiB memory</span>
-                    </div>
-                    {z.baseline !== 100 && (
-                      <div>
-                        {z.baseline}% <span className="text-muted">baseline</span>
-                      </div>
-                    )}
-                  </div>
-                  <HourPrice price={priceOf(z)} currency={burstable.currency} />
+                  <div className="mt-2.5 whitespace-nowrap font-mono text-[12px] text-muted tabular">{shapeText(z.cpu, z.memoryGi)}</div>
+                  <MonthPrice hourly={priceOf(z)} standard={standardPriceOf(z)} currency={burstable.currency} className="mt-3" />
                   {own && <div className="mt-2 text-[11.5px] font-medium text-muted">{z === current ? "Current, no listed size" : "Current"}</div>}
                   {tooBig && <div className="mt-2 text-[11.5px] font-medium text-fail">Over quota</div>}
                 </Choice>
               );
             })}
             {!inBurst && (
-            <Choice key="(custom)" label="Size Custom" selected={!!customFields} onClick={pickCustom} className="p-4">
+            <Choice key="(custom)" label="Size Custom" selected={!!customFields} onClick={pickCustom} className="min-w-0 p-3.5">
               <div className="flex min-h-[26px] items-center pr-5 font-mono text-[17px] font-semibold leading-tight tracking-tight">Custom</div>
-              <div className="mt-3 space-y-1 font-mono text-[12.5px] tabular">
+              <div className="mt-2.5 space-y-1 font-mono text-[12px] tabular">
                 {customFields ? (
-                  <>
-                    <div>
-                      {customCPU} <span className="text-muted">vCPU</span>
-                    </div>
-                    <div>
-                      {gibText(customMiB)} <span className="text-muted">GiB memory</span>
-                    </div>
-                  </>
+                  <div className="whitespace-nowrap text-muted">
+                    {customCPU} vCPU · {gibText(customMiB)} GiB
+                  </div>
                 ) : (
                   <SlidersHorizontal className="size-5 text-subtle" strokeWidth={1.5} />
                 )}
@@ -1016,25 +1092,12 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
                   {formatNumber(minMiBPerCPU / 1024)}–{formatNumber(maxMiBPerCPU / 1024)} GiB per vCPU
                 </div>
               </div>
-              {customSize && !customProblem && <HourPrice price={priceOf(customSize)} currency={burstable.currency} />}
+              {customSize && !customProblem && <MonthPrice hourly={priceOf(customSize)} currency={burstable.currency} className="mt-3" />}
               {customFields && over.length > 0 && <div className="mt-2 text-[11.5px] font-medium text-fail">Over quota</div>}
             </Choice>
             )}
           </div>
-          {/* The way to the burstable series is kept low-key, so Standard stays the usual choice. */}
-          {burstOffered && !inBurst && (
-            <p className="mt-2.5 text-[12px] text-subtle">
-              Mostly idle?{" "}
-              <button type="button" onClick={() => switchSeries("burstable")} className="text-accent hover:underline">
-                A burstable machine costs less →
-              </button>
-            </p>
-          )}
-          {inBurst && (
-            <p className="mt-2.5 max-w-2xl text-[12.5px] text-muted">
-              A burstable machine earns credits while it uses less than its baseline, and spends them to use all its vCPUs; with no credits left, it is held to its baseline.
-            </p>
-          )}
+          {s && <SizeDetail size={s} />}
           {customFields && (
             <div className="mt-3">
               <SizeSliders

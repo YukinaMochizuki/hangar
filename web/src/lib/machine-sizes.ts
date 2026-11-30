@@ -141,6 +141,16 @@ export function clampCPU(cpu: number, memMiB: number): number {
   return Math.min(Math.max(Math.round(cpu) || lo, lo), hi);
 }
 
+/**
+ * The memory in MiB a burstable size keeps for certain when its server is
+ * busy, the rest of its memory being taken back then; undefined while it
+ * keeps all of it. No size holds a reservation yet: once MachineSize carries
+ * one, it is read here and the Size step's memory line shows by itself.
+ */
+export function burstReservedMiB(_z: Size): number | undefined {
+  return undefined;
+}
+
 /** The listed size whose cpu and memory a machine has, if any. */
 export function sizeOf(m: { cpu: number; memoryGi: number; baseline?: number }, sizes: Size[]): Size | undefined {
   return sizes.find((s) => s.cpu === m.cpu && s.memoryGi === m.memoryGi && s.baseline === (m.baseline ?? 100));

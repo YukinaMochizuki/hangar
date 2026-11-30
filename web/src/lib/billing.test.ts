@@ -1,7 +1,21 @@
 import { create } from "@bufbuild/protobuf";
 import { PricesSchema } from "@hangar/api/hangar/billing/v1alpha1/price_list_pb";
 import { describe, expect, it } from "vitest";
-import { formatMoney, formatPeriod, groupLines, itemLabels, outstanding, pricesOf, projected, sizePrice, vcpuPrice } from "@/lib/billing";
+import {
+  burstSaving,
+  formatMoney,
+  formatPeriod,
+  formatWhole,
+  groupLines,
+  itemLabels,
+  monthlyPrice,
+  outstanding,
+  pricesOf,
+  projected,
+  sizePrice,
+  standardSizePrice,
+  vcpuPrice,
+} from "@/lib/billing";
 import { statement } from "@/test/billing";
 
 describe("billing", () => {
@@ -55,5 +69,24 @@ describe("billing", () => {
     expect(vcpuPrice(p, 40)).toBe("0.24");
     expect(vcpuPrice(create(PricesSchema, {}), 40)).toBeUndefined();
     expect(sizePrice(p, { cpu: 2, memoryGi: 4, baseline: 40 })).toBe("1.28");
+  });
+
+  it("states a size a month, 730 hours, in whole units, and at standard prices whatever its baseline", () => {
+    const p = create(PricesSchema, { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" });
+    expect(monthlyPrice("0.35")).toBe(256);
+    expect(monthlyPrice("0.066")).toBe(48);
+    expect(monthlyPrice(undefined)).toBeUndefined();
+    expect(formatWhole(1460, "TWD")).toBe("TWD 1,460");
+    expect(formatWhole(584)).toBe("584");
+    expect(standardSizePrice(p, { cpu: 1, memoryGi: 1 })).toBe("0.8");
+  });
+
+  it("says what the burstable sizes save at most, rounded down to tens", () => {
+    const p = create(PricesSchema, { cpu: "0.03", memory: "0.06" });
+    // B1 0.066 against 0.09 is 26.7% less; B2.L 0.264 against 0.30, 12%.
+    expect(burstSaving(p, [{ cpu: 1, memoryGi: 1, baseline: 20 }, { cpu: 2, memoryGi: 4, baseline: 40 }])).toBe(20);
+    // Under ten percent is no saving to state.
+    expect(burstSaving(p, [{ cpu: 1, memoryGi: 8, baseline: 40 }])).toBeUndefined();
+    expect(burstSaving(undefined, [{ cpu: 1, memoryGi: 1, baseline: 20 }])).toBeUndefined();
   });
 });

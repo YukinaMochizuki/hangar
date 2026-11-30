@@ -178,6 +178,49 @@ export function sizePrice(p: Prices | undefined, z: { cpu: number; memoryGi: num
   return String(Math.round(total * 1_000_000) / 1_000_000);
 }
 
+/** The hours a month has, as a monthly price counts them: 365 × 24 ÷ 12. */
+export const hoursPerMonth = 730;
+
+/** What an hourly price comes to over a month, in whole units of its currency. */
+export function monthlyPrice(hourly: string | undefined): number | undefined {
+  if (hourly === undefined || hourly === "") return undefined;
+  const n = Number(hourly);
+  // To six digits first, as a price has, so 0.35 × 730 is 255.5 and not 255.49999….
+  return Number.isFinite(n) ? Math.round(Math.round(n * hoursPerMonth * 1_000_000) / 1_000_000) : undefined;
+}
+
+/** A whole amount, as "1,280", after its currency when one is given: "TWD 1,280". */
+export function formatWhole(amount: number, currency?: string): string {
+  const digits = new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(amount);
+  return currency ? `${currency} ${digits}` : digits;
+}
+
+/**
+ * What a size's vCPUs and memory would cost an hour at standard prices,
+ * whatever its baseline: what a burstable size is compared with.
+ */
+export function standardSizePrice(p: Prices | undefined, z: { cpu: number; memoryGi: number }): string | undefined {
+  return sizePrice(p, { cpu: z.cpu, memoryGi: z.memoryGi, baseline: 100 });
+}
+
+/**
+ * The most a burstable size saves against the same shape at standard
+ * prices, in percent rounded down to a multiple of ten, as "up to 20% less"
+ * says it. Undefined when no size is priced or none saves ten percent.
+ */
+export function burstSaving(p: Prices | undefined, sizes: { cpu: number; memoryGi: number; baseline: number }[]): number | undefined {
+  let best = 0;
+  for (const z of sizes) {
+    const burst = Number(sizePrice(p, z));
+    const standard = Number(standardSizePrice(p, z));
+    if (!(standard > 0) || !Number.isFinite(burst)) continue;
+    best = Math.max(best, 1 - burst / standard);
+  }
+  // A hair over the multiple, so 0.3 − 0.0000001 from float arithmetic still reads 30.
+  const n = Math.floor(best * 10 + 1e-9) * 10;
+  return n > 0 ? n : undefined;
+}
+
 /** The entry of a price list in effect at a time, and the next after it. */
 export function entriesAt(list: PriceList | undefined, at: Date): { current?: PriceEntry; next?: PriceEntry } {
   const entries = list?.spec?.entries ?? [];
