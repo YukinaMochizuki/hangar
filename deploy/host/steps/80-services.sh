@@ -376,6 +376,59 @@ services_placement_problem() {
 	release_check hangar-node check-placement "the host env file's placement" placement "${SERVICES_PLACEMENT[@]}"
 }
 
+# services_host_memory_pool prints HANGAR_HOST_MEMORY_POOL as the local env
+# file sets it, else as the host env file does; empty when neither does.
+services_host_memory_pool() {
+	local v
+	v=$(local_env HANGAR_HOST_MEMORY_POOL)
+	printf '%s\n' "${v:-${HANGAR_HOST_MEMORY_POOL:-}}"
+}
+
+# services_host_memory_pool_on holds when HANGAR_HOST_MEMORY_POOL is 1: the
+# apiserver then puts the burstable machines of tenants paying as they go
+# in their node's host memory pool (docs/decisions/memory-pool.md).
+services_host_memory_pool_on() { [ "$(services_host_memory_pool)" = 1 ]; }
+
+# services_host_memory_pool_flag prints the apiserver's --host-memory-pool,
+# with a space before it, when the pool is on; nothing otherwise, and the
+# unit is as it was without it.
+services_host_memory_pool_flag() {
+	! services_host_memory_pool_on || printf -- ' --host-memory-pool'
+}
+
+# services_host_memory_pool_problem prints what is wrong with
+# HANGAR_HOST_MEMORY_POOL: a value but 0 or 1, or 1 with a hangar-apiserver
+# this run installs (release_bin) that has no --host-memory-pool, which
+# would not start with it.
+services_host_memory_pool_problem() {
+	case $(services_host_memory_pool) in
+	'' | 0) return 0 ;;
+	1) ;;
+	*)
+		printf '%s\n' "HANGAR_HOST_MEMORY_POOL must be 1 (on) or 0 (off), not $(services_host_memory_pool)"
+		return 0
+		;;
+	esac
+	(
+		release_bin hangar-apiserver "HANGAR_HOST_MEMORY_POOL=1" host-memory-pool || exit 0
+		if ! has=$(binary_has_check hangar-apiserver -host-memory-pool "$bin"); then
+			printf 'HANGAR_HOST_MEMORY_POOL=1 cannot be checked with %s: %s\n' "$shown" "$has"
+		elif [ "$has" = lacks ]; then
+			printf 'HANGAR_HOST_MEMORY_POOL=1 needs a hangar-apiserver with --host-memory-pool, and %s has none\n' "$shown"
+		fi
+	)
+}
+
+# services_host_memory_pool_running_ok holds when the apiserver runs with
+# --host-memory-pool exactly when HANGAR_HOST_MEMORY_POOL is 1.
+services_host_memory_pool_running_ok() {
+	local pid has=0
+	pid=$(systemctl show -p MainPID --value hangar-apiserver.service)
+	[ "$pid" != 0 ] || return 1
+	[[ " $(tr '\0' ' ' <"/proc/$pid/cmdline") " != *" --host-memory-pool "* ]] || has=1
+	if services_host_memory_pool_on; then [ "$has" = 1 ]; else [ "$has" = 0 ]; fi
+}
+
 # services_auth_flags prints the apiserver's flags for the auth mode
 # local.env asks for, nothing when it names none (auth_problem refuses
 # that). The values land in the unit, so a changed mode is a changed unit
@@ -539,7 +592,7 @@ EnvironmentFile=$LOCAL_ENV
 # The public API is on loopback in either auth mode, for the host itself,
 # and the front door reaches it through the public socket. The node socket
 # accepts root's agent; the admin socket, root.
-ExecStart=/usr/local/bin/hangar-apiserver --db $SERVICES_STATE/hangar.db --listen $SERVICES_LISTEN $(services_auth_flags) --socket $SERVICES_SOCKET --admin-socket $SERVICES_ADMIN_SOCKET --node-uid 0 --node-name $HANGAR_NODE_NAME --bootstrap-admin \${HANGAR_BOOTSTRAP_ADMIN} --ssh-ca-key $SERVICES_SSH_CA $(services_endpoint_flags) --secrets-kek $SERVICES_SECRETS_KEK --secrets-kek-previous $SERVICES_SECRETS_KEK_PREVIOUS --default-max-owned-tenants $HANGAR_DEFAULT_MAX_OWNED_TENANTS$(services_metrics_flag hangar-apiserver "$SERVICES_APISERVER_METRICS")$(services_monitoring_flags)
+ExecStart=/usr/local/bin/hangar-apiserver --db $SERVICES_STATE/hangar.db --listen $SERVICES_LISTEN $(services_auth_flags) --socket $SERVICES_SOCKET --admin-socket $SERVICES_ADMIN_SOCKET --node-uid 0 --node-name $HANGAR_NODE_NAME --bootstrap-admin \${HANGAR_BOOTSTRAP_ADMIN} --ssh-ca-key $SERVICES_SSH_CA $(services_endpoint_flags) --secrets-kek $SERVICES_SECRETS_KEK --secrets-kek-previous $SERVICES_SECRETS_KEK_PREVIOUS --default-max-owned-tenants $HANGAR_DEFAULT_MAX_OWNED_TENANTS$(services_host_memory_pool_flag)$(services_metrics_flag hangar-apiserver "$SERVICES_APISERVER_METRICS")$(services_monitoring_flags)
 Sockets=$(for s in $(services_sockets); do printf '%s.socket ' "$s"; done | sed 's/ $//')
 Restart=on-failure
 RestartSec=2
@@ -871,7 +924,7 @@ services_apply() {
 		log "warning: $LOCAL_ENV is missing or wrong; a real run refuses until you $how"
 	fi
 	local problem
-	problem=$(auth_problem; services_endpoints_problem; services_placement_problem)
+	problem=$(auth_problem; services_endpoints_problem; services_placement_problem; services_host_memory_pool_problem)
 	[ -z "$problem" ] || refuse "$(printf '%s' "$problem" | tr '\n' ';' | sed 's/;/; /g')"
 	# A tunnel an earlier release left running never forwards to an
 	# apiserver in dev auth, which trusts a header: it goes before the
@@ -1033,6 +1086,11 @@ services_verify() {
 		check "OAuth client secret $SERVICES_OIDC_SECRET, $SERVICES_USER's, mode 600" services_oidc_secret_ok
 	fi
 	check "apiserver runs $(auth_mode) auth as $LOCAL_ENV asks: $(services_auth_flags)" services_auth_running_ok
+	if services_host_memory_pool_on; then
+		check "apiserver runs --host-memory-pool, as HANGAR_HOST_MEMORY_POOL=1 asks" services_host_memory_pool_running_ok
+	else
+		check "apiserver runs without --host-memory-pool: HANGAR_HOST_MEMORY_POOL is not 1" services_host_memory_pool_running_ok
+	fi
 	check "apiserver listens on loopback only" services_loopback_only
 	check "node $HANGAR_NODE_NAME Ready (hangar get node)" services_node_ready
 	services_metrics_verify hangar-apiserver "$SERVICES_APISERVER_METRICS" hangar_apiserver_

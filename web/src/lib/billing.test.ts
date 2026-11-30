@@ -81,6 +81,19 @@ describe("billing", () => {
     expect(standardSizePrice(p, { cpu: 1, memoryGi: 1 })).toBe("0.8");
   });
 
+  it("bills a burstable size in the host memory pool its reserved memory, and a standard one all of it", () => {
+    const p = create(PricesSchema, { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" });
+    // Pool on: 1 GiB reserves 0.5, so 0.15 + 0.5 × 0.2.
+    expect(sizePrice(p, { cpu: 1, memoryGi: 1, baseline: 20, reservedPercent: 50 })).toBe("0.25");
+    // Pool off: all of its memory, 0.15 + 1 × 0.2.
+    expect(sizePrice(p, { cpu: 1, memoryGi: 1, baseline: 20 })).toBe("0.35");
+    // A standard size keeps all its memory whatever it carries.
+    expect(sizePrice(p, { cpu: 1, memoryGi: 1, baseline: 100, reservedPercent: 50 })).toBe("0.8");
+    expect(standardSizePrice(p, { cpu: 1, memoryGi: 1 })).toBe("0.8");
+    // The saving follows: 0.25 against 0.8 is 68.75% less.
+    expect(burstSaving(p, [{ cpu: 1, memoryGi: 1, baseline: 20, reservedPercent: 50 }])).toBe(60);
+  });
+
   it("says what the burstable sizes save at most, rounded down to tens", () => {
     const p = create(PricesSchema, { cpu: "0.03", memory: "0.06" });
     // B1 0.066 against 0.09 is 26.7% less; B2.L 0.264 against 0.30, 12%.

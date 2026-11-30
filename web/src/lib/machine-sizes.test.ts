@@ -1,7 +1,19 @@
 import { create } from "@bufbuild/protobuf";
 import { MachineSizeSchema } from "@hangar/api/hangar/compute/v1alpha1/machine_size_pb";
 import { describe, expect, it } from "vitest";
-import { clampCPU, cpuRange, memoryLabel, memoryQuantity, memoryStops, shapeProblem, sizeOf, sliderLimits, sortSizes } from "@/lib/machine-sizes";
+import {
+  burstReservedMiB,
+  clampCPU,
+  cpuRange,
+  memoryLabel,
+  memoryQuantity,
+  memoryStops,
+  shapeProblem,
+  sizeOf,
+  sliderLimits,
+  sortSizes,
+  withReservedPercent,
+} from "@/lib/machine-sizes";
 
 /** A made-up size; a platform's real sizes are its administrator's. */
 const size = (name: string, displayName: string, cpu: string, memory: string, disk: string, order: number) =>
@@ -73,6 +85,30 @@ describe("memory as shown and sent", () => {
     expect(memoryLabel(1536)).toBe("1.5 GiB");
     expect(memoryQuantity(1536)).toBe("1536Mi");
     expect(memoryQuantity(2048)).toBe("2Gi");
+  });
+});
+
+describe("burstReservedMiB", () => {
+  const burst = (memory: string, baseline = 20) =>
+    sortSizes([create(MachineSizeSchema, { metadata: { name: "b" }, spec: { displayName: "B", cpu: "1", memory, disk: "10Gi", cpuBaseline: baseline } })])[0]!;
+
+  it("is the percent of a burstable size's memory, rounded up to 256 MiB, with the host pool on", () => {
+    expect(burstReservedMiB(withReservedPercent(burst("1Gi"), 50))).toBe(512);
+    expect(burstReservedMiB(withReservedPercent(burst("4Gi", 40), 50))).toBe(2048);
+    // 768 MiB is 384 reserved, rounded up to 512.
+    expect(burstReservedMiB(withReservedPercent(burst("768Mi"), 50))).toBe(512);
+    // Never more than all of it: 256 MiB keeps its 256.
+    expect(burstReservedMiB(withReservedPercent(burst("256Mi"), 50))).toBe(256);
+  });
+
+  it("is nothing with the host pool off, or for a standard size", () => {
+    expect(burstReservedMiB(burst("1Gi"))).toBeUndefined();
+    expect(burstReservedMiB(withReservedPercent(burst("1Gi"), 0))).toBeUndefined();
+    const standard = withReservedPercent(burst("1Gi", 0), 50);
+    expect(standard.reservedPercent).toBeUndefined();
+    expect(burstReservedMiB(standard)).toBeUndefined();
+    // Off again takes the percent away.
+    expect(withReservedPercent(withReservedPercent(burst("1Gi"), 50), 0).reservedPercent).toBeUndefined();
   });
 });
 

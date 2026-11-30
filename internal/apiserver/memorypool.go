@@ -59,6 +59,16 @@ func (s *Server) poolTermsOf(ctx context.Context, tenant string) (terms poolTerm
 // is reserved, before rounding (docs/decisions/memory-pool.md).
 const hostReservedPercent = 50
 
+// burstableReservedPercent is the percent of its memory a burstable machine
+// is reserved, as WhoAmI says it: hostReservedPercent with the host pool
+// on, 0 without it.
+func (s *Server) burstableReservedPercent() int32 {
+	if !s.cfg.HostMemoryPool {
+		return 0
+	}
+	return hostReservedPercent
+}
+
 // hostReservation is what is reserved for a machine of memory in a host
 // pool: hostReservedPercent of it, rounded up to a whole number of 256Mi,
 // and at most memory. One step is at least the least memory of a container

@@ -306,7 +306,9 @@ with `--release DIR`. `--only <step>` runs a single step
     client's secret from
     `/var/lib/hangar/state/oidc-client-secret`, "Switching to sign-in
     through Google" below), `--default-max-owned-tenants
-    HANGAR_DEFAULT_MAX_OWNED_TENANTS`, and three unix sockets that systemd
+    HANGAR_DEFAULT_MAX_OWNED_TENANTS`, `--host-memory-pool` only when
+    `HANGAR_HOST_MEMORY_POOL=1` ("Turning on the host memory pool"
+    below), and three unix sockets that systemd
     makes and passes it (`hangar-apiserver-node.socket`,
     `hangar-apiserver-admin.socket` and `hangar-apiserver-edge.socket`,
     `PartOf=` the apiserver, so they stop and restart with it): the node
@@ -1417,6 +1419,52 @@ takes port forwards needs one. To move them:
 Removing the variable and running `bootstrap.sh` again moves them back.
 The NAT log names a connection by the public address it left as, so after
 the move a report names the shared address, and before it the host's.
+
+## Turning on the host memory pool
+
+With `--host-memory-pool` the apiserver puts every burstable machine of a
+tenant paying as it goes in its node's host memory pool: Shared memory,
+half of it reserved and billed (`docs/decisions/memory-pool.md`, "The
+host pool"), and the console's Size step says what each burstable size
+keeps for certain. It is off by default. `HANGAR_HOST_MEMORY_POOL` turns
+it on: `1` is on; unset or `0` is off; any other value is refused by
+`bootstrap.sh`. Set it in `/etc/hangar/local.env`, where it is read first,
+or in the host env file, which is read when `local.env` does not set it.
+The services step writes the flag into `hangar-apiserver.service`, so
+changing the variable restarts the apiserver. The step refuses `1` while
+the `hangar-apiserver` the run installs has no `--host-memory-pool`.
+`verify.sh` checks that the running apiserver has the flag exactly when the
+variable is `1`.
+
+**Turning it on restarts every running burstable machine once**, as each
+joins the host pool. Its memory stays the same. Count them first, and turn
+it on when their owners can take the restart:
+
+```sh
+sudo hangar --context local get machines -A -o json | python3 -c '
+import json, sys
+ms = [m for m in json.load(sys.stdin)["items"]
+      if 0 < m["spec"].get("resources", {}).get("cpuBaseline", 0) < 100
+      and m["spec"].get("runState") != "MACHINE_RUN_STATE_STOPPED"]
+print(len(ms), "running burstable machines")
+for m in ms: print(m["metadata"]["project"], m["metadata"]["name"])'
+```
+
+That lists every running burstable machine. Those of a tenant that has
+since left PAY_AS_YOU_GO are listed too, though they do not restart.
+Then:
+
+1. Add `HANGAR_HOST_MEMORY_POOL=1` to `/etc/hangar/local.env` and run
+   `bootstrap.sh` (with `--release DIR` when the pool comes with a new
+   release, whose node agent keeps the host pool).
+2. `verify.sh` says the apiserver runs `--host-memory-pool`.
+3. The machines counted start again. `hangar get machines -A` shows them
+   Running again, and each one's Machine has `memoryPool: {host: true}`
+   and `memoryReserved` set to half its memory.
+
+Removing the line, or setting it to `0`, and running `bootstrap.sh` again
+turns it off. A machine in the host pool stays in it until its next start.
+Meanwhile it holds all its memory and is billed for all of it.
 
 ## Finding the machine behind an abuse report
 

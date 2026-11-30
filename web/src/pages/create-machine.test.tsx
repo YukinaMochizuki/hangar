@@ -20,6 +20,7 @@ import { ProjectService } from "@hangar/api/hangar/tenancy/v1alpha1/project_pb";
 import { BillingAccountService, BillingType } from "@hangar/api/hangar/billing/v1alpha1/billing_account_pb";
 import { PriceListService } from "@hangar/api/hangar/billing/v1alpha1/price_list_pb";
 import { TenantService } from "@hangar/api/hangar/tenancy/v1alpha1/tenant_pb";
+import { AccountService } from "@hangar/api/hangar/iam/v1alpha1/account_pb";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +74,8 @@ type Fake = {
   billing?: BillingType;
   /** The prices of the account's price list, in TWD, in effect since 2026-01-01; none unless set. */
   prices?: { cpu?: string; cpuBurstable20?: string; cpuBurstable40?: string; memory?: string };
+  /** The percent of its memory a burstable machine is reserved, as WhoAmI says it; 0, no host memory pool, unless set. */
+  hostPool?: number;
   /** The platform's images; debian-13, of no stated smallest disk, unless set. */
   images?: Image[];
   /** The project's disks, file shares and port forwards; none unless set. */
@@ -124,6 +127,7 @@ function api(f: Fake) {
       listProjects: () => ({ items: [] }),
     });
     r.service(TenantService, { listTenants: () => ({ items: [{ metadata: { name: "acme" }, spec: { displayName: "Acme" } }] }) });
+    r.service(AccountService, { whoAmI: () => ({ type: "user", member: true, burstableMemoryReservedPercent: f.hostPool ?? 0 }) });
     r.service(BillingAccountService, {
       getBillingAccount: () => {
         if (f.billing === undefined) throw new ConnectError("no billing account", Code.NotFound);
@@ -1072,6 +1076,41 @@ describe("CreateMachine's burstable sizes", () => {
     // The Summary strikes B1's standard price through too.
     expect(screen.getByText("0.35 / hour while running")).toBeTruthy();
     expect(screen.getAllByText("584", { selector: "s" })).toHaveLength(2);
+  });
+
+  it("with the host memory pool on, says what memory a burstable size keeps for certain, and prices it at that", async () => {
+    const a = api({ containers: async () => ({ items: [] }), sizes, billing: BillingType.PAY_AS_YOU_GO, prices, hostPool: 50 });
+    render(<CreateMachine kind="container" size="b1" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(card("B1")?.getAttribute("aria-checked")).toBe("true"));
+    // B1, 1 GiB, keeps 0.5 of it.
+    await waitFor(() => expect(screen.getByText("0.5 GiB guaranteed; the rest can be taken back when the server is busy")).toBeTruthy());
+    expect(screen.getByText("0.5 GiB memory guaranteed")).toBeTruthy();
+    // Billed its 0.5 GiB: (1 × 0.15 + 0.5 × 0.2) × 730 = 182.5; at standard prices all of it, (0.6 + 0.2) × 730.
+    expect(within(card("B1")!).getByText("TWD 183")).toBeTruthy();
+    expect(within(card("B1")!).getByText("584", { selector: "s" })).toBeTruthy();
+    expect(screen.getByText("0.25 / hour while running")).toBeTruthy();
+    // B2, 4 GiB, keeps 2: (2 × 0.24 + 2 × 0.2) × 730 = 642.4.
+    expect(within(card("B2")!).getByText("TWD 642")).toBeTruthy();
+    expect(within(card("B2")!).getByText("1,460", { selector: "s" })).toBeTruthy();
+    // B1 saves 68.75%, B2 56%: up to 60%.
+    expect(within(tab("Burstable")!).getByText("up to 60% less")).toBeTruthy();
+    fireEvent.click(card("B2")!);
+    expect(screen.getByText("2 GiB guaranteed; the rest can be taken back when the server is busy")).toBeTruthy();
+    expect(screen.getByText("2 GiB memory guaranteed")).toBeTruthy();
+    // A standard size keeps all its memory, and says so.
+    fireEvent.click(tab("Standard")!);
+    fireEvent.click(card("M")!);
+    expect(screen.queryByText(/guaranteed/)).toBeNull();
+    expect(within(card("M")!).getByText("TWD 1,460")).toBeTruthy();
+  });
+
+  it("with the host memory pool off, has no memory line, and prices a burstable size all its memory", async () => {
+    const a = api({ containers: async () => ({ items: [] }), sizes, billing: BillingType.PAY_AS_YOU_GO, prices, hostPool: 0 });
+    render(<CreateMachine kind="container" size="b1" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(within(card("B1")!).getByText("TWD 256")).toBeTruthy());
+    await waitFor(() => expect(a.calls).toContain("WhoAmI"));
+    expect(screen.getByText("20% baseline when its CPU credits run out")).toBeTruthy();
+    expect(screen.queryByText(/guaranteed/)).toBeNull();
   });
 
   it("opens on the burstable sizes when ?size= names one", async () => {

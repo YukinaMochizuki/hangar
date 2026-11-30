@@ -14,6 +14,7 @@ import { PriceListService, type PriceEntry, type PriceList, type Prices } from "
 import { StatementEnd, StatementService, type Statement } from "@hangar/api/hangar/billing/v1alpha1/statement_pb";
 import type { StatementLine } from "@hangar/api/hangar/billing/v1alpha1/line_pb";
 import { isNotFound, isPermissionDenied } from "@/lib/api";
+import { burstReservedMiB } from "@/lib/machine-sizes";
 import { usePlatformCan } from "@/lib/permissions";
 
 /** What recording a statement paid needs, at the platform. */
@@ -168,13 +169,20 @@ export function vcpuPrice(p: Prices | undefined, baseline: Baseline): string | u
 
 /**
  * What a running machine of a size costs an hour for its vCPUs and memory,
- * the two things billed only while it runs; its disk is billed apart.
- * Undefined when its vCPUs have no price.
+ * the two things billed only while it runs; its disk is billed apart. A
+ * burstable size in the host memory pool is billed the memory reserved for
+ * it (burstReservedMiB), as the meter bills it. Undefined when its vCPUs
+ * have no price.
  */
-export function sizePrice(p: Prices | undefined, z: { cpu: number; memoryGi: number; baseline: number }): string | undefined {
+export function sizePrice(
+  p: Prices | undefined,
+  z: { cpu: number; memoryGi: number; baseline: number; reservedPercent?: number },
+): string | undefined {
   const cpu = vcpuPrice(p, z.baseline === 20 || z.baseline === 40 ? z.baseline : 100);
   if (cpu === undefined) return undefined;
-  const total = z.cpu * Number(cpu) + z.memoryGi * Number(p?.memory || 0);
+  const reservedMiB = burstReservedMiB(z);
+  const memoryGi = reservedMiB === undefined ? z.memoryGi : reservedMiB / 1024;
+  const total = z.cpu * Number(cpu) + memoryGi * Number(p?.memory || 0);
   return String(Math.round(total * 1_000_000) / 1_000_000);
 }
 
@@ -208,7 +216,10 @@ export function standardSizePrice(p: Prices | undefined, z: { cpu: number; memor
  * prices, in percent rounded down to a multiple of ten, as "up to 20% less"
  * says it. Undefined when no size is priced or none saves ten percent.
  */
-export function burstSaving(p: Prices | undefined, sizes: { cpu: number; memoryGi: number; baseline: number }[]): number | undefined {
+export function burstSaving(
+  p: Prices | undefined,
+  sizes: { cpu: number; memoryGi: number; baseline: number; reservedPercent?: number }[],
+): number | undefined {
   let best = 0;
   for (const z of sizes) {
     const burst = Number(sizePrice(p, z));
