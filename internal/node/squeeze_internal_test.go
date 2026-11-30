@@ -28,26 +28,37 @@ type poolVM struct {
 	launched           driver.PoolVM
 	inSlice            bool
 	balloonMiB, useMiB int64
-	stuck, unreadable  bool
-	staleStats         bool
+	// targetMiB is what its balloon was last asked, if asked, which its VMM
+	// says unless noTarget; one never asked has the target it booted with.
+	targetMiB         *int64
+	noTarget          bool
+	stuck, unreadable bool
+	staleStats        bool
 	// usageFails fails reading its unit's usage, which fails its pool's poll.
 	usageFails  bool
 	lastOOMKill time.Time
 }
 
 // poolHost is a hypervisor running vms, started an hour before its
-// clock's now; it keeps the limits its pools' slices were last given, of
+// clock's now, and alone, VMs in no pool of the memory, in MiB, they were
+// started with; it keeps the limits its pools' slices were last given, of
 // memory and of CPUs.
 type poolHost struct {
 	driver.Hypervisor
 	clock  clockwork.Clock
 	vms    map[string]*poolVM
+	alone  map[string]int64
 	limits map[string]int64
 	cpus   map[string]int64
 	read   map[string]bool
+	// lists counts the calls to PoolVMs and VMs; listed, if set, runs once
+	// as VMs is answered.
+	lists  int
+	listed func()
 }
 
 func (h *poolHost) PoolVMs(context.Context) ([]driver.PoolVM, error) {
+	h.lists++
 	var out []driver.PoolVM
 	for _, v := range h.vms {
 		if v.inSlice {
@@ -58,9 +69,17 @@ func (h *poolHost) PoolVMs(context.Context) ([]driver.PoolVM, error) {
 }
 
 func (h *poolHost) VMs(context.Context) ([]driver.VM, error) {
+	h.lists++
 	var out []driver.VM
 	for uid, v := range h.vms {
-		out = append(out, driver.VM{MachineUID: uid, State: driver.VMRunning, Started: v.launched.Started, LastOOMKill: v.lastOOMKill})
+		out = append(out, driver.VM{MachineUID: uid, State: driver.VMRunning, Started: v.launched.Started, LastOOMKill: v.lastOOMKill, MemoryMiB: v.launched.MemoryMiB})
+	}
+	for uid, m := range h.alone {
+		out = append(out, driver.VM{MachineUID: uid, State: driver.VMRunning, Started: h.clock.Now(), MemoryMiB: m})
+	}
+	if f := h.listed; f != nil {
+		h.listed = nil
+		f()
 	}
 	return out, nil
 }
@@ -83,15 +102,26 @@ func (h *poolHost) Balloon(_ context.Context, uid string) (driver.Balloon, error
 	if v.staleStats {
 		updated = updated.Add(-time.Hour)
 	}
-	return driver.Balloon{
+	b := driver.Balloon{
 		Actual: uint64(v.balloonMiB) * mib, Total: uint64(total) * mib, Available: uint64(max(total-v.useMiB, 0)) * mib,
 		Updated: updated,
-	}, nil
+	}
+	if !v.noTarget {
+		target := v.balloonMiB
+		if v.targetMiB != nil {
+			target = *v.targetMiB
+		}
+		b.Target, b.HasTarget = uint64(target)*mib, true
+	}
+	return b, nil
 }
 
 func (h *poolHost) SetBalloon(_ context.Context, uid string, size uint64) error {
-	if v := h.vms[uid]; !v.stuck {
-		v.balloonMiB = int64(size / mib)
+	v := h.vms[uid]
+	target := int64(size / mib)
+	v.targetMiB = &target
+	if !v.stuck {
+		v.balloonMiB = target
 	}
 	return nil
 }
@@ -129,7 +159,7 @@ func newPoolAgent(t *testing.T) (*Agent, *poolHost) {
 			Name: "n1", Clock: clock, Log: slog.New(slog.DiscardHandler),
 			Drivers: &Drivers{Hypervisor: h},
 		},
-		memoryShares: map[string]memoryShare{}, squeezer: squeeze.NewSqueezer(), metrics: newAgentMetrics(),
+		memoryShares: map[string]memoryShare{}, squeezer: squeeze.NewSqueezer(), gate: newHostGate(), metrics: newAgentMetrics(),
 		poolReads: &poolReads{pools: map[string]poolRead{}},
 	}
 	return a, h
@@ -254,7 +284,7 @@ func TestABalloonThatDoesNotFollowIsReported(t *testing.T) {
 		clock.Advance(10 * time.Second)
 	}
 	var counted dto.Metric
-	if err := a.metrics.balloonUnresponsive.Write(&counted); err != nil {
+	if err := a.metrics.balloonUnresponsive.WithLabelValues(poolKindTenant).Write(&counted); err != nil {
 		t.Fatal(err)
 	}
 	if n := counted.GetCounter().GetValue(); n != 1 || len(requeued) != 1 || requeued[0].Name != "s" {

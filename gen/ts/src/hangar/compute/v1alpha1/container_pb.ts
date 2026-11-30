@@ -410,8 +410,11 @@ export type Resources = Message<"hangar.compute.v1alpha1.Resources"> & {
    * number of 256Mi, at least the machine's minimum memory and at most
    * memory. Below memory only for a tenant whose plan's
    * memory_limit_percent is above 100 and whose BillingAccount is not
-   * PAY_AS_YOU_GO. It is what counts against the memory quota. A Machine
-   * carries it only when below memory. See docs/decisions/memory-pool.md.
+   * PAY_AS_YOU_GO. It is what counts against the memory quota. Never set
+   * for a burstable machine (cpu_baseline below 100): the platform sets
+   * its Machine's, half its memory, in its node's host pool, and its quota
+   * counts all its memory. A Machine carries it only when below memory.
+   * See docs/decisions/memory-pool.md.
    *
    * @generated from field: string memory_reserved = 7;
    */

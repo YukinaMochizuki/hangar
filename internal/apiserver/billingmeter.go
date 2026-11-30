@@ -178,8 +178,8 @@ func (s *Server) meterReadings(ctx context.Context, tenant string) ([]store.Mete
 // for: its Machine's own, which is what runs, whatever its object's spec
 // asks for since. Its memory is what is reserved for it while its tenant has
 // a memory pool, as pooled says (poolTerms.pooled), which is what the quota
-// counts too, and all of its memory otherwise, which is what a machine of a
-// tenant that pays as it goes always is. baselines are the cpu_baseline of
+// counts too, or while its Machine is in its node's host pool, and all of
+// its memory otherwise. baselines are the cpu_baseline of
 // each that is burstable, whose vCPUs are billed at its baseline's price.
 // A file share's server is the platform's, and not here.
 func (s *Server) runningShapes(ctx context.Context, project string, pooled bool) (shapes map[string]amounts, baselines map[string]int32, err error) {
@@ -203,7 +203,7 @@ func (s *Server) runningShapes(ctx context.Context, project string, pooled bool)
 				a[dimCPU] = int64(cpu) * 1000
 			}
 			if mem, err := quantity.Bytes(m.GetSpec().GetResources().GetMemory()); err == nil {
-				if pooled {
+				if pooled || m.GetSpec().GetMemoryPool().GetHost() {
 					if g, err := reservedMemory(m.GetSpec().GetResources().GetMemoryReserved(), mem); err == nil {
 						mem = min(mem, g)
 					}

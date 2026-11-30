@@ -40,9 +40,15 @@ run above it, and once they are spent is held to its baseline.
   gets the lesser of its baseline and its weighted share, as every
   machine gets the lesser of its vCPUs and its share.
 - **The quota counts all its vCPUs**, as for any machine.
+- **Its memory is Shared**: a burstable machine is in its node's host
+  pool, sure of half its memory and able to use the rest while its node
+  has room; the quota counts all its memory and the meter bills the half
+  reserved (`memory-pool.md`, "The host pool").
 - **The Machine carries its baseline**, `spec.resources.cpu_baseline`, only
   when below 100. Changing it restarts nothing: the node holds the VM's
-  unit to it live.
+  unit to it live. But a machine made burstable while it runs, which takes
+  it into its node's host pool, starts again once (`memory-pool.md`, "The
+  host pool").
 - **Credits are CPU-minutes**: one vCPU fully busy for one minute is one.
   - A running burstable machine earns vCPUs × baseline each minute and
     spends what its unit used: the unit's `cpu.stat` `usage_usec`, as the

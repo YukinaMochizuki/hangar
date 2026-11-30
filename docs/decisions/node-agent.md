@@ -628,16 +628,39 @@ sure of its reservation alone.
   limit is the pool's effective size less the memory of its members
   running outside the slice, but never below what the guests in it have
   now: a size lowered brings the limit down only as the balloons bring
-  them under it. A VM starting never lowers it; a pool none of whose
-  slice's VMs is of it any more has none (`infinity`) until the sweep
-  stops the slice. Its `CPUWeight` is its members' together, each
-  member's its cgroup's, so each has the share of the CPUs it would have
-  in `hangar.slice` itself. The driver reads the slice's `memory.max` and
-  `cpu.weight` first and sets them only when they differ. A VM joins a
+  them under it. Nor does it come within 256 MiB of what the slice holds
+  on the host (`memory.current`), which stays some hundreds of MiB above
+  what the balloons leave the guests: Cloud Hypervisor backs guest memory
+  with transparent huge pages, and a huge page the balloon took part of
+  stays charged whole on the kernel's deferred split queue until memory
+  pressure splits it (`anon` in the units' `memory.stat` matches the
+  balloons; `memory.current` was 400 MiB above it per 4 GiB guest, and
+  `thp_split_page` stayed 0). A limit written below it has the kernel
+  reclaim it, and with no swap, whatever it cannot reclaim, kill a VM;
+  one written at it is reached by the next page charged, and reaching it
+  stalls every thread of the units in reclaim, Cloud Hypervisor's own
+  among them, as `memory.high` did (below). That floor never raises the
+  limit, so a guest whose balloon does not follow cannot push it up: the
+  driver sets `max(limit, min(memory.current + 256 MiB, the limit it
+  has))`. This is a fix to tenants' pools too, made with the host pool
+  (2026-11-30): a tenant's pool whose plan is lowered brings its limit
+  down the same way, and could have it written under what it held. On a
+  testbed (2026-11-30, the host pool's L4 test, 8 runs each): with no
+  floor the slice was written up to 262 MiB under what it held and reached
+  its limit in 2 runs; floored at `memory.current` it never went under,
+  but reached it in all 8; with the 256 MiB it stayed at least 218 MiB
+  under its limit and never reached it. No run had an OOM kill. A VM
+  starting never lowers it; a pool none of whose slice's VMs is of it any
+  more has none (`infinity`) until the sweep stops the slice. Its
+  `CPUWeight` is its members' together, each member's its cgroup's, so
+  each has the share of the CPUs it would have in `hangar.slice` itself.
+  The driver reads the slice's `memory.max` and `cpu.weight` first and
+  sets them only when they differ. A VM joins a
   pool, or leaves one, as it starts: one running when its machine's pool
   changes stays where it is until its next start, though its reservation's
   weight and OOM score follow at once. Changing a machine's pool or
-  reservation restarts nothing: neither is part of what its VM runs. A file
+  reservation restarts nothing: neither is part of what its VM runs. The
+  one exception is joining the host pool ("Host memory pool"). A file
   share's server is in no pool: the scheduler holds its memory on its own.
 - **A pool's members are what runs in its slice**, read from the units in
   it, a stopping one included, and the specs they were launched with: a
@@ -818,6 +841,124 @@ starts two Shared containers that read 3.5 GiB at once as they boot,
 three times: none was killed, their starts put off 3.9 to 5.7 s. Before
 the wait, the same start reached the slice's limit 7 s in, and the kernel
 killed one whole.
+
+Both ran again on 2026-11-30 (CH v54), with the slice's limit floored as
+above, against the last run of 2026-11-26. `TestAMemoryPoolIsKeptWithinItsSize`:
+the pool's peak 4783 MiB of 6092 (4807 before), the Shared sizes and the
+Dedicated memory at most 5120 of 5120 (the same), no `max`, `oom` or
+`oom_group_kill` event (none before), and the worst late tick 24, 26 and
+22 ms in the two Shared guests and the Dedicated one (12, 25 and 20 ms);
+the reader had the idle guest's room in 6.7 s (9 s), the guest left alone
+all its memory in 2.6 s (1.6 s), and room was made for the others in
+9.1 s (8.5 s). `TestASharedContainerReadingAsItBootsIsNotKilled`: the
+pool's peak 3366 to 3382 MiB (3296 to 3324), no event (none), starts put
+off 4.7 to 6.6 s (3.9 to 6.6 s).
+
+## Host memory pool
+
+The burstable machines of every tenant on a node share its host pool
+(`memory-pool.md`, "The host pool"): their Machines carry
+`memory_pool.host`, with no name and no size. The node keeps it as it keeps
+a tenant's pool ("Memory pools"): the squeeze, the boot balloon, the
+backstop and the OOM order are the same. It differs in its size, which
+floats, and in that nothing outside it may race its balloons
+(`internal/node/hostpool.go`).
+
+- **Its slice is `hangar.slice/hangar-hostpool.slice`**, which no tenant's
+  pool can have, as theirs start `hangar-pool_`. The agent and the driver
+  name the pool `_host`, which is no DNS label. Its machines are Shared,
+  booting at their reservations as a tenant's Shared machines do.
+- **Its size floats.** At each poll it is the node's memory for guests,
+  the allocatable memory the agent reports (the host's less
+  `--reserved-memory`), less what everything outside the host pool holds,
+  as the scheduler counts it:
+  - each machine in no pool, a file share's server among them, holds all
+    its memory: the larger of what its VM started with and what its spec
+    says, so a machine stopped to start again larger counts larger from
+    the moment it stops;
+  - each tenant's pool holds the least of its machines' memory and its
+    size, but never less than their reservations, those wanted running
+    and not running yet included;
+  - and each of them at least what its guests have now.
+
+  It is never less than its own members' reservations. The squeeze holds
+  them within it, and its slice's `MemoryMax` follows it as a tenant's pool's
+  does, never below what its guests have nor, as it comes down, within 256
+  MiB of what the slice holds on the host. A VM of the host pool starts its
+  slice at the size last worked out, or its own memory if more.
+- **A VM joining it starts again.** A running machine made burstable
+  keeps its memory and so its spec's hash, but the scheduler holds only
+  its reservation at once, and a VM outside the slice cannot be squeezed:
+  a Standard machine placed by that reservation would wait for good. So
+  a VM started outside the host pool does not run a spec in it
+  (`driver.VMSpec.Runs`), and is started again in it. Leaving it restarts
+  nothing: the VM counts in the host pool at all its memory until it
+  starts again, which holds more, not less.
+- **Nothing outside it races a balloon.** Before the node starts a VM
+  outside the host pool, it checks that the host has that VM's memory free
+  of what the host pool's guests have now. That covers a VM of a new spec,
+  as a resize: it is checked before the old VM is stopped, so the old one
+  runs on while it waits, and again as the new one starts. A guest counts
+  at its memory less the least of what its balloon holds, what this agent
+  asked it, and what its VMM says it was asked (Cloud Hypervisor's
+  `vm.info`, whose config's balloon size follows each resize, and which
+  outlives the agent): a balloon asked to give memory back may not have
+  done so yet. A guest whose balloon cannot be read, or whose VMM does not
+  say what its balloon was asked, counts at all its memory: an agent
+  started again knows of no ask but the VMM's. One whose balloon has
+  stopped following counts at what it has. What the guests' units hold
+  past that, their VMMs' own and the huge pages balloons took part of
+  (above), is not counted: like every
+  VM's overhead it is the host's `--reserved-memory`'s to cover, and the
+  huge pages are reclaimable. Counting the slice's `memory.current`
+  instead held a Standard start back for good on the testbed, 117 to 353
+  MiB short of room its guests did not use.
+  - When the room is not free, the start waits. Its machine says Ready
+    False, `WaitingForMemory`, and the start counts outside the host pool
+    at once, so the squeeze, woken and then polled hot, takes the room
+    back, and queues the machine again once it is free.
+  - A tenant's pool whose hold grows, as its size is raised, is squeezed
+    within what it had until the same check holds for it.
+  - The check and the whole of each squeeze hold one lock. A start let in
+    stays counted outside until its VM is asked to start, and from then on
+    counts as it runs. So no balloon is ever let out into room a start was
+    let into, whatever the squeeze read of the specs.
+  - The wait is bounded by the reservations: the scheduler places only
+    what fits by them, so the room is there once the host pool's guests
+    are at theirs.
+- **The agent keeps none of this.** An agent started again counts what
+  runs, as it was started, and each machine as its reconcile reads it. A
+  start that was waiting waits again, and the host pool's VMs run on,
+  read back from its slice.
+- **Without a machine of the host pool**, none running and none wanted
+  running, nothing is checked, and a tenant's pool is squeezed within its
+  own size, as before. A start then takes neither the gate's lock nor a
+  look at the host, once a squeeze found no host pool, running or read,
+  and no machine of it was read since: every host pool VM starts only
+  after its machine is read, under the agent's host lock, which the check
+  holds too. An agent starting checks until its first squeeze.
+- A converter VM is the driver's own, and nothing counts it. It runs in
+  what the node keeps back.
+- **What is measured.** The pools' metrics carry a `pool_kind` label, `host`
+  or `tenant`. `hangar_node_host_memory_pool_size_bytes` is the floating size
+  last worked out, and `hangar_node_memory_start_wait_seconds` counts the
+  starts that waited, by how long. `NodeService.MemoryPoolUsage` answers
+  the host pool for the pool `_host`.
+
+`TestTheHostPoolTakesOnlyRoomNoOneHolds` in `test/testbed/vms` runs the
+agent's memory pools (`node.MemoryPools`, the `testbed` tag's) on a host
+of 8 GiB for guests (2026-11-30, kernel 6.8, CH v54, 8 runs of the final
+code): two burstable containers of 4 GiB, 2 GiB of each reserved, wrote
+and read 3.5 GiB each at disk speed beside a Standard one of 2 GiB
+holding 1.5 GiB. They grew past their reservations to 2.9 to 3.8 GiB
+each, the guests and the Standard memory together at most 8192 MiB of
+8192, and the Standard guest's worst tick came 13 to 55 ms late. A second
+Standard one of 2 GiB, started then, waited 1.5 to 3.7 s and was let in
+with the burstable guests at 4096 MiB. No slice reached its limit (the
+host pool's stayed at least 123 MiB under it), and nothing on the host
+was killed. In earlier runs that day, two had the Standard guest's worst
+tick at 112 and 352 ms, with the burstable guests' at up to 856 ms in the
+same run: the testbed's host was loaded.
 
 ## Consequences
 

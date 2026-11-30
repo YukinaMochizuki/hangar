@@ -103,12 +103,15 @@ can choose a shape within rules instead.
 - The numbers of the sizes are the administrator's to choose; the repo holds
   only made-up sizes, in tests. The rules are the platform's code, and
   changing them is a change to the apiserver and the console together.
-- Memory stays reserved in full and is never overcommitted, so a shape's
-  memory is what the scheduler holds for it (`machine-model.md`), but for
-  a tenant's own memory pool, whose machines on a node hold together no
-  more than its size and which is never shared with another tenant
-  (`memory-pool.md`). The shape rules read a machine's memory, not its
-  reservation. The CPU a machine is sure of under full load follows its
-  memory; it can use idle CPU up to its vCPUs at any time, but in a CPU
-  pool, whose machines use no more than their tenant's plan's CPUs
-  together (`cpu-pool.md`).
+- A standard machine's memory stays reserved in full and is never
+  overcommitted, so a shape's memory is what the scheduler holds for it
+  (`machine-model.md`), but for a tenant's own memory pool, whose machines
+  on a node hold together no more than its size and which is never shared
+  with another tenant, and for a burstable size, a machine of which is in
+  its node's host pool and reserved half its memory (`memory-pool.md`,
+  "The host pool"). A size names no reservation: the console derives what
+  a burstable size is sure of from its memory, as the apiserver does. The
+  shape rules read a machine's memory, not its reservation. The CPU a
+  machine is sure of under full load follows its memory; it can use idle
+  CPU up to its vCPUs at any time, but in a CPU pool, whose machines use
+  no more than their tenant's plan's CPUs together (`cpu-pool.md`).

@@ -59,14 +59,19 @@ func shareOf(m *computev1alpha1.Machine, memoryMiB int64) (memoryShare, error) {
 		s.cpuPool = &driver.CPUPool{Name: c.GetName(), MilliCPU: milli}
 	}
 	p := m.GetSpec().GetMemoryPool()
-	if p == nil {
+	switch {
+	case p == nil:
 		return s, nil
+	case p.GetHost():
+		// Its size floats: the node works it out (hostpool.go).
+		s.pool = &driver.MemoryPool{Name: driver.HostPool}
+	default:
+		size, err := quantity.Bytes(p.GetSize())
+		if err != nil {
+			return s, fmt.Errorf("memory pool %s's size: %w", p.GetName(), err)
+		}
+		s.pool = &driver.MemoryPool{Name: p.GetName(), SizeMiB: int64(size / quantity.MiB)}
 	}
-	size, err := quantity.Bytes(p.GetSize())
-	if err != nil {
-		return s, fmt.Errorf("memory pool %s's size: %w", p.GetName(), err)
-	}
-	s.pool = &driver.MemoryPool{Name: p.GetName(), SizeMiB: int64(size / quantity.MiB)}
 	if g := m.GetSpec().GetResources().GetMemoryReserved(); g != "" {
 		b, err := quantity.Bytes(g)
 		if err != nil {
@@ -101,8 +106,10 @@ func (s memoryShare) specReserved() int64 {
 // its memory for the squeeze, or forgets it. a.host is held.
 func (a *Agent) trackMemory(uid string, s *memoryShare) {
 	a.sharesRead++
+	a.gate.tracked(s)
 	if s == nil {
 		delete(a.memoryShares, uid)
+		a.gate.forget(uid)
 		return
 	}
 	a.memoryShares[uid] = *s
@@ -163,22 +170,43 @@ func (a *Agent) applyCPUPools(ctx context.Context) {
 	a.setCPUPools(ctx, a.readCPUPools())
 }
 
-// squeezeLoop checks every memory pool on the node as squeeze.Run says.
-// Each check holds the CPU pools to their limits again too.
+// squeezeLoop checks every memory pool on the node as squeeze.Run says,
+// woken by the host's memory events and by a start beginning to wait for
+// the host pool's room. Each check holds the CPU pools to their limits
+// again too.
 func (a *Agent) squeezeLoop(ctx context.Context) {
-	squeeze.Run(ctx, a.cfg.Clock, a.cfg.Drivers.Hypervisor.MemoryEvents(), a.cfg.SqueezePoll, a.squeeze)
+	events := make(chan struct{}, 1)
+	go func() {
+		host := a.cfg.Drivers.Hypervisor.MemoryEvents()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-host:
+			case <-a.gate.wake:
+			}
+			notify(events)
+		}
+	}()
+	squeeze.Run(ctx, a.cfg.Clock, events, a.cfg.SqueezePoll, a.squeeze)
 }
 
 // squeeze checks each memory pool on the node, off the host lock, with the
-// larger step under pressure; it says whether any is under pressure now.
-// What a pool holds is read back from the host, its slice's VMs as they
-// were started; the specs say only what of it changes while they run.
+// larger step under pressure; it says whether any is under pressure now, or
+// a start waits for the host pool's room. What a pool holds is read back
+// from the host, its slice's VMs as they were started; the specs say only
+// what of it changes while they run. It holds the host pool's gate
+// throughout.
 func (a *Agent) squeeze(ctx context.Context, pressure bool) bool {
 	hv := a.cfg.Drivers.Hypervisor
 	a.host.Lock()
 	cpus := a.readCPUPools()
+	specs := maps.Clone(a.memoryShares)
+	gen := a.gate.hostGen.Load()
 	a.host.Unlock()
 	a.setCPUPools(ctx, cpus)
+	a.gate.mu.Lock()
+	defer a.gate.mu.Unlock()
 	inPools, err := hv.PoolVMs(ctx)
 	if err != nil {
 		a.cfg.Log.Debug("listing the pools' VMs", "error", err)
@@ -189,10 +217,13 @@ func (a *Agent) squeeze(ctx context.Context, pressure bool) bool {
 		a.cfg.Log.Debug("listing VMs to squeeze their pools", "error", err)
 		return pressure
 	}
-	a.host.Lock()
-	shares := maps.Clone(a.memoryShares)
-	a.host.Unlock()
+	shares := a.gate.wanted(specs)
 	plans := planPools(inPools, vms, shares)
+	if hostActive(plans, shares) {
+		a.gate.idleGen.Store(0)
+	} else {
+		a.gate.idleGen.Store(gen + 1)
+	}
 	keep := map[string]bool{}
 	for _, p := range plans {
 		for _, m := range p.members {
@@ -206,7 +237,7 @@ func (a *Agent) squeeze(ctx context.Context, pressure bool) bool {
 	if pressure {
 		step = squeeze.PressureStepMiB
 	}
-	hot := false
+	hot := a.holdHostPool(ctx, plans, vms, shares)
 	for _, name := range slices.Sorted(maps.Keys(plans)) {
 		if ctx.Err() != nil {
 			return hot
@@ -222,7 +253,9 @@ type poolPlan struct {
 	members []squeeze.Member
 	// sizeMiB is what the members share: the pool's size, or its members'
 	// reservations if more, and the memory of those in its slice that left it.
-	sizeMiB int64
+	// baseMiB is that size, reservedMiB those reservations and leftMiB that
+	// memory.
+	sizeMiB, baseMiB, reservedMiB, leftMiB int64
 	// inSlice are the members in its slice; the others run outside it, as
 	// started before their machines joined the pool.
 	inSlice map[string]bool
@@ -290,6 +323,7 @@ func planPools(inPools []driver.PoolVM, vms []driver.VM, shares map[string]memor
 		if !ok {
 			size = startedSize[name]
 		}
+		p.baseMiB, p.reservedMiB, p.leftMiB = size, reserved[name], left[name]
 		p.sizeMiB = max(size, reserved[name]) + left[name]
 	}
 	return plans
@@ -327,11 +361,11 @@ func (a *Agent) squeezePool(ctx context.Context, p *poolPlan, shares map[string]
 		a.cfg.Log.Warn("setting the memory pool's limit", "pool", p.name, "error", err)
 	}
 	if r.Stage != squeeze.Hold {
-		a.metrics.squeezed(r.Stage)
+		a.metrics.squeezed(p.name, r.Stage)
 		a.cfg.Log.Debug("squeezed a memory pool", "pool", p.name, "stage", r.Stage.String(), "balloons_mib", r.Balloons, "allowances_mib", r.Allowances)
 	}
 	for _, uid := range r.Unresponsive {
-		a.metrics.balloonUnresponsive.Inc()
+		a.metrics.balloonUnresponsive.WithLabelValues(poolKind(p.name)).Inc()
 		a.cfg.Log.Warn("a pool's machine's balloon does not follow what it is asked; it is asked nothing more until its VM starts again", "pool", p.name, "machine_uid", uid)
 		if s, ok := shares[uid]; ok && a.requeue != nil {
 			// Its reconcile reports it.
@@ -382,7 +416,7 @@ func (a *Agent) memoryConditions(uid string, vm *driver.VM) []*metav1.Condition 
 		out = append(out, &metav1.Condition{
 			Type: computeapi.MachineOOMKilled, Status: metav1.ConditionStatus_CONDITION_STATUS_TRUE,
 			Reason:  computeapi.ReasonOutOfMemory,
-			Message: "the host killed the machine's VM whole at " + vm.LastOOMKill.UTC().Format(time.RFC3339) + ", its tenant's machines on the node out of the memory they share",
+			Message: "the host killed the machine's VM whole at " + vm.LastOOMKill.UTC().Format(time.RFC3339) + ", " + poolSharers(vm) + " on the node out of the memory they share",
 		})
 	}
 	return out

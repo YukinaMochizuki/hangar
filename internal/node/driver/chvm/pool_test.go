@@ -193,6 +193,54 @@ func TestAPoolsSliceFollowsItsMembers(t *testing.T) {
 	}
 }
 
+// TestAPoolsLimitComesDownOnlyToWhatItsSliceHolds: a pool's limit lowered
+// stops loweringSlack past what its slice holds on the host, whose
+// balloons' memory the host has not freed yet, and never rises for it: a
+// slice holding more than its limit, or within the slack of it, keeps that
+// limit.
+func TestAPoolsLimitComesDownOnlyToWhatItsSliceHolds(t *testing.T) {
+	s := newFakeSystemd()
+	root := t.TempDir()
+	h := newDriverWith(t, shortDir(t), s, &fakeGuest{}, func(c *Config) { c.cgroupRoot = root })
+	ctx := t.Context()
+	if err := h.Start(ctx, pooledSpec("a", 256)); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, machinesSlice, acmeSlice)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	slice := func(current, limit uint64) {
+		t.Helper()
+		for name, v := range map[string]uint64{"memory.current": current, "memory.max": limit} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(strconv.FormatUint(v, 10)+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	const mib = 1 << 20
+	for name, c := range map[string]struct {
+		current, limit uint64
+		guestMiB       int64
+		want           uint64
+	}{
+		"lowered below what it holds: to that and the slack":   {current: 1500 * mib, limit: 3000 * mib, guestMiB: 1024, want: 1500*mib + loweringSlack},
+		"the slack past its limit: the limit stays":            {current: 2900 * mib, limit: 3000 * mib, guestMiB: 1024, want: 3000 * mib},
+		"holding more than its limit: the limit stays":         {current: 3500 * mib, limit: 3000 * mib, guestMiB: 1024, want: 3000 * mib},
+		"holding less than the rule, with the slack: the rule": {current: 500 * mib, limit: 3000 * mib, guestMiB: 1024, want: 1024*mib + overhead1G},
+		"raised past both: the rule":                           {current: 1500 * mib, limit: 1600 * mib, guestMiB: 2048, want: 2048*mib + overhead1G},
+	} {
+		slice(c.current, c.limit)
+		s.props[acmeSlice] = nil
+		if err := h.SetMemoryPool(ctx, "acme-corp", c.guestMiB); err != nil {
+			t.Fatal(err)
+		}
+		if got := prop(s.propsOf(acmeSlice), "MemoryMax"); got != c.want {
+			t.Errorf("%s: MemoryMax %v, want %d", name, got, c.want)
+		}
+	}
+}
+
 // TestPoolVMsAreAsStarted: the VMs running in a pool are listed by what
 // their spec files say they started with, whatever started since.
 func TestPoolVMsAreAsStarted(t *testing.T) {
@@ -248,6 +296,67 @@ func TestTheSweepStopsOnlyEmptyPoolSlices(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := []string{acmeSlice, poolSlice("held")}; !slices.Equal(have, want) {
+		t.Errorf("slices left %v, want %v", have, want)
+	}
+}
+
+// TestTheHostPoolHasASliceOfItsOwn: the host pool's VMs run in a slice no
+// tenant's pool can have, a tenant named host included, held as a tenant's
+// pool's is, booting at their reservations, and its slice is swept as a
+// tenant's is once empty.
+func TestTheHostPoolHasASliceOfItsOwn(t *testing.T) {
+	s := newFakeSystemd()
+	root := t.TempDir()
+	h := newDriverWith(t, shortDir(t), s, &fakeGuest{}, func(c *Config) { c.cgroupRoot = root })
+	ctx := t.Context()
+	burst := pooledSpec("burst", 512)
+	burst.MemoryPool = &driver.MemoryPool{Name: driver.HostPool, SizeMiB: 4096}
+	tenant := pooledSpec("tenant", 0)
+	tenant.MemoryPool = &driver.MemoryPool{Name: "host", SizeMiB: 1024}
+	for _, spec := range []driver.VMSpec{burst, tenant} {
+		if err := h.Start(ctx, spec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := prop(s.propsOf(unitName("burst")), "Slice"); got != hostPoolSlice {
+		t.Errorf("the host pool's VM runs in %v, want %s", got, hostPoolSlice)
+	}
+	if got := prop(s.propsOf(unitName("tenant")), "Slice"); got != "hangar-pool_host.slice" {
+		t.Errorf("tenant host's VM runs in %v, want hangar-pool_host.slice", got)
+	}
+	if got, want := prop(s.propsOf(hostPoolSlice), "MemoryMax"), uint64(4096<<20+overhead1G); got != want {
+		t.Errorf("the host pool's slice's MemoryMax is %v, want %d", got, want)
+	}
+	if err := h.SetMemoryPool(ctx, driver.HostPool, 2048); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := prop(s.propsOf(hostPoolSlice), "MemoryMax"), uint64(2048<<20+overhead1G); got != want {
+		t.Errorf("set to 2048: MemoryMax %v, want %d", got, want)
+	}
+	vms, err := h.PoolVMs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(vms, func(v driver.PoolVM) bool { return v.MachineUID == "burst" }); i < 0 || vms[i].Pool.Name != driver.HostPool || vms[i].ReservedMiB != 512 {
+		t.Errorf("pool VMs %+v, want burst in the host pool, reserved 512", vms)
+	}
+	if got := balloonArg(burst); got != "size=512M,free_page_reporting=on" {
+		t.Errorf("the host pool's VM's --balloon %s, want it at its reservation", got)
+	}
+	for name, want := range map[string]string{hostPoolSlice: driver.HostPool, "hangar-pool_host.slice": "host", "hangar-pool_acme_corp.slice": "acme-corp"} {
+		if got, ok := poolOfSlice(name); !ok || got != want {
+			t.Errorf("poolOfSlice(%s) = %s, %t; want %s", name, got, ok, want)
+		}
+	}
+	s.exit(t, h, "burst", 0)
+	if err := h.SweepMemoryPools(ctx); err != nil {
+		t.Fatal(err)
+	}
+	have, err := s.listSlices(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"hangar-pool_host.slice"}; !slices.Equal(have, want) {
 		t.Errorf("slices left %v, want %v", have, want)
 	}
 }
@@ -364,6 +473,11 @@ func TestASharedVMBootsAtItsReservation(t *testing.T) {
 	}{
 		"Shared":    {pooledSpec("m1", 256), "size=768M,free_page_reporting=on", 256},
 		"Dedicated": {pooledSpec("m1", 0), "size=0,free_page_reporting=on", 0},
+		"Shared, of the host pool": {func() driver.VMSpec {
+			s := pooledSpec("m1", 512)
+			s.MemoryPool = &driver.MemoryPool{Name: driver.HostPool, SizeMiB: 8192}
+			return s
+		}(), "size=512M,free_page_reporting=on", 512},
 		"no pool": {func() driver.VMSpec {
 			s := pooledSpec("m1", 256)
 			s.MemoryPool = nil
@@ -473,8 +587,9 @@ func chAPIServer(t *testing.T, h *Hypervisor, uid string, handlers map[string]ht
 
 // TestTheBalloonIsReadAndSetThroughCloudHypervisor: what the balloon holds
 // and the guest's report come from vm.balloon-stats, or, from a guest that
-// gives none, what the balloon holds from vm.info; a balloon is set by
-// vm.resize, never past the VM's memory.
+// gives none, what the balloon holds from vm.info, and what it was asked
+// from vm.info's config; a balloon is set by vm.resize, never past the VM's
+// memory.
 func TestTheBalloonIsReadAndSetThroughCloudHypervisor(t *testing.T) {
 	s := newFakeSystemd()
 	h := newDriver(t, shortDir(t), s, &fakeGuest{})
@@ -495,7 +610,7 @@ func TestTheBalloonIsReadAndSetThroughCloudHypervisor(t *testing.T) {
 			_, _ = io.WriteString(w, `{"balloon_actual":536870912,"last_update":1764140000123,"stats":{"free_memory":1,"total_memory":1610612736,"available_memory":1073741824,"alloc_stalls":2,"direct_reclaims":3,"async_reclaims":40,"oom_kills":1}}`)
 		},
 		"GET /api/v1/vm.info": func(w http.ResponseWriter, _ *http.Request) {
-			_, _ = io.WriteString(w, `{"state":"Running","memory_actual_size":1610612736}`)
+			_, _ = io.WriteString(w, `{"state":"Running","memory_actual_size":1610612736,"config":{"balloon":{"size":268435456,"free_page_reporting":true}}}`)
 		},
 		"PUT /api/v1/vm.resize": func(w http.ResponseWriter, r *http.Request) {
 			b, _ := io.ReadAll(r.Body)
@@ -507,13 +622,13 @@ func TestTheBalloonIsReadAndSetThroughCloudHypervisor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := driver.Balloon{Actual: 512 << 20, Total: 1536 << 20, Available: 1024 << 20, Updated: time.UnixMilli(1764140000123),
+	want := driver.Balloon{Actual: 512 << 20, Target: 256 << 20, HasTarget: true, Total: 1536 << 20, Available: 1024 << 20, Updated: time.UnixMilli(1764140000123),
 		Reclaims: 45, HasReclaims: true, OOMKills: 1, HasOOMKills: true}
 	if b != want {
 		t.Errorf("balloon %+v, want %+v", b, want)
 	}
 	stats = false
-	if b, err := h.Balloon(ctx, "m1"); err != nil || b != (driver.Balloon{Actual: 512 << 20}) {
+	if b, err := h.Balloon(ctx, "m1"); err != nil || b != (driver.Balloon{Actual: 512 << 20, Target: 256 << 20, HasTarget: true}) {
 		t.Errorf("from a guest giving no statistics: %+v, %v; want what the balloon holds alone", b, err)
 	}
 	if err := h.SetBalloon(ctx, "m1", 768<<20); err != nil {

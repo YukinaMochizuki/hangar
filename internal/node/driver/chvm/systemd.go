@@ -33,8 +33,8 @@ type systemd interface {
 	resetFailed(ctx context.Context, name string) error
 	// list lists the units loaded whose names start with unitPrefix.
 	list(ctx context.Context) ([]unitState, error)
-	// listSlices lists the names of the slices loaded whose names start
-	// with poolSlicePrefix.
+	// listSlices lists the names of the pools' slices loaded: those whose
+	// names start with poolSlicePrefix, and hostPoolSlice.
 	listSlices(ctx context.Context) ([]string, error)
 	close()
 }
@@ -588,7 +588,7 @@ func (s *dbusSystemd) listSlices(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	units, err := c.ListUnitsByPatternsContext(ctx, nil, []string{poolSlicePrefix + "*.slice"})
+	units, err := c.ListUnitsByPatternsContext(ctx, nil, []string{poolSlicePrefix + "*.slice", hostPoolSlice})
 	if err != nil {
 		return nil, err
 	}

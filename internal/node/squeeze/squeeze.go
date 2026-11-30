@@ -180,6 +180,18 @@ func (q *Squeezer) UnresponsiveSince(uid string) (time.Time, bool) {
 	return f.unresponsiveAt, true
 }
 
+// Asked is what the machine's balloon was last asked to hold, in MiB, in
+// its VM's boot started at started; false if nothing was asked in it.
+func (q *Squeezer) Asked(uid string, started time.Time) (int64, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	f := q.balloons[uid]
+	if f == nil || !f.hasAsked || !f.started.Equal(started) {
+		return 0, false
+	}
+	return f.asked, true
+}
+
 // Poll reads a pool's members at now and sets their balloons as decide says (docs/decisions/node-agent.md "Memory pools").
 func (q *Squeezer) Poll(ctx context.Context, hv driver.Hypervisor, log *slog.Logger, now time.Time, sizeMiB int64, members []Member, stepMiB int64) (Result, error) {
 	states := make([]state, 0, len(members))

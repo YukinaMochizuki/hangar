@@ -979,11 +979,16 @@ type CPUPoolStat struct {
 
 // MemoryPool is memory VMs share on the host: together they hold at most
 // its size (docs/decisions/memory-pool.md). Name is the API's pool name, a
-// DNS label.
+// DNS label, or HostPool.
 type MemoryPool struct {
 	Name    string
 	SizeMiB int64
 }
+
+// HostPool names the node's host pool, which the burstable machines of
+// every tenant share (docs/decisions/node-agent.md "Host memory pool"): no
+// DNS label, so no tenant's pool has it.
+const HostPool = "_host"
 
 // PoolVM is a VM running in a memory pool, as it was started: its pool,
 // memory and reservation, in MiB, and when its running boot started.
@@ -997,8 +1002,11 @@ type PoolVM struct {
 // Balloon is a VM's balloon and what its guest last reported of its
 // memory, in bytes.
 type Balloon struct {
-	// Actual is what the balloon holds now.
-	Actual uint64
+	// Actual is what the balloon holds now, and Target what it was last
+	// asked to hold, if HasTarget: the VMM's, whoever asked it.
+	Actual    uint64
+	Target    uint64
+	HasTarget bool
 	// Total and Available are the guest's MemTotal and MemAvailable, which
 	// the balloon lowers, as of Updated; zero Updated when the guest has
 	// reported none, as a guest without the balloon's statistics.
@@ -1338,8 +1346,13 @@ func (s VMSpec) LegacyHash(started []Interface) string {
 // disk's or not (sizedHash), or the IPv6 addresses it was started with too
 // (LegacyHash), or by any of them of s without its volumes' serials, as a
 // node before them started it. An upgrade restarts no VM; its next boot
-// gives it the serials.
+// gives it the serials. A VM started outside the host pool does not run a
+// spec in it, though no hash says so: it can be squeezed only once in it
+// (docs/decisions/node-agent.md "Host memory pool").
 func (s VMSpec) Runs(vm VM) bool {
+	if s.MemoryPool != nil && s.MemoryPool.Name == HostPool && vm.Pool != HostPool {
+		return false
+	}
 	specs := []VMSpec{s}
 	bare := s
 	bare.Disks = slices.Clone(s.Disks)
@@ -1415,8 +1428,9 @@ type VM struct {
 	// DiskSizes are the sizes of its Disks as the VM was started, in their
 	// order; a container's may have grown since (Hypervisor.ResizeVolume).
 	DiskSizes []int64
-	// VCPUs are its vCPUs as the VM was started.
-	VCPUs int32
+	// VCPUs are its vCPUs as the VM was started, and MemoryMiB its memory.
+	VCPUs     int32
+	MemoryMiB int64
 	// Firmware and FileShareServer say what it runs, as its spec's do:
 	// neither is a container's.
 	Firmware, FileShareServer bool

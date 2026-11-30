@@ -39,6 +39,9 @@ var Labels = []string{
 	"cert",
 	// How an operation of the node agent ended, such as an image pull.
 	"result",
+	// The kind of a node's memory pool, host or tenant: never a tenant's
+	// name.
+	"pool_kind",
 	// Histogram buckets and summary quantiles.
 	"le", "quantile",
 	// The Go version, on go_info.

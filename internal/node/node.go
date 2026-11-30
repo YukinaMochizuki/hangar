@@ -261,8 +261,11 @@ type Agent struct {
 	cpuPoolsSet uint64
 	// squeezer keeps what the squeeze keeps of the pools' guests, and
 	// poolReads what it last read of each pool.
-	squeezer      *squeeze.Squeezer
-	poolReads     *poolReads
+	squeezer  *squeeze.Squeezer
+	poolReads *poolReads
+	// gate keeps what runs outside the host memory pool from racing its
+	// balloons (hostpool.go).
+	gate          *hostGate
 	rootGrowths   map[string]diskGrowth
 	volumeGrowths map[string]diskGrowth
 	// tailnets are the running containers that join a tailnet, by machine
@@ -450,6 +453,7 @@ func New(cfg Config) (*Agent, error) {
 		growWatches:      map[string]*growWatch{},
 		memoryShares:     map[string]memoryShare{},
 		squeezer:         squeeze.NewSqueezer(),
+		gate:             newHostGate(),
 		poolReads:        &poolReads{pools: map[string]poolRead{}},
 		rootGrowths:      map[string]diskGrowth{},
 		volumeGrowths:    map[string]diskGrowth{},

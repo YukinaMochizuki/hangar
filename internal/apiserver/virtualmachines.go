@@ -201,9 +201,10 @@ func validateVirtualMachine(ctx context.Context, s *Server, p auth.Principal, ol
 	var was *machineShape
 	var wasReserved *reservation
 	var wasBaseline *int32
+	var wasWritten *string
 	if o, ok := old.(*computev1alpha1.VirtualMachine); ok {
-		b := o.GetSpec().GetResources().GetCpuBaseline()
-		wasBaseline = &b
+		b, w := o.GetSpec().GetResources().GetCpuBaseline(), o.GetSpec().GetResources().GetMemoryReserved()
+		wasBaseline, wasWritten = &b, &w
 		if shape, ok := vmShape(o); ok {
 			was = &shape
 		}
@@ -212,6 +213,9 @@ func validateVirtualMachine(ctx context.Context, s *Server, p auth.Principal, ol
 				wasReserved = &reservation{g, osz.memory}
 			}
 		}
+	}
+	if err := checkHostReserved(spec.GetResources().GetMemoryReserved(), spec.GetResources().GetCpuBaseline(), wasWritten, wasBaseline); err != nil {
+		return err
 	}
 	if err := s.checkReserved(ctx, vm.GetMetadata().GetProject(), spec.GetResources().GetMemoryReserved(), sz.memory, minVMMemory, wasReserved); err != nil {
 		return err

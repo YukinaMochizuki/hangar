@@ -88,10 +88,12 @@ func canonicalReserved(reserved, memory uint64) string {
 // pool it holds its memory in, if any.
 type held struct {
 	memory, disk uint64
-	// pool is empty for a machine in no pool, which holds its memory alone;
-	// reserved is how much of a pool's machine's memory is reserved.
+	// pool is empty for a machine in no tenant's pool, which holds its
+	// memory alone, or is in its node's host pool, as host says; reserved
+	// is how much of a pooled machine's memory is reserved.
 	pool               string
 	poolSize, reserved uint64
+	host               bool
 }
 
 // machineHeld is heldBy of spec's resources, with its memory pool.
@@ -101,10 +103,12 @@ func machineHeld(spec *computev1alpha1.MachineSpec) (held, error) {
 		return held{}, err
 	}
 	if p := spec.GetMemoryPool(); p != nil {
-		if h.poolSize, err = quantity.Bytes(p.GetSize()); err != nil {
-			return held{}, fmt.Errorf("memory_pool.size: %w", err)
+		if h.host = p.GetHost(); !h.host {
+			if h.poolSize, err = quantity.Bytes(p.GetSize()); err != nil {
+				return held{}, fmt.Errorf("memory_pool.size: %w", err)
+			}
+			h.pool = p.GetName()
 		}
-		h.pool = p.GetName()
 		h.reserved = h.memory
 		if g := spec.GetResources().GetMemoryReserved(); g != "" {
 			if h.reserved, err = quantity.Bytes(g); err != nil {
@@ -117,11 +121,14 @@ func machineHeld(spec *computev1alpha1.MachineSpec) (held, error) {
 }
 
 // nodeHeld is what a node's machines, disks and file shares hold. The
-// machines of one memory pool hold together the least of their memory and
-// the pool's size; see docs/decisions/memory-pool.md.
+// machines of one tenant's memory pool hold together the least of their
+// memory and the pool's size, and those of the host pool their
+// reservations; see docs/decisions/memory-pool.md.
 type nodeHeld struct {
 	// alone is the memory of the machines in no pool.
 	alone uint64
+	// host is the reservations of the host pool's machines.
+	host  uint64
 	disk  uint64
 	pools map[string]poolHeld
 }
@@ -140,7 +147,7 @@ func (p poolHeld) holds() uint64 { return min(p.memory, max(p.size, p.reserved))
 
 // memory is the memory the node holds.
 func (u nodeHeld) memory() uint64 {
-	m := u.alone
+	m := add(u.alone, u.host)
 	for _, p := range u.pools {
 		m = add(m, p.holds())
 	}
@@ -150,6 +157,12 @@ func (u nodeHeld) memory() uint64 {
 // take adds what a machine holds.
 func (u *nodeHeld) take(h held) {
 	u.disk = add(u.disk, h.disk)
+	if h.host {
+		if h.memory != 0 {
+			u.host = add(u.host, h.reserved)
+		}
+		return
+	}
 	if h.pool == "" {
 		u.alone = add(u.alone, h.memory)
 		return
@@ -166,10 +179,17 @@ func (u *nodeHeld) take(h held) {
 }
 
 // memoryFor is how much more memory the node holds once a machine holding h
-// joins what it holds: all of h's memory for a machine in no pool, and for
-// one in a pool only what it raises the pool's hold by, which is nothing
-// once the pool's machines there have its size.
+// joins what it holds: all of h's memory for a machine in no pool, its
+// reservation for one in the host pool, and for one in a tenant's pool only
+// what it raises the pool's hold by, which is nothing once the pool's
+// machines there have its size.
 func (u nodeHeld) memoryFor(h held) uint64 {
+	if h.host {
+		if h.memory == 0 {
+			return 0
+		}
+		return h.reserved
+	}
 	if h.pool == "" {
 		return h.memory
 	}

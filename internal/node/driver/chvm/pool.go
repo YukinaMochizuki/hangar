@@ -34,12 +34,38 @@ import (
 // which no DNS label holds.
 const poolSlicePrefix = "hangar-pool_"
 
-// poolNamePattern is what names a pool: a DNS label.
+// hostPoolSlice is the host pool's slice, inside machinesSlice: no tenant
+// pool's slice has its name.
+const hostPoolSlice = "hangar-hostpool.slice"
+
+// poolNamePattern is what names a tenant's pool: a DNS label.
 var poolNamePattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
+
+// memoryPoolName reports whether name names a memory pool: a tenant's or
+// the host pool.
+func memoryPoolName(name string) bool {
+	return name == driver.HostPool || poolNamePattern.MatchString(name)
+}
 
 // poolSlice is the name of a pool's slice.
 func poolSlice(name string) string {
+	if name == driver.HostPool {
+		return hostPoolSlice
+	}
 	return poolSlicePrefix + strings.ReplaceAll(name, "-", "_") + ".slice"
+}
+
+// poolOfSlice is the pool whose slice is s, and false for none.
+func poolOfSlice(s string) (string, bool) {
+	if s == hostPoolSlice {
+		return driver.HostPool, true
+	}
+	name, ok := strings.CutPrefix(s, poolSlicePrefix)
+	if !ok {
+		return "", false
+	}
+	name, ok = strings.CutSuffix(name, ".slice")
+	return strings.ReplaceAll(name, "_", "-"), ok
 }
 
 // sliceOf is the slice a VM's unit runs in: its pool's, or machinesSlice.
@@ -52,6 +78,9 @@ func sliceOf(spec driver.VMSpec) string {
 
 // poolSliceDescription is a pool's slice's description.
 func poolSliceDescription(name string) string {
+	if name == driver.HostPool {
+		return "Hangar's host memory pool"
+	}
 	return fmt.Sprintf("Hangar's pool %s", name)
 }
 
@@ -69,7 +98,7 @@ func checkCPUPool(p driver.CPUPool) error {
 
 // checkPool refuses a pool whose name cannot name a slice, or of no size.
 func checkPool(p driver.MemoryPool) error {
-	if !poolNamePattern.MatchString(p.Name) {
+	if !memoryPoolName(p.Name) {
 		return fmt.Errorf("memory pool %q cannot name a slice", p.Name)
 	}
 	if p.SizeMiB <= 0 {
@@ -271,7 +300,7 @@ func (h *Hypervisor) startPool(ctx context.Context, spec driver.VMSpec) error {
 }
 
 func (h *Hypervisor) SetMemoryPool(ctx context.Context, name string, guestMiB int64) error {
-	if !poolNamePattern.MatchString(name) {
+	if !memoryPoolName(name) {
 		return fmt.Errorf("memory pool %q cannot name a slice", name)
 	}
 	h.pools.Lock()
@@ -281,7 +310,28 @@ func (h *Hypervisor) SetMemoryPool(ctx context.Context, name string, guestMiB in
 		return err
 	}
 	memory, weight := h.poolProps(guestMiB, members, nil)
-	return h.setSlice(ctx, name, memory, weight)
+	dir := filepath.Join(h.cfg.cgroupRoot, machinesSlice, poolSlice(name))
+	return h.setSlice(ctx, name, lowered(memory, dir), weight)
+}
+
+// loweringSlack is left past what a pool's slice holds as its limit comes
+// down, huge pages balloons took part of still charged: at its limit a
+// slice stalls in reclaim (docs/decisions/node-agent.md "Memory pools").
+const loweringSlack = 256 << 20
+
+// lowered is memory, a pool's slice's limit, at least what the slice in dir
+// holds and loweringSlack, but for that never above the limit it has
+// (docs/decisions/node-agent.md "Memory pools").
+func lowered(memory uint64, dir string) uint64 {
+	held, err := readUint(filepath.Join(dir, "memory.current"))
+	if err != nil {
+		return memory
+	}
+	held += loweringSlack
+	if have, ok := cgroupMax(filepath.Join(dir, "memory.max")); ok {
+		held = min(held, have)
+	}
+	return max(memory, held)
 }
 
 // cpuQuotaPeriod is the period of a CPU pool's limit, short for the pause a
@@ -437,11 +487,10 @@ func (h *Hypervisor) SweepMemoryPools(ctx context.Context) error {
 	}
 	var errs []error
 	for _, s := range slices {
-		name, ok := strings.CutPrefix(strings.TrimSuffix(s, ".slice"), poolSlicePrefix)
-		if !ok || !strings.HasSuffix(s, ".slice") {
+		name, ok := poolOfSlice(s)
+		if !ok {
 			continue
 		}
-		name = strings.ReplaceAll(name, "_", "-")
 		members, err := h.poolMembers(ctx, name)
 		if err != nil {
 			return err
@@ -564,6 +613,17 @@ func (h *Hypervisor) Balloon(ctx context.Context, uid string) (driver.Balloon, e
 	if err := checkUID(uid); err != nil {
 		return driver.Balloon{}, err
 	}
+	// What the balloon was last asked is the VMM's: its config's size
+	// follows each resize.
+	var info struct {
+		MemoryActualSize uint64 `json:"memory_actual_size"`
+		Config           struct {
+			Balloon *struct {
+				Size uint64 `json:"size"`
+			} `json:"balloon"`
+		} `json:"config"`
+	}
+	ierr := h.chAPI(ctx, uid, http.MethodGet, "vm.info", nil, &info)
 	var st balloonStats
 	if err := h.chAPI(ctx, uid, http.MethodGet, "vm.balloon-stats", nil, &st); err != nil {
 		// A guest whose balloon driver takes no statistics, or a Cloud
@@ -573,16 +633,16 @@ func (h *Hypervisor) Balloon(ctx context.Context, uid string) (driver.Balloon, e
 		if lerr != nil {
 			return driver.Balloon{}, err
 		}
-		var info struct {
-			MemoryActualSize uint64 `json:"memory_actual_size"`
-		}
-		if ierr := h.chAPI(ctx, uid, http.MethodGet, "vm.info", nil, &info); ierr != nil {
+		if ierr != nil {
 			return driver.Balloon{}, errors.Join(err, ierr)
 		}
 		memory := uint64(ln.Spec.MemoryMiB) << 20
-		return driver.Balloon{Actual: memory - min(info.MemoryActualSize, memory)}, nil
+		st = balloonStats{BalloonActual: memory - min(info.MemoryActualSize, memory)}
 	}
 	b := driver.Balloon{Actual: st.BalloonActual}
+	if ierr == nil && info.Config.Balloon != nil {
+		b.Target, b.HasTarget = info.Config.Balloon.Size, true
+	}
 	if total, avail := st.Stats.TotalMemory, st.Stats.AvailableMemory; st.LastUpdate > 0 && total != nil && avail != nil {
 		b.Total, b.Available, b.Updated = *total, *avail, time.UnixMilli(st.LastUpdate)
 		for _, n := range []*uint64{st.Stats.AllocStalls, st.Stats.DirectReclaims, st.Stats.AsyncReclaims} {

@@ -59,6 +59,8 @@ type Host struct {
 	memEvents chan struct{}
 	// stuckBalloons take no SetBalloon (UnresponsiveBalloon).
 	stuckBalloons map[string]bool
+	// hadAtStart is GuestsHadAtStart's, by machine uid.
+	hadAtStart map[string]int64
 	// cpuPools are the CPU limits, in millicores, SetCPUPools last held
 	// the pools VMs run in to; cpuStats what CPUPoolStats answers.
 	cpuPools     map[string]int64
@@ -288,6 +290,9 @@ type vm struct {
 	// its start's, or SetCPULimit's since. A restart of its own keeps it,
 	// as a real unit's does.
 	cpuLimit int64
+	// balloonTarget is what its balloon was last asked to hold, which a
+	// stuck balloon does not take.
+	balloonTarget uint64
 	// balloon is what its balloon holds, and pool and reserved what
 	// SetMemoryShare, or its start, last gave it (pool.go).
 	balloon  uint64
@@ -317,7 +322,7 @@ func New() *Host {
 		rootUsed: map[string]uint64{}, rootFilesUsed: map[string]uint64{}, rootClaims: map[string]driver.FSUsage{}, oldRootGuests: map[string]bool{}, noLiveResize: map[string]bool{}, rootCalls: map[string][]string{}, rootHolds: map[string]chan struct{}{},
 		volumeUsed: map[string]uint64{}, volumeFilesUsed: map[string]uint64{}, volumeClaims: map[string]driver.FSUsage{}, oldVolumeGuests: map[string]bool{},
 		vmChanges: make(chan struct{}, 1), netChange: make(chan struct{}, 1),
-		memHeld: map[string]uint64{}, pools: map[string]int64{}, memEvents: make(chan struct{}, 1), stuckBalloons: map[string]bool{}, cpuPools: map[string]int64{}, cpuStats: map[string]driver.CPUPoolStat{}, guestMemUsed: map[string]uint64{}, oldMemGuests: map[string]bool{},
+		memHeld: map[string]uint64{}, pools: map[string]int64{}, memEvents: make(chan struct{}, 1), stuckBalloons: map[string]bool{}, hadAtStart: map[string]int64{}, cpuPools: map[string]int64{}, cpuStats: map[string]driver.CPUPoolStat{}, guestMemUsed: map[string]uint64{}, oldMemGuests: map[string]bool{},
 		shareRoots: map[string]string{}, oldListGuests: map[string]bool{},
 	}
 }
@@ -1609,6 +1614,9 @@ func (d hypervisor) Start(_ context.Context, spec driver.VMSpec) error {
 	if err := d.h.bootErr[""]; err != nil {
 		return err
 	}
+	if p := spec.MemoryPool; p != nil && (!memoryPoolName(p.Name) || p.SizeMiB <= 0) {
+		return fmt.Errorf("machine %s: memory pool %q of %d MiB cannot be held", spec.MachineUID, p.Name, p.SizeMiB)
+	}
 	switch srv := spec.FileShareServer; {
 	case srv != nil:
 		if spec.Firmware || spec.Root != (driver.Disk{}) || len(spec.Disks) > 0 || len(spec.Mounts) > 0 || len(spec.Run.Command) > 0 {
@@ -1673,11 +1681,18 @@ func (d hypervisor) Start(_ context.Context, spec driver.VMSpec) error {
 	if v, ok := d.h.vms[spec.MachineUID]; ok {
 		boots = v.boots + 1
 	}
+	var had int64
+	for uid, v := range d.h.vms {
+		if uid != spec.MachineUID && v.State == driver.VMRunning {
+			had += v.spec.MemoryMiB - int64(v.balloon>>20)
+		}
+	}
+	d.h.hadAtStart[spec.MachineUID] = had
 	d.h.vms[spec.MachineUID] = &vm{
 		VM: driver.VM{
 			MachineUID: spec.MachineUID, SpecHash: hash, State: driver.VMRunning, Started: time.Now(), Run: spec.Run, Interfaces: spec.Interfaces,
 			RootSize: spec.Root.Size, DiskSizes: diskSizes(spec.Disks),
-			VCPUs: spec.VCPUs, Firmware: spec.Firmware, FileShareServer: spec.FileShareServer != nil, Pool: spec.Pool(),
+			VCPUs: spec.VCPUs, MemoryMiB: spec.MemoryMiB, Firmware: spec.Firmware, FileShareServer: spec.FileShareServer != nil, Pool: spec.Pool(),
 		},
 		spec:  spec,
 		boots: boots,
@@ -1718,6 +1733,7 @@ func (h *Host) bootGuest(v *vm) {
 	if v.spec.MemoryPool != nil && v.spec.Reserved() < v.spec.MemoryMiB {
 		v.balloon = uint64(v.spec.MemoryMiB-v.spec.Reserved()) << 20
 	}
+	v.balloonTarget = v.balloon
 	switch {
 	case v.spec.FileShareServer != nil:
 		h.exports[v.MachineUID] = cloneExport(v.spec.FileShareServer.Export)

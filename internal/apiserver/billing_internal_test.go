@@ -41,10 +41,14 @@ func billedWith(t *testing.T, controllers bool) (s *Server, system, root, alice 
 	return billedAt(t, controllers, billingEpoch)
 }
 
-// billedAt is billedWith with the clock at epoch.
-func billedAt(t *testing.T, controllers bool, epoch time.Time) (s *Server, system, root, alice context.Context) {
+// billedAt is billedWith with the clock at epoch, and the config adjusted
+// further by configure.
+func billedAt(t *testing.T, controllers bool, epoch time.Time, configure ...func(*Config)) (s *Server, system, root, alice context.Context) {
 	t.Helper()
 	s, system, alice = runningWith(t, func(c *Config) {
+		for _, f := range configure {
+			f(c)
+		}
 		c.Clock = clockwork.NewFakeClockAt(epoch)
 		c.DisableControllers = !controllers
 		c.Nodes = []string{"n1"}

@@ -189,15 +189,25 @@ func phaseOf(vm *driver.VM) computev1alpha1.MachinePhase {
 func exited(vm *driver.VM) *observation {
 	obs := notReady(phaseOf(vm), computeapi.ReasonExited, fmt.Sprintf("the container exited with code %d", vm.ExitCode))
 	if vm.OOMKilled {
-		obs = notReady(phaseOf(vm), computeapi.ReasonOutOfMemory, outOfMemory)
+		obs = notReady(phaseOf(vm), computeapi.ReasonOutOfMemory, outOfMemory(vm))
 	}
 	obs.applied = true
 	return obs
 }
 
-// outOfMemory is the message of a machine whose VM the host killed whole,
-// its memory pool out of memory.
-const outOfMemory = "the machine was killed: its tenant's machines on the node ran out of the memory they share"
+// outOfMemory is the message of a machine whose VM, vm, the host killed
+// whole, its memory pool out of memory.
+func outOfMemory(vm *driver.VM) string {
+	return "the machine was killed: " + poolSharers(vm) + " on the node ran out of the memory they share"
+}
+
+// poolSharers names who shares the memory pool vm started in.
+func poolSharers(vm *driver.VM) string {
+	if vm != nil && vm.Pool == driver.HostPool {
+		return "the burstable machines"
+	}
+	return "its tenant's machines"
+}
 
 func (a *Agent) vmOf(ctx context.Context, uid string) (*driver.VM, error) {
 	vms, err := a.cfg.Drivers.Hypervisor.VMs(ctx)
@@ -575,14 +585,14 @@ func (a *Agent) ensureVM(ctx context.Context, spec driver.VMSpec, vm *driver.VM)
 	d := a.cfg.Drivers
 	// One an older node started has the hash it gave (driver.VMSpec.Runs):
 	// an upgrade restarts nothing.
-	if vm != nil && !spec.Runs(*vm) {
-		if err := a.stopVM(ctx, spec.MachineUID); err != nil {
-			return nil, err
-		}
-		vm = nil
+	vm, obs, err := a.gateStart(ctx, &spec, vm)
+	if err != nil {
+		return obs, err
 	}
 	if vm == nil {
-		if err := d.Hypervisor.Start(ctx, spec); err != nil {
+		err := d.Hypervisor.Start(ctx, spec)
+		a.gate.started(spec.MachineUID)
+		if err != nil {
 			return nil, blocked(computeapi.ReasonBootFailed, err)
 		}
 		a.forgetGuest(spec.MachineUID)

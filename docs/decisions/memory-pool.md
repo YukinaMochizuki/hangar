@@ -2,7 +2,10 @@
 
 Status: accepted, 2026-11. Built: the apiserver's part, the node's
 (`node-agent.md`, "Memory pools"), and the console's, the Overviews'
-pool card among it (`console-design.md`, "Memory pools").
+pool card among it (`console-design.md`, "Memory pools"). The host pool
+(below) is accepted, 2026-11-30; its apiserver's part is built, behind
+`--host-memory-pool`, and so is its node's (`node-agent.md`, "Host memory
+pool").
 
 ## Context
 
@@ -56,9 +59,10 @@ GiB nobody measured.
   no quota, so its memory would come out of its tenant's reservations
   unseen: the scheduler holds a server's memory on its own; a Machine carries `memory_reserved` only
   when below its memory. They follow the Plan, the tenant's `spec.plan` and
-  its `BillingAccount` changing. Changing the pool restarts nothing: a
-  machine is restarted when what its node runs it with changes, and the
-  pool is not part of that.
+  its `BillingAccount` changing. Changing a tenant's pool restarts
+  nothing: a machine is restarted when what its node runs it with
+  changes, and the pool is not part of that. Joining the host pool is the
+  one exception: the machine starts again once ("The host pool", below).
 - **The pool's size is both what is reserved and what may be used: R = C.**
   One `size` serves as both what a node reserves for the pool's machines
   and the most they may use there together. Keeping them as one value is
@@ -133,11 +137,87 @@ GiB nobody measured.
   does not exist is `NOT_FOUND` to a caller over every tenant.
   `CPUPoolUsage` is asked the same way (`cpu-pool.md`).
 
+## The host pool
+
+The owner's decision, 2026-11-30: a user chooses only a Standard or a
+Burstable machine, the B series of `cpu-credits.md`. A burstable machine
+also gets Shared memory: it can use all its memory most of the time, and
+is sure of half of it. Unlike a tenant's pool, the host pool is shared
+across tenants: one burstable machine's load may squeeze another
+tenant's down to its reservation, which is what a burstable machine is
+sold as. Tenants' pools stay as they are.
+
+- **Every burstable machine of a tenant paying as it goes is in its
+  node's host pool, whatever its tenant.** Burstable is
+  `resources.cpu_baseline` below 100, which only a PAY_AS_YOU_GO tenant
+  has. The Machine carries `memory_pool` with `host` set and no name or
+  size, set by the container and VM controllers as a tenant's pool is.
+  A tenant's pool is named by its tenant and never has `host` set, so no
+  tenant's name can be taken for the host pool. A tenant with a pool does
+  not pay as it goes, so no machine is in both: a burstable machine whose
+  tenant leaves PAY_AS_YOU_GO keeps its baseline (`cpu-credits.md`) but
+  leaves the host pool for its tenant's pool, or none, reserved as the
+  tenant's other machines are.
+- **Half its memory is reserved, by the platform.** A host pool machine's
+  `resources.memory_reserved` on its Machine is half its memory, rounded
+  up to a whole number of 256Mi and at most its memory, which a 256Mi
+  step keeps at or above its kind's least memory: B1 of 1Gi is reserved
+  512Mi, B2 of 2Gi 1Gi. The ratio is one constant of the apiserver. No one
+  writes it: a Container or VirtualMachine that is burstable and names a
+  `memory_reserved` is refused with InvalidArgument, unless the write
+  leaves both as they were.
+- **The scheduler holds a host pool machine's reservation on its node,
+  never its memory**, and every other machine as before. Placing one
+  needs room for its reservation; a dedicated machine fits in the half of
+  the host pool's memory that is not reserved, which its node takes back
+  for it. A running machine moved into or out of the host pool, as by a
+  resize from one series to the other, is held to its node's room as a
+  resize is: what it holds growing must fit (`ResizeDoesNotFit`
+  otherwise), and shrinking always does. **A running machine that joins
+  the host pool starts again once**, its memory the same: its node can
+  squeeze it only in the host pool's slice, and the scheduler holds only
+  its reservation from then on. That is a machine made burstable, and
+  every burstable machine of a tenant paying as it goes that runs when
+  `--host-memory-pool` is turned on (below). One leaving the host pool
+  runs on until its next start, counted in the host pool at all its
+  memory meanwhile, as a tenant's pool's machine is.
+- **The quota counts all its memory, and the meter bills its
+  reservation.** A tenant's `limits.memory` and `status.usage.memory` mean
+  what they did for a PAY_AS_YOU_GO tenant, its machines' memory; what is
+  billed for a running Machine of the host pool is its reservation
+  (`billing.md`). No price item is added.
+- **On its node, the host pool may grow into memory no one reserved, and
+  into what other Shared machines do not use.** Its size floats: at each
+  poll, the node's allocatable memory less what every machine outside it
+  holds as the scheduler counts it, dedicated machines whole and tenants'
+  pools at their holds, and never less than its own machines'
+  reservations. The node squeezes its machines within that, as a tenant's
+  pool's. A machine outside it starts, or starts again larger, and a
+  tenant's pool grows, only once the host pool's guests have given the
+  room back: meanwhile the machine says `WaitingForMemory`. The wait is
+  bounded, as the scheduler placed everything by reservations. Dedicated
+  machines are never squeezed (`node-agent.md`, "Host memory pool").
+- **The apiserver puts machines in the host pool only with
+  `--host-memory-pool`, off by default.** A node agent that does not know
+  the host pool refuses to boot a machine of a pool with no size, so the
+  flag stays off until every node runs one that does. Off, a burstable
+  machine is in no pool and holds, and is billed, all its memory. A node
+  agent that knows the host pool keeps a node with no machine of it as
+  before. **Turning the flag on starts every running burstable machine of
+  a tenant paying as it goes again, once**, as each joins the host pool:
+  count them before turning it on (Machines whose
+  `spec.resources.cpu_baseline` is below 100 and whose runState is not
+  STOPPED), and turn it on when their owners can take the restart. There
+  were none in production when it was built (2026-11-30).
+
 ## Consequences
 
-- The host is never overcommitted: what the scheduler reserves for a
-  tenant's machines is at most its plan's memory per node, and only that
-  tenant's machines are squeezed to keep within it.
+- The host is never overcommitted by a tenant's pool: what the scheduler
+  reserves for a tenant's machines is at most its plan's memory per node,
+  and only that tenant's machines are squeezed to keep within it. The
+  host pool is overcommitted across tenants by design: its machines are
+  sure only of their reservations, and squeezed to them for any
+  machine's room.
 - A tenant whose plan is lowered to 100, or who moves to PAY_AS_YOU_GO,
   keeps the reservations it set until it changes them, but from then on its
   machines count, and are billed, their memory in full, which may put it
