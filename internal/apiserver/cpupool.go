@@ -33,12 +33,15 @@ func (t poolTerms) cpuPercent() int64 {
 type machinePools struct {
 	memory *computev1alpha1.MemoryPool
 	cpu    *computev1alpha1.CPUPool
+	// host is whether the tenant's burstable machines are in their node's
+	// host pool instead of memory, which is then nil: it pays as it goes.
+	host bool
 }
 
 // pools are the pools the machines of tenant, whose terms these are,
-// carry.
-func (t poolTerms) pools(tenant string) machinePools {
-	var p machinePools
+// carry; hostPool is Config.HostMemoryPool.
+func (t poolTerms) pools(tenant string, hostPool bool) machinePools {
+	p := machinePools{host: hostPool && t.payg}
 	if t.pooled() {
 		p.memory = &computev1alpha1.MemoryPool{Name: tenant, Size: quantity.FormatMemory(uint64(t.limits.val[dimMemory]))}
 	}
@@ -48,9 +51,20 @@ func (t poolTerms) pools(tenant string) machinePools {
 	return p
 }
 
+// memoryOf is the memory pool a machine of spec carries: the host pool for
+// a burstable one while the tenant's are in it, the tenant's otherwise. A
+// tenant with a pool does not pay as it goes, so none of its machines is in
+// both.
+func (p machinePools) memoryOf(spec *computev1alpha1.MachineSpec) *computev1alpha1.MemoryPool {
+	if p.host && spec.GetResources().GetCpuBaseline() != 0 {
+		return &computev1alpha1.MemoryPool{Host: true}
+	}
+	return p.memory
+}
+
 // carries says whether spec carries these pools.
 func (p machinePools) carries(spec *computev1alpha1.MachineSpec) bool {
-	return proto.Equal(spec.GetMemoryPool(), p.memory) && proto.Equal(spec.GetCpuPool(), p.cpu)
+	return proto.Equal(spec.GetMemoryPool(), p.memoryOf(spec)) && proto.Equal(spec.GetCpuPool(), p.cpu)
 }
 
 // tenantPools are the pools tenant's machines carry, none for a tenant or
@@ -60,7 +74,7 @@ func (s *Server) tenantPools(ctx context.Context, tenant string) (machinePools, 
 	if err != nil || !ok {
 		return machinePools{}, err
 	}
-	return terms.pools(tenant), nil
+	return terms.pools(tenant, s.cfg.HostMemoryPool), nil
 }
 
 // poolsOf are the pools the machines of project carry, none in a project

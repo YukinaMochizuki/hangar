@@ -19,20 +19,24 @@ events are compacted (`sqlite-store.md`).
 ## Decision
 
 - **What is billed is what is held, not what is used.** A running machine
-  is billed its vCPUs and memory, as asked for, whatever its load: memory is
-  reserved in full and never overcommitted (`machine-sizes.md`), so an idle
-  machine costs what a busy one does. While its tenant has a memory pool,
-  a machine is billed its reservation, `resources.memory_reserved`, which
-  is what the quota counts as its memory; its memory past that is a
-  ceiling, never billed (`memory-pool.md`). A tenant without a pool, every
-  PAY_AS_YOU_GO one among them, is billed its machines' memory, which the
-  quota then counts too. A CPU pool changes nothing billed: a machine is
-  billed its vCPUs in it or not, and a PAY_AS_YOU_GO tenant has none
-  (`cpu-pool.md`). A burstable machine's vCPUs are billed while it runs,
-  busy or idle, as the item of its baseline, `cpu_burstable_20` or
-  `cpu_burstable_40`, at that item's price, or at `cpu`'s times its
-  baseline where the price list leaves it empty, never free; what it uses
-  past its baseline costs nothing more (`cpu-credits.md`). Disks,
+  is billed its vCPUs and memory, as asked for, whatever its load: a
+  standard machine's memory is reserved in full and never overcommitted
+  (`machine-sizes.md`), so an idle machine costs what a busy one does.
+  While its tenant has a memory pool, a machine is billed its reservation,
+  `resources.memory_reserved`, which is what the quota counts as its
+  memory; its memory past that is a ceiling, never billed
+  (`memory-pool.md`). A tenant without a pool, every PAY_AS_YOU_GO one
+  among them, is billed its machines' memory, which the quota then counts
+  too, but for a Machine in its node's host pool, a burstable one's, which
+  is billed its reservation, half its memory, while the quota counts all
+  of it (`memory-pool.md`, "The host pool"). A CPU pool changes nothing
+  billed: a machine is billed its vCPUs in it or not, and a PAY_AS_YOU_GO
+  tenant has none (`cpu-pool.md`). A burstable machine's vCPUs are billed
+  while it runs, busy or idle, as the item of its baseline,
+  `cpu_burstable_20` or `cpu_burstable_40`, at that item's price, or at
+  `cpu`'s times its baseline where the price list leaves it empty, never
+  free; what it uses past its baseline costs nothing more
+  (`cpu-credits.md`). Disks,
   addresses, public endpoints, port forwards, file shares, network
   endpoints and custom domains are
   billed while they exist. Each object counts as the quota counts it

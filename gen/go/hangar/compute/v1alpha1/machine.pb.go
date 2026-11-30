@@ -246,11 +246,13 @@ type MachineSpec struct {
 	// mounts once the share is on its node. Changing them restarts nothing:
 	// a container's restart comes from its volumes changing.
 	FileShares []*MachineFileShare `protobuf:"bytes,23,rep,name=file_shares,json=fileShares,proto3" json:"file_shares,omitempty"`
-	// The memory pool the machine shares with its tenant's other machines;
-	// unset for a machine in none, which holds its memory alone. Its owner's
-	// controller sets it from the tenant's Plan and BillingAccount, and
-	// keeps it up to date while the machine runs: changing it restarts
-	// nothing. See docs/decisions/memory-pool.md.
+	// The memory pool the machine shares with its tenant's other machines,
+	// or, for a burstable machine of a tenant that pays as it goes, with
+	// every burstable machine on its node (the host pool); unset for a
+	// machine in none, which holds its memory alone. Its owner's controller
+	// sets it from the tenant's Plan and BillingAccount and the machine's
+	// cpu_baseline, and keeps it up to date while the machine runs: changing
+	// it restarts nothing. See docs/decisions/memory-pool.md.
 	MemoryPool *MemoryPool `protobuf:"bytes,24,opt,name=memory_pool,json=memoryPool,proto3" json:"memory_pool,omitempty"`
 	// The CPUs the machine shares with its tenant's other machines; unset
 	// for a machine in no CPU pool, which may use its vCPUs whatever the
@@ -483,15 +485,23 @@ func (x *CPULaunchDecision) GetDecided() *timestamppb.Timestamp {
 	return nil
 }
 
-// MemoryPool is memory a tenant's machines share.
+// MemoryPool is memory a tenant's machines share, or, with host, the
+// burstable machines on a node.
 type MemoryPool struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The tenant's name: one pool per tenant, never shared across tenants.
+	// Empty for the host pool.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// The tenant's Plan's memory, in canonical Mi: both what each node
 	// reserves for the pool's machines on it and the most they may use
-	// there together.
-	Size          string `protobuf:"bytes,2,opt,name=size,proto3" json:"size,omitempty"`
+	// there together. Empty for the host pool, which has no size: each of
+	// its machines holds its resources.memory_reserved on its node, and
+	// together they may use what the node's other machines leave.
+	Size string `protobuf:"bytes,2,opt,name=size,proto3" json:"size,omitempty"`
+	// Whether this is its node's host pool, which every burstable machine
+	// of a tenant paying as it goes on the node is in, whatever its tenant.
+	// A tenant's pool is never the host pool.
+	Host          bool `protobuf:"varint,3,opt,name=host,proto3" json:"host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -538,6 +548,13 @@ func (x *MemoryPool) GetSize() string {
 		return x.Size
 	}
 	return ""
+}
+
+func (x *MemoryPool) GetHost() bool {
+	if x != nil {
+		return x.Host
+	}
+	return false
 }
 
 // CPUPool is CPUs a tenant's machines share.
@@ -2180,11 +2197,12 @@ const file_hangar_compute_v1alpha1_machine_proto_rawDesc = "" +
 	"\x04boot\"c\n" +
 	"\x11CPULaunchDecision\x12\x18\n" +
 	"\agranted\x18\x01 \x01(\bR\agranted\x124\n" +
-	"\adecided\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\adecided\"4\n" +
+	"\adecided\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\adecided\"H\n" +
 	"\n" +
 	"MemoryPool\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04size\x18\x02 \x01(\tR\x04size\"/\n" +
+	"\x04size\x18\x02 \x01(\tR\x04size\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\bR\x04host\"/\n" +
 	"\aCPUPool\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03cpu\x18\x02 \x01(\tR\x03cpu\"!\n" +

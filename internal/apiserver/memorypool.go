@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	billingv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/billing/v1alpha1"
+	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/quantity"
@@ -52,6 +53,47 @@ func (s *Server) poolTermsOf(ctx context.Context, tenant string) (terms poolTerm
 	a, _ := account.(*billingv1alpha1.BillingAccount)
 	payg := a.GetSpec().GetType() == billingv1alpha1.BillingType_BILLING_TYPE_PAY_AS_YOU_GO
 	return poolTerms{plan: plan, limits: limits, payg: payg}, true, nil
+}
+
+// hostReservedPercent is how much of its memory a machine of a host pool
+// is reserved, before rounding (docs/decisions/memory-pool.md).
+const hostReservedPercent = 50
+
+// hostReservation is what is reserved for a machine of memory in a host
+// pool: hostReservedPercent of it, rounded up to a whole number of 256Mi,
+// and at most memory. One step is at least the least memory of a container
+// and of a VM, so it is never below its kind's.
+func hostReservation(memory uint64) uint64 {
+	// Within range: memory is at most maxMemory.
+	g := (memory*hostReservedPercent + 99) / 100
+	g = (g + shapeMemoryStep - 1) / shapeMemoryStep * shapeMemoryStep
+	return min(memory, g)
+}
+
+// withHostReservation sets the memory_reserved of want, a machine of a
+// host pool, to its hostReservation.
+func withHostReservation(want *computev1alpha1.MachineSpec) error {
+	memory, err := quantity.Bytes(want.GetResources().GetMemory())
+	if err != nil {
+		return fmt.Errorf("resources.memory: %w", err)
+	}
+	want.Resources.MemoryReserved = canonicalReserved(hostReservation(memory), memory)
+	return nil
+}
+
+// checkHostReserved refuses a memory_reserved written for a burstable
+// machine of cpu_baseline baseline, which the platform sets, unless the
+// write leaves both as they were (wasWritten and wasBaseline are the stored
+// object's, nil on create).
+func checkHostReserved(written string, baseline int32, wasWritten *string, wasBaseline *int32) error {
+	if written == "" || canonicalBaseline(baseline) == 0 {
+		return nil
+	}
+	if wasWritten != nil && wasBaseline != nil && *wasWritten == written && canonicalBaseline(*wasBaseline) == canonicalBaseline(baseline) {
+		return nil
+	}
+	return invalid("spec.resources.memory_reserved %s is set on a burstable machine (spec.resources.cpu_baseline %d), whose reservation the platform sets; leave it empty",
+		written, baseline)
 }
 
 // reservation is a machine's reserved memory and its memory.

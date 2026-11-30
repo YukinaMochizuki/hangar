@@ -71,6 +71,8 @@ type flags struct {
 	maxOwnedTenants int
 	// maxUploadSize bounds a file uploaded for a CustomImage, a quantity.
 	maxUploadSize string
+	// hostMemoryPool puts burstable machines in their nodes' host pools.
+	hostMemoryPool bool
 }
 
 func main() {
@@ -108,6 +110,8 @@ func main() {
 		"how many tenants one person or service token may own, unless their User says otherwise; at least 1")
 	flag.StringVar(&f.maxUploadSize, "max-upload-size", fmt.Sprintf("%dGi", apiserver.DefaultMaxUploadSize>>30),
 		"the largest file a CustomImage may be uploaded from, as a quantity such as 16Gi")
+	flag.BoolVar(&f.hostMemoryPool, "host-memory-pool", false,
+		"put burstable machines of tenants paying as they go in their node's host memory pool, half their memory reserved (docs/decisions/memory-pool.md); every node's agent must know the host pool")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -248,7 +252,8 @@ func serveAll(ctx context.Context, f flags, log *slog.Logger, socks *sdsocket.So
 			Domain: f.endpointDomain, ControlPlaneDomain: controlPlaneDomain(f.publicURL), Resolvers: f.domainResolvers,
 		},
 		DefaultMaxOwnedTenants: f.maxOwnedTenants, Credentials: st, Meter: st, MaxUploadSize: int64(maxUpload),
-		Monitoring: apiserver.MonitoringConfig{PrometheusURL: f.prometheusURL, AlertmanagerURL: f.alertmanagerURL},
+		Monitoring:     apiserver.MonitoringConfig{PrometheusURL: f.prometheusURL, AlertmanagerURL: f.alertmanagerURL},
+		HostMemoryPool: f.hostMemoryPool,
 	})
 	public, err := publicChain(f, srv, st)
 	if err != nil {

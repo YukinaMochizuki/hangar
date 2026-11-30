@@ -507,7 +507,12 @@ func (s *Server) ensureMachineOf(ctx context.Context, r registry.Resource, meta 
 		if err != nil {
 			return m, err
 		}
-		want.MemoryPool, want.CpuPool = pools.memory, pools.cpu
+		want.MemoryPool, want.CpuPool = pools.memoryOf(want), pools.cpu
+		if want.GetMemoryPool().GetHost() {
+			if err := withHostReservation(want); err != nil {
+				return m, &blocked{"InvalidResources", err.Error()}
+			}
+		}
 		if err := s.decideLaunch(ctx, meta.GetProject(), meta.GetUid(), m, want); err != nil {
 			return m, err
 		}
@@ -585,9 +590,10 @@ func (s *Server) ensureMachineOf(ctx context.Context, r registry.Resource, meta 
 	if asksToStop(want) {
 		now.memory = 0
 	}
-	// A change of pool, as when its tenant's plan changes, is held to the
-	// node's room as a resize is: it may raise what the machine holds.
-	poolChanged := now.pool != was.pool || now.poolSize != was.poolSize
+	// A change of pool, as when its tenant's plan changes or it moves into or
+	// out of the host pool, is held to the node's room as a resize is: it may
+	// raise what the machine holds.
+	poolChanged := now.pool != was.pool || now.poolSize != was.poolSize || now.host != was.host
 	if node := want.GetNode(); node != "" && (now.memory > was.memory || now.disk > was.disk || poolChanged) {
 		// The check and the write are one decision, as a placement is.
 		s.capacity.Lock()
@@ -951,8 +957,9 @@ func machineHolds(m *computev1alpha1.Machine) (held, error) {
 }
 
 // nodeUsage returns every node and what machines, disks and file shares
-// hold on each (machineHolds), the machines of a memory pool together no
-// more than its size. One still being deleted holds its part until
+// hold on each (machineHolds), the machines of a tenant's memory pool
+// together no more than its size, and those of the host pool their
+// reservations. One still being deleted holds its part until
 // released. Disks are sparse, so a machine holds the root disk size it
 // declares, and a disk or a share the size it has, not what was written to
 // them.
@@ -1087,7 +1094,8 @@ func (s *Server) resizeFits(ctx context.Context, node string, machine resource.K
 // fits the machine's memory, as much as it raises what the node holds
 // (nodeHeld.memoryFor), and its disk, and extra bytes of disk besides.
 // Memory and disk cannot be overcommitted, but within a tenant's own memory
-// pool; vCPUs are shared. If only is not empty,
+// pool, or past the reservations of the host pool's machines, which their
+// node makes room for; vCPUs are shared. If only is not empty,
 // the node of that name is the only one considered. With no fit, it says why.
 func (s *Server) pickNode(ctx context.Context, m *computev1alpha1.Machine, only string, extra uint64) (string, string, error) {
 	if only == "" {

@@ -360,10 +360,13 @@ tenant's: what all its projects together hold, against its Plan.
   such a pool; without one, as after its plan's percent is lowered to 100
   or its account becomes PAY_AS_YOU_GO, its machines count their memory
   in full, as the meter bills them, which may put it over its limit, as a
-  lowered limit does. A project may not set the percent; its own
-  `memory` holds both sums the same way, with its tenant's percent. Each
-  check refuses on its own, the second naming the percent. `usage.memory`
-  is the first sum and `usage.memory_ceiling` the second.
+  lowered limit does. A burstable machine of a PAY_AS_YOU_GO tenant counts
+  its memory in full too, though the platform reserves only half of it on
+  its node, and bills that half (`memory-pool.md`, "The host pool"). A
+  project may not set the percent; its own `memory` holds both sums the
+  same way, with its tenant's percent. Each check refuses on its own, the
+  second naming the percent. `usage.memory` is the first sum and
+  `usage.memory_ceiling` the second.
 - CPU counts the vCPUs of the machines asked to run against `limits.cpu`,
   or, for a tenant whose machines share its CPUs as a pool, against
   `limits.cpu` times the Plan's `cpu_limit_percent`, from 100 to 400 and

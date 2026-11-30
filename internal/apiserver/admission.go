@@ -929,15 +929,19 @@ func validateContainer(ctx context.Context, s *Server, p auth.Principal, old, ob
 	var was *machineShape
 	var wasReserved *reservation
 	var wasBaseline *int32
+	var wasWritten *string
 	if o, ok := old.(*computev1alpha1.Container); ok {
-		b := o.GetSpec().GetResources().GetCpuBaseline()
-		wasBaseline = &b
+		b, w := o.GetSpec().GetResources().GetCpuBaseline(), o.GetSpec().GetResources().GetMemoryReserved()
+		wasBaseline, wasWritten = &b, &w
 		if shape, ok := containerShape(o); ok {
 			was = &shape
 			if g, err := reservedMemory(o.GetSpec().GetResources().GetMemoryReserved(), shape.memory); err == nil {
 				wasReserved = &reservation{g, shape.memory}
 			}
 		}
+	}
+	if err := checkHostReserved(spec.GetResources().GetMemoryReserved(), spec.GetResources().GetCpuBaseline(), wasWritten, wasBaseline); err != nil {
+		return err
 	}
 	if err := s.checkReserved(ctx, meta.GetProject(), spec.GetResources().GetMemoryReserved(), cur.memory, minMemory, wasReserved); err != nil {
 		return err
@@ -1168,7 +1172,16 @@ func validateMachine(ctx context.Context, s *Server, _ auth.Principal, old, obj 
 	case b != 0 && spec.GetFileShareServer() != nil:
 		return invalid("spec.resources.cpu_baseline: a file share's server uses all its vCPUs")
 	}
-	if pool := spec.GetMemoryPool(); pool != nil {
+	if pool := spec.GetMemoryPool(); pool.GetHost() {
+		switch {
+		case pool.GetName() != "" || pool.GetSize() != "":
+			return invalid("spec.memory_pool: the host pool has no name or size, not %q of %q", pool.GetName(), pool.GetSize())
+		case res.GetCpuBaseline() == 0:
+			return invalid("spec.memory_pool.host: only a burstable machine (spec.resources.cpu_baseline below 100) is in the host pool")
+		case spec.GetCpuPool() != nil:
+			return invalid("spec.cpu_pool: a machine of the host pool is in no CPU pool, which is a tenant's")
+		}
+	} else if pool != nil {
 		if err := ValidName(pool.GetName()); err != nil {
 			return invalid("spec.memory_pool.name: %v", err)
 		}
