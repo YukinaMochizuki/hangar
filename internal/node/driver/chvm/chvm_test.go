@@ -112,7 +112,7 @@ func (f *fakeSystemd) listSlices(context.Context) ([]string, error) {
 	defer f.mu.Unlock()
 	var out []string
 	for s := range f.slices {
-		if strings.HasPrefix(s, poolSlicePrefix) {
+		if strings.HasPrefix(s, poolSlicePrefix) || s == hostPoolSlice {
 			out = append(out, s)
 		}
 	}

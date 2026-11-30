@@ -8,6 +8,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/YukinaMochizuki/hangar/internal/computeapi"
+	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 	"github.com/YukinaMochizuki/hangar/internal/node/squeeze"
 )
 
@@ -20,10 +21,16 @@ type agentMetrics struct {
 	statusFailures    *prometheus.CounterVec
 	pulls             *prometheus.CounterVec
 	imageCache        prometheus.Gauge
-	squeezes          *prometheus.CounterVec
+	// squeezes and balloonUnresponsive are labelled by poolKind.
+	squeezes *prometheus.CounterVec
 	// balloonUnresponsive counts the balloons found not following what
 	// they are asked.
-	balloonUnresponsive prometheus.Counter
+	balloonUnresponsive *prometheus.CounterVec
+	// hostPoolSize is the host pool's floating size as last worked out, and
+	// memoryWaits how long each start that waited for the host pool's room
+	// waited.
+	hostPoolSize prometheus.Gauge
+	memoryWaits  prometheus.Histogram
 	// creditSpansDropped counts the spans of a burstable machine's CPU
 	// charged nothing, by why (ledger.account).
 	creditSpansDropped *prometheus.CounterVec
@@ -71,11 +78,20 @@ func newAgentMetrics() *agentMetrics {
 		}),
 		squeezes: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "hangar_node_memory_pool_squeezes_total",
-			Help: "Polls of a memory pool that changed its machines' balloons, by result: safe and reservation inflated them, to what their guests use and a margin or to their reservations; deflate gave memory back.",
-		}, []string{"result"}),
-		balloonUnresponsive: prometheus.NewCounter(prometheus.CounterOpts{
+			Help: "Polls of a memory pool that changed its machines' balloons, by result: safe and reserve inflated them, to what their guests use and a margin or to their reservations; deflate gave memory back. By pool_kind: host for the host pool, tenant for any tenant's.",
+		}, []string{"result", "pool_kind"}),
+		balloonUnresponsive: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "hangar_node_memory_pool_balloons_unresponsive_total",
-			Help: "Balloons of memory pools' machines found not following what they are asked, as a guest with no balloon driver: asked nothing more until the VM starts again.",
+			Help: "Balloons of memory pools' machines found not following what they are asked, as a guest with no balloon driver: asked nothing more until the VM starts again. By pool_kind: host or tenant.",
+		}, []string{"pool_kind"}),
+		hostPoolSize: prometheus.NewGauge(prometheus.GaugeOpts{
+			Name: "hangar_node_host_memory_pool_size_bytes",
+			Help: "The host memory pool's floating size as last worked out: the node's memory for guests less what everything outside it holds, at least its machines' reservations; 0 while the node has no host pool.",
+		}),
+		memoryWaits: prometheus.NewHistogram(prometheus.HistogramOpts{
+			Name:    "hangar_node_memory_start_wait_seconds",
+			Help:    "Starts of VMs outside the host memory pool, a VM started again larger among them, that waited for its balloons to give their room back, by how long each waited; a tenant's pool held back from growing is not counted.",
+			Buckets: []float64{1, 2, 5, 10, 20, 30, 60, 120, 300},
 		}),
 		creditSpansDropped: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "hangar_node_cpu_credit_spans_dropped_total",
@@ -85,8 +101,11 @@ func newAgentMetrics() *agentMetrics {
 	for _, r := range []string{pullResultOK, pullResultFailed, pullResultUnauthorized, pullResultTimeout, pullResultInvalid, pullResultDiskFailed, pullResultCanceled} {
 		m.pulls.WithLabelValues(r)
 	}
-	for _, s := range []squeeze.Stage{squeeze.Safe, squeeze.Reserve, squeeze.Deflate} {
-		m.squeezes.WithLabelValues(s.String())
+	for _, k := range []string{poolKindHost, poolKindTenant} {
+		for _, s := range []squeeze.Stage{squeeze.Safe, squeeze.Reserve, squeeze.Deflate} {
+			m.squeezes.WithLabelValues(s.String(), k)
+		}
+		m.balloonUnresponsive.WithLabelValues(k)
 	}
 	for _, r := range []string{spanLate, spanCounter} {
 		m.creditSpansDropped.WithLabelValues(r)
@@ -94,8 +113,25 @@ func newAgentMetrics() *agentMetrics {
 	return m
 }
 
-// squeezed counts a poll of a memory pool that changed its balloons.
-func (m *agentMetrics) squeezed(s squeeze.Stage) { m.squeezes.WithLabelValues(s.String()).Inc() }
+// Kinds of memory pool, the pool_kind label of the pools' metrics: a
+// tenant's pool is not named, as a machine is not.
+const (
+	poolKindHost   = "host"
+	poolKindTenant = "tenant"
+)
+
+// poolKind is the pool_kind label of the pool named name.
+func poolKind(name string) string {
+	if name == driver.HostPool {
+		return poolKindHost
+	}
+	return poolKindTenant
+}
+
+// squeezed counts a poll of the pool named pool that changed its balloons.
+func (m *agentMetrics) squeezed(pool string, s squeeze.Stage) {
+	m.squeezes.WithLabelValues(s.String(), poolKind(pool)).Inc()
+}
 
 // oomKills reads the VMs the host's OOM killer killed whole, from the
 // hypervisor driver as it is scraped: the host counts them, so a restart
@@ -127,7 +163,7 @@ func (o oomKills) Collect(ch chan<- prometheus.Metric) {
 // listener serves.
 func (a *Agent) Collectors() []prometheus.Collector {
 	m := a.metrics
-	cs := []prometheus.Collector{m.tunnelUp, m.tunnelReconnects, m.heartbeatFailures, m.statusFailures, m.pulls, m.imageCache, m.squeezes, m.balloonUnresponsive, m.creditSpansDropped}
+	cs := []prometheus.Collector{m.tunnelUp, m.tunnelReconnects, m.heartbeatFailures, m.statusFailures, m.pulls, m.imageCache, m.squeezes, m.balloonUnresponsive, m.hostPoolSize, m.memoryWaits, m.creditSpansDropped}
 	if a.cfg.Drivers != nil {
 		cs = append(cs, newOOMKills(a.cfg.Drivers.Hypervisor.OOMGroupKills))
 	}

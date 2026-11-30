@@ -111,7 +111,7 @@ func main() {
 	flag.StringVar(&f.maxUploadSize, "max-upload-size", fmt.Sprintf("%dGi", apiserver.DefaultMaxUploadSize>>30),
 		"the largest file a CustomImage may be uploaded from, as a quantity such as 16Gi")
 	flag.BoolVar(&f.hostMemoryPool, "host-memory-pool", false,
-		"put burstable machines of tenants paying as they go in their node's host memory pool, half their memory reserved (docs/decisions/memory-pool.md); every node's agent must know the host pool")
+		"put burstable machines of tenants paying as they go in their node's host memory pool, half their memory reserved (docs/decisions/memory-pool.md); every node's agent must know the host pool. Turning it on starts every such machine running then again, once: count them first")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))

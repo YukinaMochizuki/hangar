@@ -28,11 +28,15 @@ func (d hypervisor) SetMemoryShare(_ context.Context, machineUID string, pool *d
 	return nil
 }
 
-// poolName is what names a pool, as chvm's: a DNS label.
+// poolName is what names a tenant's pool, as chvm's: a DNS label.
 var poolName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 
+// memoryPoolName reports whether name names a memory pool, as chvm's: a
+// tenant's or the host pool.
+func memoryPoolName(name string) bool { return name == driver.HostPool || poolName.MatchString(name) }
+
 func (d hypervisor) SetMemoryPool(_ context.Context, name string, guestMiB int64) error {
-	if !poolName.MatchString(name) {
+	if !memoryPoolName(name) {
 		return fmt.Errorf("memory pool %q cannot name a slice", name)
 	}
 	d.h.mu.Lock()
@@ -90,6 +94,23 @@ func (h *Host) UnresponsiveBalloon(machineUID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.stuckBalloons[machineUID] = true
+}
+
+// ResponsiveBalloon has the machine's VM's balloon take SetBalloon again.
+func (h *Host) ResponsiveBalloon(machineUID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.stuckBalloons, machineUID)
+}
+
+// GuestsHadAtStart is what the guests of the other VMs running had of
+// their memory together, each its memory less its balloon, in MiB, when the
+// machine's VM last started; false if it never did.
+func (h *Host) GuestsHadAtStart(machineUID string) (int64, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	n, ok := h.hadAtStart[machineUID]
+	return n, ok
 }
 
 func (d hypervisor) SweepMemoryPools(context.Context) error {
@@ -178,7 +199,7 @@ func (d hypervisor) Balloon(_ context.Context, machineUID string) (driver.Balloo
 	if !ok || v.State != driver.VMRunning {
 		return driver.Balloon{}, fmt.Errorf("machine %s: %w", machineUID, errUnknownVM)
 	}
-	b := driver.Balloon{Actual: v.balloon}
+	b := driver.Balloon{Actual: v.balloon, Target: v.balloonTarget, HasTarget: true}
 	if !v.spec.Firmware && v.spec.FileShareServer == nil && !d.h.oldMemGuests[machineUID] {
 		total := uint64(v.spec.MemoryMiB)<<20 - v.balloon
 		used, ok := d.h.guestMemUsed[machineUID]
@@ -200,6 +221,7 @@ func (d hypervisor) SetBalloon(_ context.Context, machineUID string, size uint64
 	if size > uint64(v.spec.MemoryMiB)<<20 {
 		return fmt.Errorf("machine %s: a balloon of %d bytes is past its memory", machineUID, size)
 	}
+	v.balloonTarget = size
 	if d.h.stuckBalloons[machineUID] {
 		return nil
 	}

@@ -306,3 +306,34 @@ func TestAContainerWhoseVolumesGrewRunsItsSpec(t *testing.T) {
 		t.Error("a firmware VM's disk grown leaves it running: it would not see the disk")
 	}
 }
+
+// TestJoiningTheHostPoolIsAStartAgain: a VM started outside the host pool
+// does not run its spec once in it, its hash the same; one in it runs it,
+// and one that leaves it, or any other pool, runs on.
+func TestJoiningTheHostPoolIsAStartAgain(t *testing.T) {
+	t.Parallel()
+	plain := driver.VMSpec{MachineUID: "m1", VCPUs: 1, MemoryMiB: 2048}
+	host := plain
+	host.MemoryPool, host.ReservedMiB = &driver.MemoryPool{Name: driver.HostPool, SizeMiB: 8192}, 1024
+	tenant := plain
+	tenant.MemoryPool = &driver.MemoryPool{Name: "acme", SizeMiB: 4096}
+	if host.Hash() != plain.Hash() {
+		t.Fatal("the host pool is part of the hash")
+	}
+	for name, c := range map[string]struct {
+		spec driver.VMSpec
+		vm   driver.VM
+		want bool
+	}{
+		"joining from no pool":    {host, driver.VM{SpecHash: plain.Hash()}, false},
+		"joining from a tenant's": {host, driver.VM{SpecHash: plain.Hash(), Pool: "acme"}, false},
+		"in it":                   {host, driver.VM{SpecHash: plain.Hash(), Pool: driver.HostPool}, true},
+		"leaving it":              {plain, driver.VM{SpecHash: plain.Hash(), Pool: driver.HostPool}, true},
+		"joining a tenant's":      {tenant, driver.VM{SpecHash: plain.Hash()}, true},
+		"of another spec, in it":  {host, driver.VM{SpecHash: "other", Pool: driver.HostPool}, false},
+	} {
+		if got := c.spec.Runs(c.vm); got != c.want {
+			t.Errorf("%s: Runs %t, want %t", name, got, c.want)
+		}
+	}
+}

@@ -4,7 +4,8 @@ Status: accepted, 2026-11. Built: the apiserver's part, the node's
 (`node-agent.md`, "Memory pools"), and the console's, the Overviews'
 pool card among it (`console-design.md`, "Memory pools"). The host pool
 (below) is accepted, 2026-11-30; its apiserver's part is built, behind
-`--host-memory-pool`, and its node's is not yet.
+`--host-memory-pool`, and so is its node's (`node-agent.md`, "Host memory
+pool").
 
 ## Context
 
@@ -58,9 +59,10 @@ GiB nobody measured.
   no quota, so its memory would come out of its tenant's reservations
   unseen: the scheduler holds a server's memory on its own; a Machine carries `memory_reserved` only
   when below its memory. They follow the Plan, the tenant's `spec.plan` and
-  its `BillingAccount` changing. Changing the pool restarts nothing: a
-  machine is restarted when what its node runs it with changes, and the
-  pool is not part of that.
+  its `BillingAccount` changing. Changing a tenant's pool restarts
+  nothing: a machine is restarted when what its node runs it with
+  changes, and the pool is not part of that. Joining the host pool is the
+  one exception: the machine starts again once ("The host pool", below).
 - **The pool's size is both what is reserved and what may be used: R = C.**
   One `size` serves as both what a node reserves for the pool's machines
   and the most they may use there together. Keeping them as one value is
@@ -171,25 +173,42 @@ sold as. Tenants' pools stay as they are.
   for it. A running machine moved into or out of the host pool, as by a
   resize from one series to the other, is held to its node's room as a
   resize is: what it holds growing must fit (`ResizeDoesNotFit`
-  otherwise), and shrinking always does. Its node learns of its pool at
-  its next start, as of a tenant's.
+  otherwise), and shrinking always does. **A running machine that joins
+  the host pool starts again once**, its memory the same: its node can
+  squeeze it only in the host pool's slice, and the scheduler holds only
+  its reservation from then on. That is a machine made burstable, and
+  every burstable machine of a tenant paying as it goes that runs when
+  `--host-memory-pool` is turned on (below). One leaving the host pool
+  runs on until its next start, counted in the host pool at all its
+  memory meanwhile, as a tenant's pool's machine is.
 - **The quota counts all its memory, and the meter bills its
   reservation.** A tenant's `limits.memory` and `status.usage.memory` mean
   what they did for a PAY_AS_YOU_GO tenant, its machines' memory; what is
   billed for a running Machine of the host pool is its reservation
   (`billing.md`). No price item is added.
 - **On its node, the host pool may grow into memory no one reserved, and
-  into what other Shared machines do not use.** Its size floats: the
-  node's allocatable memory less what every machine outside it holds,
-  dedicated machines and tenants' pools. A machine outside it that starts
-  or grows waits for the host pool to give its room back first. Dedicated
-  machines are never squeezed. This is the node agent's part, not built
-  yet.
+  into what other Shared machines do not use.** Its size floats: at each
+  poll, the node's allocatable memory less what every machine outside it
+  holds as the scheduler counts it, dedicated machines whole and tenants'
+  pools at their holds, and never less than its own machines'
+  reservations. The node squeezes its machines within that, as a tenant's
+  pool's. A machine outside it starts, or starts again larger, and a
+  tenant's pool grows, only once the host pool's guests have given the
+  room back: meanwhile the machine says `WaitingForMemory`. The wait is
+  bounded, as the scheduler placed everything by reservations. Dedicated
+  machines are never squeezed (`node-agent.md`, "Host memory pool").
 - **The apiserver puts machines in the host pool only with
   `--host-memory-pool`, off by default.** A node agent that does not know
   the host pool refuses to boot a machine of a pool with no size, so the
   flag stays off until every node runs one that does. Off, a burstable
-  machine is in no pool and holds, and is billed, all its memory.
+  machine is in no pool and holds, and is billed, all its memory. A node
+  agent that knows the host pool keeps a node with no machine of it as
+  before. **Turning the flag on starts every running burstable machine of
+  a tenant paying as it goes again, once**, as each joins the host pool:
+  count them before turning it on (Machines whose
+  `spec.resources.cpu_baseline` is below 100 and whose runState is not
+  STOPPED), and turn it on when their owners can take the restart. There
+  were none in production when it was built (2026-11-30).
 
 ## Consequences
 

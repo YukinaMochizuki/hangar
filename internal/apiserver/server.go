@@ -108,7 +108,8 @@ type Config struct {
 	// go in their nodes' host pool, half their memory reserved
 	// (docs/decisions/memory-pool.md). Off, they hold all their memory, as
 	// a node agent that does not know the host pool needs: it refuses to
-	// boot a machine of a pool with no size.
+	// boot a machine of a pool with no size. Turned on, each such machine
+	// running then starts again once, joining the pool.
 	HostMemoryPool bool
 	// DefaultMaxOwnedTenants is how many tenants someone may own whose User
 	// sets no limit of its own; zero means DefaultMaxOwnedTenants.

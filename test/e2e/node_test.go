@@ -76,6 +76,9 @@ type world struct {
 	// usagePoll, if set before the agent starts, is how often it samples
 	// the machines' usage; zero is node.DefaultUsagePoll.
 	usagePoll time.Duration
+	// hostMemory, if set before the agent starts, is the memory its host
+	// reports; 16Gi if not.
+	hostMemory string
 	// creditCheckpoint, if set before the agent starts, is how often it
 	// writes burstable machines' CPU credits to their status; zero is
 	// node.DefaultCreditCheckpoint.
@@ -199,7 +202,7 @@ func (w *world) startAgent() {
 		},
 		LogPoll: 20 * time.Millisecond,
 		Host: func() (*computev1alpha1.NodeResources, error) {
-			return &computev1alpha1.NodeResources{Cpu: "8", Memory: "16Gi"}, nil
+			return &computev1alpha1.NodeResources{Cpu: "8", Memory: cmp.Or(w.hostMemory, "16Gi")}, nil
 		},
 		HeartbeatInterval: 50 * time.Millisecond,
 		SweepInterval:     cmp.Or(w.sweepInterval, 100*time.Millisecond),

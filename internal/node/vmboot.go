@@ -64,11 +64,9 @@ func (a *Agent) convergeFirmware(ctx context.Context, m *computev1alpha1.Machine
 		return nil, err
 	}
 	spec.CPULimit = a.credits.startLimit(m.GetMetadata().GetUid(), a.cfg.UsagePoll)
-	if vm != nil && !spec.Runs(*vm) {
-		if err := a.stopVM(ctx, uid); err != nil {
-			return nil, err
-		}
-		vm = nil
+	vm, obs, err := a.gateStart(ctx, &spec, vm)
+	if err != nil {
+		return obs, errors.Join(err, pending)
 	}
 	if vm == nil {
 		if spec.TPM {
@@ -76,7 +74,9 @@ func (a *Agent) convergeFirmware(ctx context.Context, m *computev1alpha1.Machine
 				return nil, blocked(computeapi.ReasonBootFailed, err)
 			}
 		}
-		if err := a.cfg.Drivers.Hypervisor.Start(ctx, spec); err != nil {
+		err := a.cfg.Drivers.Hypervisor.Start(ctx, spec)
+		a.gate.started(uid)
+		if err != nil {
 			return nil, blocked(computeapi.ReasonBootFailed, err)
 		}
 		// Seen running on the next look, which the hypervisor's signal or
@@ -88,7 +88,7 @@ func (a *Agent) convergeFirmware(ctx context.Context, m *computev1alpha1.Machine
 		reason, msg := computeapi.ReasonPoweredOff, "the guest powered off"
 		switch {
 		case vm.OOMKilled:
-			reason, msg = computeapi.ReasonOutOfMemory, outOfMemory
+			reason, msg = computeapi.ReasonOutOfMemory, outOfMemory(vm)
 		case vm.ExitCode != 0:
 			reason, msg = computeapi.ReasonExited, fmt.Sprintf("the VM ended without powering off, code %d", vm.ExitCode)
 		}

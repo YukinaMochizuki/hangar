@@ -226,6 +226,11 @@ const (
 	// lets them (docs/decisions/memory-pool.md); its restart policy keeps
 	// it down.
 	ReasonOutOfMemory = "OutOfMemory"
+	// ReasonWaitingForMemory means the machine's VM waits to start, or to
+	// start again as specified, until the node's burstable machines give
+	// back the memory it needs (docs/decisions/node-agent.md "Host memory
+	// pool").
+	ReasonWaitingForMemory = "WaitingForMemory"
 	// MachineOOMKilled is the node's: True once the host's OOM killer
 	// killed the machine's VM whole, its memory pool out of memory, whatever
 	// its restart policy did then; its message says when.

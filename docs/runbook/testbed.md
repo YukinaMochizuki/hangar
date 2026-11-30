@@ -57,7 +57,7 @@ It rebuilds the initramfs, and the testbed's own
 `HANGAR_TESTBED_SERVER_PROBE_INITRAMFS` names another), makes the root disk image on first use, builds
 `bin/hangar-node` (the VMs' launcher, `HANGAR_TESTBED_NODE` names another),
 `bin/hangar-apiserver` and `bin/hangar` (`HANGAR_TESTBED_APISERVER`,
-`HANGAR_TESTBED_CLI`), `bin/ch-probe` (`HANGAR_TESTBED_CHPROBE`), `bin/mem-hog` (`HANGAR_TESTBED_MEMHOG`, which the memory pools' tests, `test/testbed/vms/pool_test.go`, put in a guest's image to hold memory and time its vCPUs), the swtpm bundle (`make host-swtpm`, unpacked as `bin/host/swtpm`, `HANGAR_TESTBED_SWTPM`) and
+`HANGAR_TESTBED_CLI`), `bin/ch-probe` (`HANGAR_TESTBED_CHPROBE`), `bin/mem-hog` (`HANGAR_TESTBED_MEMHOG`, which the memory pools' tests, `test/testbed/vms/pool_test.go` and `hostpool_test.go`, put in a guest's image to hold memory and time its vCPUs), the swtpm bundle (`make host-swtpm`, unpacked as `bin/host/swtpm`, `HANGAR_TESTBED_SWTPM`) and
 `bin/vsock-probe` (`HANGAR_TESTBED_VSOCKPROBE`, which the guest tests write
 into a guest's root disk with `debugfs`), all
 static (`CGO_ENABLED=0`): a VM's unit has an empty root with no dynamic
@@ -132,6 +132,13 @@ with `useradd` would. `HANGAR_TESTBED_MEASURE_MEMORY=1` also runs
 `TestMemoryOverhead`, which fills guests of 1, 4 and 16 GiB and logs how
 much memory their units take; it needs a testbed of 24 GiB
 (`docs/decisions/node-agent.md` records what it measured).
+`TestTheHostPoolTakesOnlyRoomNoOneHolds` (`hostpool_test.go`) runs the
+node agent's memory pools without an apiserver (`node.MemoryPools`, which
+`internal/node` exports only with the `testbed` tag) on a host it says has
+8 GiB for guests: two burstable containers of the host pool fill their page
+cache at disk speed beside a Standard one, and a second Standard one
+started then must wait for their balloons; it fails on any OOM kill on the
+testbed, and takes some five minutes.
 `TestFreedMemoryReturns`, which runs every time, has a 2 GiB guest fill
 and free 1 GiB and fails unless its unit gives most of it back to the host
 within 30 s, through free page reporting; it takes about two minutes.
