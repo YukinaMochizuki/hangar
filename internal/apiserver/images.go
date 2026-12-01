@@ -109,10 +109,13 @@ func (s *Server) validateDiskSource(ctx context.Context, old, d *storagev1alpha1
 // validateCustomImageSource checks a disk made from a custom image, as
 // validateDiskSource an Image's: on create, a Ready image of the disk's
 // own project, not being deleted; on create and on a change of size, a size
-// the image fits on.
+// the image fits on. A disk moved to another project keeps naming the image
+// of the project it was made in, which an update leaving the source as it
+// is keeps (docs/decisions/project-move.md).
 func (s *Server) validateCustomImageSource(ctx context.Context, old, d *storagev1alpha1.Disk, size uint64) error {
 	src := d.GetSpec().GetSource().GetImage()
-	if project := d.GetMetadata().GetProject(); src.GetProject() != project {
+	kept := old != nil && proto.Equal(old.GetSpec().GetSource(), d.GetSpec().GetSource())
+	if project := d.GetMetadata().GetProject(); src.GetProject() != project && !kept {
 		return invalid("spec.source.image.project %q: a disk is made only from a custom image of its own project, %q", src.GetProject(), project)
 	}
 	obj, err := s.get(ctx, registry.CustomImage, resource.Key{Project: src.GetProject(), Name: src.GetName()})

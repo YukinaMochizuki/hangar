@@ -742,12 +742,20 @@ func (s *Server) checkFits(ctx context.Context, r registry.Resource, obj proto.M
 	if r.Kind == registry.Project.Kind || r.Kind == registry.CustomDomain.Kind {
 		return nil
 	}
-	proj := after.objects[meta.GetProject()]
+	return projectFits(meta.GetProject(), tenantName, before, after, percent)
+}
+
+// projectFits refuses what after holds in project where it takes the
+// project past one of its own spec.limits, as checkFits does, checking only
+// what it raises over before. percent is the tenant's memory_limit_percent.
+func projectFits(project, tenantName string, before, after tally, percent int64) error {
+	proj := after.objects[project]
 	own, err := parseLimits(proj.GetSpec().GetLimits())
 	if err != nil {
 		return err
 	}
-	was, now := before.projects[meta.GetProject()], after.projects[meta.GetProject()]
+	cpuPercent := after.cpuPercent
+	was, now := before.projects[project], after.projects[project]
 	for d := range numDims {
 		limit := own.limitOf(d, cpuPercent)
 		if now[d] <= was[d] || !own.set[d] || now[d] <= limit {
@@ -756,16 +764,16 @@ func (s *Server) checkFits(ctx context.Context, r registry.Resource, obj proto.M
 		if limit != own.val[d] {
 			return connect.NewError(connect.CodeResourceExhausted, fmt.Errorf(
 				"quota exceeded: the vCPUs of project %q's machines asked to run may come to %s, %d%% (tenant %q's cpu_limit_percent) of its cpu limit of %s (its spec.limits), and come to %s; this would bring them to %s. Stop or shrink some, or ask an owner of tenant %q to raise the project's limit",
-				meta.GetProject(), formatAmount(d, limit), cpuPercent, tenantName, formatAmount(d, own.val[d]), formatAmount(d, was[d]), formatAmount(d, now[d]), tenantName))
+				project, formatAmount(d, limit), cpuPercent, tenantName, formatAmount(d, own.val[d]), formatAmount(d, was[d]), formatAmount(d, now[d]), tenantName))
 		}
 		return connect.NewError(connect.CodeResourceExhausted, fmt.Errorf(
 			"quota exceeded: project %q's %s limit is %s (its spec.limits) and it uses %s; this would bring it to %s. Free some, or ask an owner of tenant %q to raise the project's limit",
-			meta.GetProject(), dimNames[d], formatAmount(d, own.val[d]), formatAmount(d, was[d]), formatAmount(d, now[d]), tenantName))
+			project, dimNames[d], formatAmount(d, own.val[d]), formatAmount(d, was[d]), formatAmount(d, now[d]), tenantName))
 	}
 	if ceiling, ok := own.memoryCeiling(percent); ok && ceilingRaised(was, now, ceiling) {
 		return connect.NewError(connect.CodeResourceExhausted, fmt.Errorf(
 			"quota exceeded: the memory of project %q's machines asked to run may come to %s, %d%% (tenant %q's memory_limit_percent) of its memory limit of %s (its spec.limits), and comes to %s; this would bring it to %s. Stop or shrink some, or ask an owner of tenant %q to raise the project's limit",
-			meta.GetProject(), formatAmount(dimMemory, ceiling), percent, tenantName, formatAmount(dimMemory, own.val[dimMemory]),
+			project, formatAmount(dimMemory, ceiling), percent, tenantName, formatAmount(dimMemory, own.val[dimMemory]),
 			formatAmount(dimMemory, was[dimMemoryCeiling]), formatAmount(dimMemory, now[dimMemoryCeiling]), tenantName))
 	}
 	return nil
