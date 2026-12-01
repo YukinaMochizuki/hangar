@@ -78,4 +78,10 @@ enum EventType {
   // No object changed; the stream is alive and has reached the revision.
   // Every watch starts with one, at the revision it starts after.
   EVENT_TYPE_BOOKMARK = 4;
+  // The object moved to another project of its tenant, keeping its uid; the
+  // event carries it as it is there, and previous_project names the project
+  // it left. Sent only to a watch that asks for moves; any other sees DELETED
+  // in the old project and ADDED in the new one
+  // (docs/decisions/project-move.md).
+  EVENT_TYPE_MOVED = 5;
 }

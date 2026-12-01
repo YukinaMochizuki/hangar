@@ -437,15 +437,26 @@ func (b *backend) Watch(ctx context.Context, opts resource.WatchOptions, send fu
 		if err := b.s.authz.WaitFor(ctx, ev.Revision); err != nil {
 			return err
 		}
-		key := resource.Key{Project: ev.Object.Project, Name: ev.Object.Name}
-		allowed, ok := b.mayReadAt(p, authz.Watch, key, obj, ev.Revision)
-		if !ok {
-			// No grants are known at the event's revision: the client lists
-			// again and watches from there.
-			return fmt.Errorf("no grants known at revision %d: %w", ev.Revision, store.ErrCompacted)
+		// shown says whether the watch shows obj, as it is in its project.
+		shown := func(obj proto.Message) (bool, error) {
+			meta := object.Meta(obj)
+			if opts.Project != "" && meta.GetProject() != opts.Project {
+				return false, nil
+			}
+			key := resource.Key{Project: meta.GetProject(), Name: meta.GetName()}
+			allowed, ok := b.mayReadAt(p, authz.Watch, key, obj, ev.Revision)
+			if !ok {
+				// No grants are known at the event's revision: the client
+				// lists again and watches from there.
+				return false, fmt.Errorf("no grants known at revision %d: %w", ev.Revision, store.ErrCompacted)
+			}
+			return allowed && sel.Matches(meta.GetLabels()), nil
 		}
-		if !allowed || !sel.Matches(object.Meta(obj).GetLabels()) {
-			return nil
+		if ev.Type == store.EventMoved {
+			return b.sendMove(p, ev, obj, opts.Moves, shown, send)
+		}
+		if ok, err := shown(obj); !ok || err != nil {
+			return err
 		}
 		b.answer(p, obj)
 		return send(resource.Event{Type: eventType(ev.Type), Object: obj, Revision: ev.Revision})
@@ -470,7 +481,44 @@ func (b *backend) mayWatch(p auth.Principal, project string) error {
 	return b.authorize(p, authz.Watch, authz.Target{Project: project}, b.askedIn(project))
 }
 
+// sendMove sends each side of a move the watch may see, judged on its own
+// data: one MOVED if it sees both and asked for moves, else DELETED with
+// the old data and ADDED (docs/decisions/project-move.md).
+func (b *backend) sendMove(p auth.Principal, ev store.Event, moved proto.Message, moves bool,
+	shown func(proto.Message) (bool, error), send func(resource.Event) error) error {
+	left, err := b.decode(store.Object{Key: ev.From, Data: ev.FromData, Revision: ev.Revision})
+	if err != nil {
+		return err
+	}
+	seesOld, err := shown(left)
+	if err != nil {
+		return err
+	}
+	seesNew, err := shown(moved)
+	if err != nil {
+		return err
+	}
+	if seesOld && seesNew && moves {
+		b.answer(p, moved)
+		return send(resource.Event{
+			Type: metav1.EventType_EVENT_TYPE_MOVED, Object: moved, Revision: ev.Revision, PreviousProject: ev.From.Project,
+		})
+	}
+	if seesOld {
+		b.answer(p, left)
+		if err := send(resource.Event{Type: metav1.EventType_EVENT_TYPE_DELETED, Object: left, Revision: ev.Revision}); err != nil {
+			return err
+		}
+	}
+	if seesNew {
+		b.answer(p, moved)
+		return send(resource.Event{Type: metav1.EventType_EVENT_TYPE_ADDED, Object: moved, Revision: ev.Revision})
+	}
+	return nil
+}
+
 func eventType(t store.EventType) metav1.EventType {
+	//exhaustive:enforce
 	switch t {
 	case store.EventCreated:
 		return metav1.EventType_EVENT_TYPE_ADDED
@@ -478,6 +526,10 @@ func eventType(t store.EventType) metav1.EventType {
 		return metav1.EventType_EVENT_TYPE_MODIFIED
 	case store.EventDeleted:
 		return metav1.EventType_EVENT_TYPE_DELETED
+	case store.EventMoved:
+		return metav1.EventType_EVENT_TYPE_MOVED
+	case store.EventProgress:
+		return metav1.EventType_EVENT_TYPE_BOOKMARK
 	}
 	return metav1.EventType_EVENT_TYPE_UNSPECIFIED
 }

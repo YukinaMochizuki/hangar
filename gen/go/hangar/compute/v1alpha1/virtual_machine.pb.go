@@ -1292,6 +1292,9 @@ type WatchVirtualMachinesRequest struct {
 	Project       string `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
 	LabelSelector string `protobuf:"bytes,2,opt,name=label_selector,json=labelSelector,proto3" json:"label_selector,omitempty"`
 	SinceRevision int64  `protobuf:"varint,3,opt,name=since_revision,json=sinceRevision,proto3" json:"since_revision,omitempty"`
+	// Asks for EVENT_TYPE_MOVED when an object moves to another project;
+	// without it a move is sent as DELETED and ADDED.
+	Moves         bool `protobuf:"varint,4,opt,name=moves,proto3" json:"moves,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1347,13 +1350,22 @@ func (x *WatchVirtualMachinesRequest) GetSinceRevision() int64 {
 	return 0
 }
 
+func (x *WatchVirtualMachinesRequest) GetMoves() bool {
+	if x != nil {
+		return x.Moves
+	}
+	return false
+}
+
 type WatchVirtualMachinesResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Type           v1.EventType           `protobuf:"varint,1,opt,name=type,proto3,enum=hangar.meta.v1.EventType" json:"type,omitempty"`
 	VirtualMachine *VirtualMachine        `protobuf:"bytes,2,opt,name=virtual_machine,json=virtualMachine,proto3" json:"virtual_machine,omitempty"`
 	Revision       int64                  `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// For EVENT_TYPE_MOVED, the project the object left.
+	PreviousProject string `protobuf:"bytes,4,opt,name=previous_project,json=previousProject,proto3" json:"previous_project,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *WatchVirtualMachinesResponse) Reset() {
@@ -1405,6 +1417,13 @@ func (x *WatchVirtualMachinesResponse) GetRevision() int64 {
 		return x.Revision
 	}
 	return 0
+}
+
+func (x *WatchVirtualMachinesResponse) GetPreviousProject() string {
+	if x != nil {
+		return x.PreviousProject
+	}
+	return ""
 }
 
 type ApplyVirtualMachineRequest struct {
@@ -1826,15 +1845,17 @@ const file_hangar_compute_v1alpha1_virtual_machine_proto_rawDesc = "" +
 	"\x1bListVirtualMachinesResponse\x12=\n" +
 	"\x05items\x18\x01 \x03(\v2'.hangar.compute.v1alpha1.VirtualMachineR\x05items\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1a\n" +
-	"\brevision\x18\x03 \x01(\x03R\brevision\"\x85\x01\n" +
+	"\brevision\x18\x03 \x01(\x03R\brevision\"\x9b\x01\n" +
 	"\x1bWatchVirtualMachinesRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12%\n" +
 	"\x0elabel_selector\x18\x02 \x01(\tR\rlabelSelector\x12%\n" +
-	"\x0esince_revision\x18\x03 \x01(\x03R\rsinceRevision\"\xbb\x01\n" +
+	"\x0esince_revision\x18\x03 \x01(\x03R\rsinceRevision\x12\x14\n" +
+	"\x05moves\x18\x04 \x01(\bR\x05moves\"\xe6\x01\n" +
 	"\x1cWatchVirtualMachinesResponse\x12-\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x19.hangar.meta.v1.EventTypeR\x04type\x12P\n" +
 	"\x0fvirtual_machine\x18\x02 \x01(\v2'.hangar.compute.v1alpha1.VirtualMachineR\x0evirtualMachine\x12\x1a\n" +
-	"\brevision\x18\x03 \x01(\x03R\brevision\"\x8f\x01\n" +
+	"\brevision\x18\x03 \x01(\x03R\brevision\x12)\n" +
+	"\x10previous_project\x18\x04 \x01(\tR\x0fpreviousProject\"\x8f\x01\n" +
 	"\x1aApplyVirtualMachineRequest\x12P\n" +
 	"\x0fvirtual_machine\x18\x01 \x01(\v2'.hangar.compute.v1alpha1.VirtualMachineR\x0evirtualMachine\x12\x1f\n" +
 	"\vcreate_only\x18\x02 \x01(\bR\n" +

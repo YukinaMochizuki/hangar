@@ -124,6 +124,30 @@ func TestReconcilesExistingObjectsThenChanges(t *testing.T) {
 	}
 }
 
+// TestAMoveReconcilesBothKeys: an object moved to another project is
+// reconciled at its new key and at the one it left, where it is gone.
+func TestAMoveReconcilesBothKeys(t *testing.T) {
+	st := openStore(t)
+	ctx := t.Context()
+	from, to := store.Key{Kind: "A", Project: "p1", Name: "x"}, store.Key{Kind: "A", Project: "p2", Name: "x"}
+	if _, err := st.Create(ctx, from, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	r := newRecorder()
+	run(t, &Controller{Name: "t", Source: StoreSource{Store: st}, Reconciler: r, Clock: clockwork.NewFakeClock(), Watches: []Watch{{Kind: "A", Map: Self}}})
+	testutil.Eventually(t, "the object is reconciled", func() bool { return r.count(Key{"p1", "x"}) == 1 })
+	err := st.Txn(ctx, func(tx store.Tx) error {
+		_, err := tx.Move(ctx, from, to, []byte("y"), 0)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, "both keys are reconciled", func() bool {
+		return r.count(Key{"p1", "x"}) == 2 && r.count(Key{"p2", "x"}) == 1
+	})
+}
+
 // memSource is a Source in memory, for the timing tests: they run in a
 // synctest bubble, which cannot hold the SQLite store. The tests on
 // StoreSource and internal/store/storetest cover the store's watch.

@@ -19,6 +19,13 @@ apply to it.
       its owner, a node change maps to the machines it could take). A kind
       whose `Map` is costly and whose keys another watch already queues on
       start and resync sets `SkipResync`.
+- [ ] A key it finds gone may be an object moved to another project, under
+      the same uid (`docs/decisions/project-move.md`): it is queued at both
+      keys. Nothing is cleaned up by uid for a key that is merely gone; only
+      an object being deleted (`delete_time`) or a uid absent from a read at
+      one revision is. Code that follows the store or a watch itself, rather
+      than through `controller.Controller`, handles `EventMoved`, and a
+      switch over an event type is marked `//exhaustive:enforce`.
 - [ ] Nothing slow (a download, a large copy) runs in `Reconcile`: it holds up
       every other key. Start it elsewhere and return `ErrWaiting` until it is
       done, as the node agent's puller does.

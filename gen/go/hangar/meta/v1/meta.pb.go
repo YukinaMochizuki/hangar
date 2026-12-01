@@ -86,6 +86,12 @@ const (
 	// No object changed; the stream is alive and has reached the revision.
 	// Every watch starts with one, at the revision it starts after.
 	EventType_EVENT_TYPE_BOOKMARK EventType = 4
+	// The object moved to another project of its tenant, keeping its uid; the
+	// event carries it as it is there, and previous_project names the project
+	// it left. Sent only to a watch that asks for moves; any other sees DELETED
+	// in the old project and ADDED in the new one
+	// (docs/decisions/project-move.md).
+	EventType_EVENT_TYPE_MOVED EventType = 5
 )
 
 // Enum value maps for EventType.
@@ -96,6 +102,7 @@ var (
 		2: "EVENT_TYPE_MODIFIED",
 		3: "EVENT_TYPE_DELETED",
 		4: "EVENT_TYPE_BOOKMARK",
+		5: "EVENT_TYPE_MOVED",
 	}
 	EventType_value = map[string]int32{
 		"EVENT_TYPE_UNSPECIFIED": 0,
@@ -103,6 +110,7 @@ var (
 		"EVENT_TYPE_MODIFIED":    2,
 		"EVENT_TYPE_DELETED":     3,
 		"EVENT_TYPE_BOOKMARK":    4,
+		"EVENT_TYPE_MOVED":       5,
 	}
 )
 
@@ -502,13 +510,14 @@ const file_hangar_meta_v1_meta_proto_rawDesc = "" +
 	"\x1cCONDITION_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CONDITION_STATUS_TRUE\x10\x01\x12\x1a\n" +
 	"\x16CONDITION_STATUS_FALSE\x10\x02\x12\x1c\n" +
-	"\x18CONDITION_STATUS_UNKNOWN\x10\x03*\x87\x01\n" +
+	"\x18CONDITION_STATUS_UNKNOWN\x10\x03*\x9d\x01\n" +
 	"\tEventType\x12\x1a\n" +
 	"\x16EVENT_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10EVENT_TYPE_ADDED\x10\x01\x12\x17\n" +
 	"\x13EVENT_TYPE_MODIFIED\x10\x02\x12\x16\n" +
 	"\x12EVENT_TYPE_DELETED\x10\x03\x12\x17\n" +
-	"\x13EVENT_TYPE_BOOKMARK\x10\x04B\xb9\x01\n" +
+	"\x13EVENT_TYPE_BOOKMARK\x10\x04\x12\x14\n" +
+	"\x10EVENT_TYPE_MOVED\x10\x05B\xb9\x01\n" +
 	"\x12com.hangar.meta.v1B\tMetaProtoP\x01Z>github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1;metav1\xa2\x02\x03HMX\xaa\x02\x0eHangar.Meta.V1\xca\x02\x0eHangar\\Meta\\V1\xe2\x02\x1aHangar\\Meta\\V1\\GPBMetadata\xea\x02\x10Hangar::Meta::V1b\x06proto3"
 
 var (

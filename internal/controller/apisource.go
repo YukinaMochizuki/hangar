@@ -69,7 +69,7 @@ func (s APISource) Watch(ctx context.Context, kinds []string, since int64, fn fu
 	progress := since
 	for i, r := range resources {
 		g.Go(func() error {
-			err := s.Client.Watch(ctx, r, client.ListOptions{}, since, func(ev client.Event) error {
+			err := s.Client.Watch(ctx, r, client.ListOptions{Moves: true}, since, func(ev client.Event) error {
 				var o store.Object
 				if ev.Object != nil { // not a bookmark
 					var err error
@@ -80,7 +80,11 @@ func (s APISource) Watch(ctx context.Context, kinds []string, since int64, fn fu
 				mu.Lock()
 				defer mu.Unlock()
 				if ev.Object != nil {
-					if err := fn(store.Event{Type: eventType(ev), Object: o, Revision: ev.Revision}); err != nil {
+					sev := store.Event{Type: eventType(ev), Object: o, Revision: ev.Revision}
+					if sev.Type == store.EventMoved {
+						sev.From = store.Key{Kind: o.Kind, Project: ev.PreviousProject, Name: o.Name}
+					}
+					if err := fn(sev); err != nil {
 						return err
 					}
 				}
@@ -109,11 +113,15 @@ func (s APISource) Watch(ctx context.Context, kinds []string, since int64, fn fu
 var errWatchEnded = errors.New("watch ended")
 
 func eventType(ev client.Event) store.EventType {
+	//exhaustive:enforce
 	switch ev.Type {
 	case metav1.EventType_EVENT_TYPE_ADDED:
 		return store.EventCreated
 	case metav1.EventType_EVENT_TYPE_DELETED:
 		return store.EventDeleted
+	case metav1.EventType_EVENT_TYPE_MOVED:
+		return store.EventMoved
+	case metav1.EventType_EVENT_TYPE_MODIFIED, metav1.EventType_EVENT_TYPE_BOOKMARK, metav1.EventType_EVENT_TYPE_UNSPECIFIED:
 	}
 	return store.EventUpdated
 }

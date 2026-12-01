@@ -77,12 +77,17 @@ message WatchNetworksRequest {
   string project = 1;
   string label_selector = 2;
   int64 since_revision = 3;
+  // Asks for EVENT_TYPE_MOVED when an object moves to another project;
+  // without it a move is sent as DELETED and ADDED.
+  bool moves = 4;
 }
 
 message WatchNetworksResponse {
   hangar.meta.v1.EventType type = 1;
   Network network = 2;
   int64 revision = 3;
+  // For EVENT_TYPE_MOVED, the project the object left.
+  string previous_project = 4;
 }
 
 message ApplyNetworkRequest {

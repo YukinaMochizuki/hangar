@@ -209,6 +209,19 @@ func (c *checker) service(f protoreflect.FileDescriptor, m protoreflect.MessageD
 		streaming bool
 		req, resp []field
 	}
+	watchReq := append(append([]field{}, scope...),
+		field{name: "label_selector", kind: protoreflect.StringKind},
+		field{name: "since_revision", kind: protoreflect.Int64Kind})
+	watchResp := []field{
+		{name: "type", kind: protoreflect.EnumKind, msg: eventType},
+		{name: objField, kind: protoreflect.MessageKind, msg: obj},
+		{name: "revision", kind: protoreflect.Int64Kind},
+	}
+	if opts.GetScope() == metav1.Scope_SCOPE_PROJECT {
+		// Only a project's objects move (docs/decisions/project-move.md).
+		watchReq = append(watchReq, field{name: "moves", kind: protoreflect.BoolKind})
+		watchResp = append(watchResp, field{name: "previous_project", kind: protoreflect.StringKind})
+	}
 	want := map[string]rpc{
 		"Get" + kind: {req: key, resp: single},
 		"List": {
@@ -222,17 +235,7 @@ func (c *checker) service(f protoreflect.FileDescriptor, m protoreflect.MessageD
 				{name: "revision", kind: protoreflect.Int64Kind},
 			},
 		},
-		"Watch": {
-			streaming: true,
-			req: append(append([]field{}, scope...),
-				field{name: "label_selector", kind: protoreflect.StringKind},
-				field{name: "since_revision", kind: protoreflect.Int64Kind}),
-			resp: []field{
-				{name: "type", kind: protoreflect.EnumKind, msg: eventType},
-				{name: objField, kind: protoreflect.MessageKind, msg: obj},
-				{name: "revision", kind: protoreflect.Int64Kind},
-			},
-		},
+		"Watch": {streaming: true, req: watchReq, resp: watchResp},
 		"Apply" + kind: {
 			req: append(append([]field{}, single...), field{name: "create_only", kind: protoreflect.BoolKind}),
 			resp: []field{
