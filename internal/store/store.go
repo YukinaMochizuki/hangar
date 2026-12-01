@@ -39,26 +39,34 @@ type Object struct {
 	Revision int64
 }
 
-// EventType says what happened to an object.
+// EventType says what happened to an object. The values are stored with
+// each event, so they never change.
 type EventType int
 
 const (
 	// EventCreated reports a new object.
-	EventCreated EventType = iota + 1
+	EventCreated EventType = 1
 	// EventUpdated reports a changed object.
-	EventUpdated
+	EventUpdated EventType = 2
 	// EventDeleted reports a removed object, carrying its last data.
-	EventDeleted
+	EventDeleted EventType = 3
 	// EventProgress carries no object: every event matching the watch up to
 	// Revision has been delivered.
-	EventProgress
+	EventProgress EventType = 4
+	// EventMoved reports an object that left Event.From for its key in
+	// another project, carrying its data there. The object lives on: it is
+	// never a deletion (docs/decisions/project-move.md).
+	EventMoved EventType = 5
 )
 
 // Event is one change seen by a watch. For EventDeleted, Object holds the
-// object's last data.
+// object's last data. For EventMoved, Object is the object at its new key,
+// From its old key and FromData its last data there.
 type Event struct {
 	Type     EventType
 	Object   Object
+	From     Key
+	FromData []byte
 	Revision int64
 }
 
@@ -73,7 +81,8 @@ type ListOptions struct {
 }
 
 // WatchOptions selects the events a watch delivers. An empty Kind matches
-// every kind and an empty Project every project. The watch delivers events
+// every kind and an empty Project every project; a move matches a Project
+// that is either its old project or its new one. The watch delivers events
 // after SinceRevision: 0 replays all history that was never compacted, and
 // the current Revision delivers only writes still to come.
 type WatchOptions struct {
@@ -94,6 +103,11 @@ type Tx interface {
 	Create(ctx context.Context, key Key, data []byte) (int64, error)
 	Update(ctx context.Context, key Key, data []byte, expected int64) (int64, error)
 	Delete(ctx context.Context, key Key, expected int64) (Object, int64, error)
+	// Move stores data at to in place of the object at from, as one write
+	// whose event is EventMoved. from and to differ in project alone. A
+	// nonzero expected revision must match from's; to must be free
+	// (ErrExists).
+	Move(ctx context.Context, from, to Key, data []byte, expected int64) (int64, error)
 	// Revision is the revision of the transaction's last write, or the
 	// store's when it has written nothing yet.
 	Revision(ctx context.Context) (int64, error)

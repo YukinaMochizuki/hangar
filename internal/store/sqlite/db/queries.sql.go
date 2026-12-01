@@ -386,17 +386,19 @@ func (q *Queries) InsertCredential(ctx context.Context, arg InsertCredentialPara
 }
 
 const insertEvent = `-- name: InsertEvent :exec
-INSERT INTO events (revision, type, kind, project, name, data)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO events (revision, type, kind, project, name, data, from_project, from_data)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertEventParams struct {
-	Revision int64
-	Type     int64
-	Kind     string
-	Project  string
-	Name     string
-	Data     []byte
+	Revision    int64
+	Type        int64
+	Kind        string
+	Project     string
+	Name        string
+	Data        []byte
+	FromProject string
+	FromData    []byte
 }
 
 func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error {
@@ -407,6 +409,8 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.Project,
 		arg.Name,
 		arg.Data,
+		arg.FromProject,
+		arg.FromData,
 	)
 	return err
 }
@@ -436,12 +440,13 @@ func (q *Queries) InsertObject(ctx context.Context, arg InsertObjectParams) erro
 }
 
 const listEvents = `-- name: ListEvents :many
-SELECT revision, type, kind, project, name, data
+SELECT revision, type, kind, project, name, data, from_project, from_data
 FROM events
 WHERE revision > ?1
   AND revision <= ?2
   AND (CAST(?3 AS TEXT) = '' OR kind = ?3)
-  AND (CAST(?4 AS TEXT) = '' OR project = ?4)
+  AND (CAST(?4 AS TEXT) = ''
+       OR project = ?4 OR from_project = ?4)
 ORDER BY revision
 LIMIT ?5
 `
@@ -476,6 +481,8 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Event
 			&i.Project,
 			&i.Name,
 			&i.Data,
+			&i.FromProject,
+			&i.FromData,
 		); err != nil {
 			return nil, err
 		}
@@ -542,6 +549,33 @@ func (q *Queries) ListObjects(ctx context.Context, arg ListObjectsParams) ([]Obj
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveObject = `-- name: MoveObject :exec
+UPDATE objects
+SET project = ?1, revision = ?2, data = ?3
+WHERE kind = ?4 AND project = ?5 AND name = ?6
+`
+
+type MoveObjectParams struct {
+	ToProject   string
+	Revision    int64
+	Data        []byte
+	Kind        string
+	FromProject string
+	Name        string
+}
+
+func (q *Queries) MoveObject(ctx context.Context, arg MoveObjectParams) error {
+	_, err := q.exec(ctx, q.moveObjectStmt, moveObject,
+		arg.ToProject,
+		arg.Revision,
+		arg.Data,
+		arg.Kind,
+		arg.FromProject,
+		arg.Name,
+	)
+	return err
 }
 
 const recordMeterMinute = `-- name: RecordMeterMinute :exec

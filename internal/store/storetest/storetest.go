@@ -4,6 +4,7 @@
 package storetest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -39,6 +40,9 @@ func Run(t *testing.T, open func(t *testing.T) store.Store) {
 		{"ConcurrentWriters", testConcurrentWriters},
 		{"TxnCommitsTogether", testTxnCommitsTogether},
 		{"TxnRollsBack", testTxnRollsBack},
+		{"Move", testMove},
+		{"MoveRefused", testMoveRefused},
+		{"MoveWatchedByProject", testMoveWatchedByProject},
 		{"Compaction", testCompaction},
 		{"CompactionOvertakesSlowWatch", testCompactionOvertakesSlowWatch},
 		{"WatchEndsOnClose", testWatchEndsOnClose},
@@ -550,6 +554,135 @@ func testTxnRollsBack(t *testing.T, s store.Store) {
 	}
 	if got := c.waitEvents(t, 1); !slices.Equal(revisions(got), []int64{base + 1}) || got[0].Object.Name != "next" {
 		t.Errorf("a watch saw %v, want only the write after the transaction", describe(got))
+	}
+}
+
+// watchLive starts a watch at the current revision and returns once it
+// delivers live, shown by an object of its kind and project written for it,
+// with the revision after that write: what follows is not read back from
+// the events table.
+func watchLive(t *testing.T, s store.Store, opts store.WatchOptions) (*collector, int64) {
+	t.Helper()
+	c, _ := watchFromHere(t, s, opts)
+	kind := cmp.Or(opts.Kind, "Tenant")
+	rev := must[int64](t)(s.Create(t.Context(), key(kind, opts.Project, "live-"+t.Name()), nil))
+	c.waitEvents(t, 1)
+	return c, rev
+}
+
+// testMove: a move takes the object from its key to the same kind and name in
+// another project, with its new data, as one write whose event names both
+// keys; it is seen the same live and replayed.
+func testMove(t *testing.T, s store.Store) {
+	ctx := t.Context()
+	from, to := key("Disk", "p1", "data"), key("Disk", "p2", "data")
+	created := must[int64](t)(s.Create(ctx, from, []byte("v1")))
+	c, base := watchLive(t, s, store.WatchOptions{})
+	var rev int64
+	err := s.Txn(ctx, func(tx store.Tx) error {
+		var err error
+		rev, err = tx.Move(ctx, from, to, []byte("v2"), created)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rev != base+1 {
+		t.Errorf("the move is at %d, want %d", rev, base+1)
+	}
+	if _, err := s.Get(ctx, from); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("Get of the old key after the move: %v, want ErrNotFound", err)
+	}
+	if got := must[store.Object](t)(s.Get(ctx, to)); string(got.Data) != "v2" || got.Revision != rev {
+		t.Errorf("the new key holds %+v, want v2 at %d", got, rev)
+	}
+	check := func(what string, evs []store.Event) {
+		t.Helper()
+		if len(evs) != 1 {
+			t.Fatalf("%s saw %v, want the move alone", what, describe(evs))
+		}
+		ev := evs[0]
+		if ev.Type != store.EventMoved || ev.Revision != rev || ev.Object.Key != to || ev.From != from ||
+			string(ev.Object.Data) != "v2" || string(ev.FromData) != "v1" || ev.Object.Revision != rev {
+			t.Errorf("%s saw %+v, want a move from %v (v1) to %v (v2) at %d", what, ev, from, to, rev)
+		}
+	}
+	check("a live watch", c.waitEvents(t, 2)[1:])
+	check("a replay", watch(t, s, store.WatchOptions{SinceRevision: base}).waitEvents(t, 1))
+	objs, _, err := s.List(ctx, store.ListOptions{Kind: "Disk"})
+	if err != nil || len(objs) != 1 || objs[0].Key != to {
+		t.Errorf("List after the move: %v, %v; want the new key alone", objs, err)
+	}
+}
+
+// testMoveRefused: a move to a taken key, of a key that is not there, at a
+// revision that is not the object's, or that changes more than the project,
+// writes nothing, and the transaction goes on.
+func testMoveRefused(t *testing.T, s store.Store) {
+	ctx := t.Context()
+	from := key("Disk", "p1", "data")
+	created := must[int64](t)(s.Create(ctx, from, []byte("v1")))
+	must[int64](t)(s.Create(ctx, key("Disk", "p2", "data"), []byte("other")))
+	base := must[int64](t)(s.Revision(ctx))
+	err := s.Txn(ctx, func(tx store.Tx) error {
+		if _, err := tx.Move(ctx, from, key("Disk", "p2", "data"), nil, 0); !errors.Is(err, store.ErrExists) {
+			t.Errorf("a move to a taken key: %v, want ErrExists", err)
+		}
+		if _, err := tx.Move(ctx, key("Disk", "p1", "absent"), key("Disk", "p3", "absent"), nil, 0); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("a move of an absent key: %v, want ErrNotFound", err)
+		}
+		if _, err := tx.Move(ctx, from, key("Disk", "p3", "data"), nil, created+100); !errors.Is(err, store.ErrConflict) {
+			t.Errorf("a move at another revision: %v, want ErrConflict", err)
+		}
+		for _, to := range []store.Key{key("Disk", "p3", "renamed"), key("Machine", "p3", "data"), from} {
+			if _, err := tx.Move(ctx, from, to, nil, 0); err == nil {
+				t.Errorf("a move to %v was taken; a move changes the project alone", to)
+			}
+		}
+		must[int64](t)(tx.Create(ctx, key("Tenant", "", "after"), nil))
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("the transaction after refused moves: %v", err)
+	}
+	if rev := must[int64](t)(s.Revision(ctx)); rev != base+1 {
+		t.Errorf("revision %d after refused moves and one write, want %d", rev, base+1)
+	}
+	if got := must[store.Object](t)(s.Get(ctx, from)); string(got.Data) != "v1" || got.Revision != created {
+		t.Errorf("the object a move was refused for reads %+v", got)
+	}
+}
+
+// testMoveWatchedByProject: a watch of one project sees a move into it and a
+// move out of it, and none between two others; replayed the same.
+func testMoveWatchedByProject(t *testing.T, s store.Store) {
+	ctx := t.Context()
+	move := func(from, to store.Key) int64 {
+		var rev int64
+		if err := s.Txn(ctx, func(tx store.Tx) error {
+			var err error
+			rev, err = tx.Move(ctx, from, to, nil, 0)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return rev
+	}
+	for _, k := range []store.Key{key("Disk", "p1", "a"), key("Disk", "p2", "b"), key("Disk", "p3", "c")} {
+		must[int64](t)(s.Create(ctx, k, nil))
+	}
+	opts := store.WatchOptions{Kind: "Disk", Project: "p2"}
+	c, base := watchLive(t, s, opts)
+	out := move(key("Disk", "p2", "b"), key("Disk", "p1", "b"))
+	move(key("Disk", "p3", "c"), key("Disk", "p1", "c"))
+	in := move(key("Disk", "p1", "a"), key("Disk", "p2", "a"))
+	for what, evs := range map[string][]store.Event{
+		"a live watch": c.waitEvents(t, 3)[1:],
+		"a replay":     watch(t, s, store.WatchOptions{Kind: "Disk", Project: "p2", SinceRevision: base}).waitEvents(t, 2),
+	} {
+		if !slices.Equal(revisions(evs), []int64{out, in}) {
+			t.Errorf("%s of p2 saw %v, want the move out of it and the move into it", what, describe(evs))
+		}
 	}
 }
 
