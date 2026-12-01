@@ -1,0 +1,243 @@
+# Moving resources between projects of one tenant
+
+Status: proposed, 2026-12.
+
+## Context
+
+A tenant wants to move what it has built from one project to another: a VM
+it set up in a scratch project, with its disks, into the project it now
+belongs in. Today the only way is to make everything again and copy the data
+by hand, and a VM's TPM state cannot be copied at all.
+
+On the node, nothing a machine has is named after its project. Every zvol
+(`hangar/roots/<machine uid>`, `hangar/disks/<disk uid>`,
+`hangar/shares/<share uid>`), network namespace (`hn-<network uid>`), tap
+(a hash of `<machine uid>/<iface>`) and VM unit (`hangar-vm-<machine uid>`)
+is named after a uid (`docs/decisions/node-agent.md`). An object that kept
+its uid would keep its data where it is, with nothing copied.
+
+Above the node, the project is part of an object's identity. The store keys
+objects by `(kind, project, name)` (`docs/decisions/sqlite-store.md`), so an
+object under a new project is a new row, and a watch sees the old row go.
+Two places act on an object going by its uid, and with a uid that lives on
+under another key, both would destroy live data:
+
+- **The node's sweep** lists every Machine and every Disk with
+  `client.ListAll` and removes what no uid in the lists accounts for. Each
+  page of a list is read at its own revision, 100 objects to a page, so a
+  uid that changed key between two pages is in neither. The sweep would
+  then remove the machine's root disk, interfaces and TPM key, and the
+  disk's volume. Today that cannot happen only because a uid never changes
+  key.
+- **The apiserver's garbage collector** deletes, when an object is
+  deleted, everything that names its uid as an owner, found through its
+  owner index or, when the index cannot answer, by scanning the store as it
+  is now. A VM's Machine, moved with it and still naming the VM's uid,
+  could be found under its new key and deleted, and with it its root disk.
+
+Some things a user sees do change with the project, and cannot be kept:
+a machine's internal DNS name, `<name>.<project>.hangar.internal`; its
+addresses, as a network belongs to one project and its IPAM with it
+(`docs/decisions/networking.md`); and a public endpoint's hostname,
+`<endpoint>-<project>.hangarlab.dev`, which is claimed for good for the
+project and name that made it (`docs/decisions/public-endpoints.md`).
+Sealed data is bound to its project too: a Secret's data and a VM's TPM key
+are sealed with `secrets.Object(project, name, uid)` as their associated
+data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
+
+## Decision
+
+- **A move takes a set of objects from one project to another of the same
+  tenant, in one write.** `MoveService.Move` (tenancy group) names the
+  source and target projects, the objects by kind and name, how each
+  machine interface lands in the target (below), and whether to recreate
+  dependents. The kinds that move are VirtualMachine and Container, with
+  the Machine each owns, Disk and FileShare. Moving between tenants is not
+  offered: quota, billing and every grant are the tenant's, and the
+  question of who may give a resource away to another tenant is not one
+  this answers.
+- **Machines move stopped.** Every VirtualMachine and Container in the set
+  must ask to be stopped, and its Machine must have been reported stopped
+  (phase `STOPPED` or `FAILED`) at its current generation, as a custom
+  image's source must be (`docs/decisions/custom-images.md`). A move does
+  not stop anything itself. A running VM's interfaces, TPM state and open
+  files would all change under it.
+- **A move keeps every moved object's uid.** The volumes, the VM's
+  directory and its logs stay as they are, and nothing is copied on the
+  node. `metadata.project` changes, and the name stays: a move never
+  renames (below). `generation` and `resource_version` go on as for any
+  write; `create_time` is kept.
+- **The set must be closed.** The apiserver refuses a set, naming what is
+  missing, unless both hold: every Disk and FileShare a machine in the set
+  uses (its root disk, `disks`, `file_shares`, a container's `volumes`) is
+  in the set; and every machine that uses a Disk or FileShare in the set
+  (a FileShare's `status.users`, the machines listing a Disk) is in the
+  set. An object a moved object owns (a VM's Machine, its `<vm>-root`
+  Disk, a container's port endpoints) is in the set without being named.
+  A CustomImage is not moved and does not need to be: see "Open questions".
+- **Names in the target must be free.** An object of the same kind and name
+  in the target project refuses the move, naming it. Renaming on the way is
+  not offered: every reference among the moved objects is by name, and a
+  rename would have to rewrite each of them.
+
+### Identity: a move is an event of its own
+
+- **The store gains a move.** `store.Tx` gains `Move(from Key, to Key, data
+  []byte, expected int64)`: the object at `from` goes, and `data` is stored
+  at `to`, at one revision; `from` and `to` differ only in project, and a
+  move to a key that is taken fails with `ErrExists`. It writes one event,
+  `EventMoved`, whose `Object` is the object at its new key and whose
+  `From` is the old key. A watch of every project sees it once; a watch of
+  one project sees it if either key is in that project. `storetest` holds
+  every backend to this, as it does to the rest of the contract.
+- **The API's watch says so too.** `hangar.meta.v1.EventType` gains
+  `EVENT_TYPE_MOVED`, and each kind's watch response gains
+  `previous_project`. A watch request gains `moves`: a client that sets it
+  is sent MOVED; one that does not is sent DELETED at the old key, with
+  the object as it was, and ADDED at the new one, which is what an older
+  CLI or console makes sense of. Every watch inside Hangar sets it: the
+  controllers' `controller.APISource`, the node's, the edge's, the
+  authorizer's cache and the garbage collector.
+- **Nothing that reads a MOVED takes it for a deletion.** That is the
+  point of an event of its own: a move is never one of the events a
+  consumer already acts on, so one that does not know about moves does
+  nothing with it, rather than the wrong thing. golangci's `exhaustive`
+  linter is turned on for switches over `store.EventType` and
+  `metav1.EventType`, so a switch that leaves MOVED out fails `make check`.
+  What each does:
+  - The garbage collector moves the object's key in its owner index and
+    collects nothing: the uid still lives. On the new key it checks owners
+    as for a created object, so an object moved without its owner is
+    collected, which the closed set prevents in the first place.
+  - A controller is queued for both keys. Reconciling the old one finds
+    nothing, which every reconcile already reads as nothing to do.
+  - The node keeps per-key state (a machine's CPU credits, its memory
+    share) under the new key, and reads the rest back by uid as before.
+- **The node's sweep decides a uid is gone at one revision.** Before it
+  removes anything of a uid it did not see, it confirms the uid is gone
+  through a read at a single revision of the store. This is needed with or
+  without moves being events of their own: the sweep's lists are paged, and
+  their pages read at different revisions.
+- **Owner references follow the move.** A reference that names a moved
+  object's project (`ownerReferences[].project`) is rewritten to the
+  target in the same write; one that leaves the project empty already means
+  the object's own.
+
+Not a delete and a create in one transaction, with guards in the garbage
+collector and the sweep: that is less to change today, and every watcher
+already understands it. But from the events alone a move would look like a
+deletion, and the next code that cleans up after a deleted uid would destroy
+a moved object's data without anything telling its author to check.
+
+### What the move rewrites
+
+- **Interfaces land on networks of the target.** For each interface the
+  request names a network of the target project (`default` when unnamed)
+  and its security groups (that network's `default` when unnamed). The
+  machine gets an IPv4 address from the target network's IPAM and a public
+  IPv6 /128 of it, as a new machine would. `aliases` are kept, and must be
+  free in the target network as on any apply. The machine's network
+  namespace and taps are the target network's: the node makes them at its
+  next start, and the sweep removes the source network's namespace once
+  nothing uses it.
+- **A VM's TPM key is sealed again for its new key** in the same write. The
+  apiserver opens it with the old object's associated data and seals it with
+  the new one's. `Keyring.Rewrap` changes the KEK and keeps the object, so
+  this needs a step of its own that keeps the KEK and changes the object.
+- **Secrets a container names are copied, not moved.** A container's
+  `image_pull_secrets` and `tailscale` auth key name Secrets of its project,
+  which other containers there may name too. Each is made in the target
+  with a uid of its own, its data sealed for its new key. One the target
+  already has of the same name is used if its data is the same, and
+  refuses the move if not. The source keeps its Secrets.
+- **A FileShare's server joins the target's networks.** The share keeps its
+  zvol and its node (`status.node` never changes,
+  `docs/decisions/file-shares.md`); its `networks` are mapped as a machine's
+  interfaces are, and its server gets an address on each. A container in
+  the set is told its share's new address at its next start. A VM mounts a
+  share itself, by address, so its guest's fstab names the old one until
+  the user changes it: the platform cannot, and the preview says so for
+  each such VM.
+- **Things that point at a moved machine** are refused unless the request
+  asks to recreate them (`--recreate-dependents`), and then:
+  - An Address moves with its machine and keeps its /128.
+  - A PortForward moves with its machine and keeps its port.
+  - A PublicEndpoint is made again in the target, which gives it a new
+    hostname, `<endpoint>-<target>.hangarlab.dev`. The old one stays claimed
+    for the source project and the endpoint's name, so the old URL stops
+    working for good. A hostname under a custom domain is kept only if the
+    CustomDomain's `spec.projects` lists the target; otherwise the move is
+    refused, naming it.
+  - An EndpointService or NetworkEndpoint refuses the move whatever the
+    request asks: each joins networks of its project by a label selector,
+    and what that selects in the target is a question for the user.
+
+### Who may move, and what it counts against
+
+- **The caller needs delete on each object in the source and apply on each
+  in the target**, of the object's own kind: what removing it from one and
+  making it in the other would need. Each Secret copied needs apply on
+  Secrets in the target, and nothing in the source: its data is never
+  shown, only sealed again. A recreated dependent needs the same pair for
+  its own kind.
+- **Quota is the tenant's, and a move within it changes no total.** The
+  target project's own `spec.limits`, if any, are checked as for an apply,
+  counting what arrives; the source's go down by as much.
+- **It is one write.** The checks, the IPAM allocations and every object
+  written run under the apiserver's `attach` and quota locks, in one
+  `store.Txn`. A move either happens whole or not at all, and the objects
+  that moved say so in their events.
+- **Billing follows the project at the minute.** The meter reads each
+  project's objects every minute, so a moved object's minutes count toward
+  its new project from the move on (`docs/decisions/billing.md`).
+
+### Preview
+
+- **A preview is the same call with `validate_only`.** It runs every check
+  and returns, instead of writing, the list of what will change, each item
+  with its old and new value where it has one:
+  - each machine's IPv4 and IPv6 addresses, and its DNS names;
+  - each PublicEndpoint's old and new URL, the old one said to stop working
+    for good;
+  - each FileShare's server addresses, and for each VM that mounts it, that
+    the guest's fstab must be changed by hand;
+  - each Secret copied, and whether an existing one is used;
+  - each sealed key sealed again;
+  - each dependent recreated, and each refusal, with what to do about it.
+- **What the preview shows is what the move does.** The preview returns
+  the store revision it read, and a move may name it: one that does is
+  refused if any object it reads changed since, and the client previews
+  again. `hangar move` previews first and asks before it moves; the console
+  shows the same list. How clearly the list says what changes is part of
+  what makes this done, not a polish to come later.
+
+## Consequences
+
+- Every watch consumer has to handle MOVED, including ones added later.
+  `docs/checklists/new-controller.md` gains the question.
+- The wire watch gains an enum value and a field. A client that does not
+  ask for moves sees what it would understand anyway, so no older CLI or
+  console breaks; `buf breaking` at WIRE_JSON allows both additions.
+- The node's sweep reads at one revision before it removes anything,
+  which also closes the same gap for objects that never move.
+- A moved machine's DNS names, addresses and public hostname change, and a
+  VM's guest has to be told about a FileShare's new address. The preview
+  is how a user learns this before it happens.
+- Nothing is copied on the node, so a move takes as long as one write,
+  whatever the disks hold.
+- The work lands as a stack: this document; the store's move and the API's
+  core for VMs and Disks; the node's and the controllers' handling of
+  MOVED and the sweep's read at one revision, with a testbed run of a VM
+  that moves and boots with its data; Containers and Secrets; FileShares;
+  dependents; and `hangar move` with the console.
+
+## Open questions
+
+- **A Disk made from a CustomImage.** Its `spec.source.image.project` names
+  the image's project, and admission accepts only the disk's own. After a
+  move the disk would name a project it is not in, so any later apply of it
+  would be refused. Either a move refuses such a disk unless its image
+  moves too (and CustomImage joins the kinds that move), or admission
+  accepts an unchanged `source` on an update. The disk's volume needs
+  neither: once made, it is the disk's, and the node finds the image's base
+  by the uid it was stamped with.
