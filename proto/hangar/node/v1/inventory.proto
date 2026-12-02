@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+// What a node agent asks of the apiserver about what is bound to it, beyond
+// the API. As ImagePullCredentialsService, the apiserver serves it, on the
+// node socket, to node agents alone. Its compatibility is held by buf
+// breaking as NodeService's is. See docs/decisions/node-agent.md.
+package hangar.node.v1;
+
+// NodeInventoryService tells a node what the store binds to it.
+service NodeInventoryService {
+  // GetNodeInventory returns the uids of the Machines placed on the asking
+  // node, and of the Disks and FileShares bound to it, deleting or not,
+  // and what the disks still to be made there may be made from, all read
+  // at one store revision, so an object moving meanwhile is in it (see
+  // docs/decisions/project-move.md).
+  rpc GetNodeInventory(GetNodeInventoryRequest) returns (GetNodeInventoryResponse);
+}
+
+// GetNodeInventoryRequest names nothing: the node is the one asking.
+message GetNodeInventoryRequest {}
+
+message GetNodeInventoryResponse {
+  // The store revision everything below was read at.
+  int64 revision = 1;
+  // Of the Machines whose spec.node is the node.
+  repeated string machine_uids = 2;
+  // Of the Disks whose status.node is the node.
+  repeated string disk_uids = 3;
+  // Of the FileShares whose status.node is the node.
+  repeated string file_share_uids = 4;
+  // The Disks not being deleted, bound to the node or to none yet, made
+  // from an image: a disk the node has no volume of is still to be made
+  // from it.
+  repeated NodeInventoryDisk image_disks = 5;
+}
+
+// NodeInventoryDisk is a Disk made from an image, as the node needs it to
+// keep the image's base.
+message NodeInventoryDisk {
+  string uid = 1;
+  // The catalogue Image its spec.source names; empty for none.
+  string image = 2;
+  // The uid of the CustomImage it was admitted from, its
+  // hangarlab.cloud/custom-image annotation; empty for none.
+  string custom_image_uid = 3;
+}
