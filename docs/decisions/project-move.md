@@ -101,10 +101,16 @@ data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
   is sent MOVED; one that does not is sent DELETED at the old key, with
   the object as it was, and ADDED at the new one, which is what an older
   CLI or console makes sense of. Each side is judged on its own data, by
-  the watch's project, the caller's grants and the selector: a watch that
-  sees only one side gets only its event. The two share the move's
-  revision, so a client that resumes from a DELETED's revision misses the
-  ADDED; a client that resumes asks for moves. Every
+  the caller's grants and the selector. A watch that sets `moves` is sent
+  MOVED when either side is in its project (or it watches every project)
+  and the caller may read both sides, so a watch of one project sees an
+  object leave for, or arrive from, another as a move. If the caller may
+  read one side alone, the watch gets only that side's event, DELETED or
+  ADDED, if that side is in its project; a move never shows the caller a
+  side it may not read. Without `moves`, a watch gets DELETED and ADDED
+  for the sides in its project that the caller may read. The events share
+  the move's revision, so a client that resumes from a DELETED's revision
+  misses the ADDED; a client that resumes asks for moves. Every
   watch inside Hangar sets it: the controllers' `controller.APISource`,
   the node's, the edge's, the authorizer's cache and the garbage
   collector.
@@ -124,6 +130,13 @@ data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
     nothing, which every reconcile already reads as nothing to do.
   - The node keeps per-key state (a machine's CPU credits, its memory
     share) under the new key, and reads the rest back by uid as before.
+  - `hangar wait`, and `hangar start` and `stop` with `--wait`, end with
+    exit code 6 and say which project the object moved to, if the caller
+    may read that project: it met neither the condition waited for nor
+    `--for=delete`. A caller who may read only the project the object left
+    is sent DELETED, as above, and the wait sees the object deleted.
+  - The billing meter reads each minute's project, and an hour folded
+    keeps a row for each project the object was in during it.
 - **The node's sweep decides a uid is gone at one revision.** Before it
   removes anything of a uid it did not see, it confirms the uid is gone
   through a read at a single revision of the store. This is needed with or
