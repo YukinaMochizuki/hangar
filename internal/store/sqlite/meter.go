@@ -46,27 +46,27 @@ func (s *Store) SumMeter(ctx context.Context, tenant string, from, to time.Time)
 	if err != nil {
 		return nil, s.closedOr(err)
 	}
-	type key struct{ uid, item string }
+	type key struct{ uid, item, project string }
 	byKey := map[key]int{}
 	var out []store.MeterTotal
-	add := func(uid, item string, kind, project, name any, quantity int64) {
-		k := key{uid, item}
+	add := func(uid, item, project string, kind, name any, quantity int64) {
+		k := key{uid, item, project}
 		if i, ok := byKey[k]; ok {
 			out[i].Quantity += quantity
 			return
 		}
 		byKey[k] = len(out)
 		out = append(out, store.MeterTotal{UID: uid, Item: item, Quantity: quantity,
-			Kind: text(kind), Project: text(project), Name: text(name)})
+			Kind: text(kind), Project: project, Name: text(name)})
 	}
 	for _, r := range minutes {
-		add(r.Uid, r.Item, r.Kind, r.Project, r.Name, r.Quantity)
+		add(r.Uid, r.Item, r.Project, r.Kind, r.Name, r.Quantity)
 	}
 	for _, r := range hours {
-		add(r.Uid, r.Item, r.Kind, r.Project, r.Name, r.Quantity)
+		add(r.Uid, r.Item, r.Project, r.Kind, r.Name, r.Quantity)
 	}
 	slices.SortFunc(out, func(a, b store.MeterTotal) int {
-		return cmp.Or(cmp.Compare(a.UID, b.UID), cmp.Compare(a.Item, b.Item))
+		return cmp.Or(cmp.Compare(a.UID, b.UID), cmp.Compare(a.Item, b.Item), cmp.Compare(a.Project, b.Project))
 	})
 	return out, nil
 }

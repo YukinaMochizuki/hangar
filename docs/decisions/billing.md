@@ -51,8 +51,11 @@ events are compacted (`sqlite-store.md`).
   It reads a minute once, at its first tick in it, within 20 seconds of
   the minute's start; a reading recorded again, after a restart, replaces the
   minute's rows. A minute in which the apiserver did not run is not
-  recorded, and so not billed. Once a period is billed, the whole hours
-  inside it are folded into a row an hour, a sixtieth of the rows; the
+  recorded, and so not billed. Each minute is billed to the project the
+  object was in then, so one moved to another project
+  (`docs/decisions/project-move.md`) counts toward its new project from
+  the move on. Once a period is billed, the whole hours inside it are
+  folded into a row an hour for each project, a sixtieth of the rows; the
   minutes of an hour the period only partly holds stay minutes, so a
   period read again reads the same.
 - **Prices are data, in a `PriceList`, and never change what was used.** A

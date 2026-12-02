@@ -28,6 +28,7 @@ func RunMeter(t *testing.T, open func(t *testing.T) MeterStore) {
 		{"MeterSpanHalfOpen", testMeterSpanHalfOpen},
 		{"MeterFoldKeepsSums", testMeterFoldKeepsSums},
 		{"MeterFoldLeavesPartHours", testMeterFoldLeavesPartHours},
+		{"MeterProjectAtTheMinute", testMeterProjectAtTheMinute},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -138,6 +139,37 @@ func testMeterFoldKeepsSums(t *testing.T, s store.Meter) {
 	sameSums(t, sums(t, s, "acme", minuteAt(121), minuteAt(150)), map[string]int64{"a/cpu": 29_000, "b/disk": 58})
 	// Another tenant's minutes are not folded.
 	sameSums(t, sums(t, s, "other", minuteAt(0), minuteAt(1)), map[string]int64{"x/cpu": 1})
+}
+
+// testMeterProjectAtTheMinute: an object moved to another project within
+// an hour is billed each minute to the project it was in then, as minutes
+// and once the hour is folded.
+func testMeterProjectAtTheMinute(t *testing.T, s store.Meter) {
+	for i := range 60 {
+		r := reading("a", "cpu", 1)
+		if i >= 20 {
+			r.Project = "prod"
+		}
+		record(t, s, "acme", minuteAt(i), r)
+	}
+	byProject := func() map[string]int64 {
+		t.Helper()
+		totals, err := s.SumMeter(t.Context(), "acme", minuteAt(0), minuteAt(60))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int64{}
+		for _, m := range totals {
+			out[m.UID+"/"+m.Item+"/"+m.Project] += m.Quantity
+		}
+		return out
+	}
+	want := map[string]int64{"a/cpu/web": 20, "a/cpu/prod": 40}
+	sameSums(t, byProject(), want)
+	if err := s.FoldMeter(t.Context(), "acme", minuteAt(0), minuteAt(60)); err != nil {
+		t.Fatal(err)
+	}
+	sameSums(t, byProject(), want)
 }
 
 func testMeterFoldLeavesPartHours(t *testing.T, s store.Meter) {
