@@ -743,7 +743,8 @@ language; the plan's percent is never shown.
   each guest held, the strip read full whenever the machines' limits added
   up past the pool; then by what each guest uses (2026-11-27), which hid
   the reservations the tiles count; the owner chose this, with the word
-  "borrowed", on mock screens (2026-12-02). The scale's left end says
+  "borrowed", on mock screens (2026-12-02), then "over reserved", which says
+  what it is beside "reserved" without asking whom from (2026-12-02). The scale's left end says
   "7.3 GiB in use · 24 GiB reserved · up to 36 GiB · 16 GiB not
   reserved", shorter where that does not fit. On a project's Overview the
   other projects' machines, with what the API summed of those the caller
@@ -757,7 +758,7 @@ language; the plan's percent is never shown.
   bold. As borrowing uses other machines' idle reservations, what is
   drawn can pass the pool's size; the segments then share the track in
   proportion, and the strip is not full for it (the owner, 2026-12-02,
-  after a review). The legend reads "in use · borrowed · reserved · free"; no
+  after a review). The legend reads "in use · over reserved · reserved · free"; no
   percent. A machine
   stopped for memory within the day has a faint red tint and a stop glyph
   before its name, one whose balloon does not follow a faint amber tint
@@ -765,7 +766,7 @@ language; the plan's percent is never shown.
   screens); too narrow for its name, a segment shows the glyph alone,
   centred, and the same glyphs lead the list rows' state lines. Hover or
   focus opens a machine's card (name, kind, project, state, "1.4 GiB in use
-  · 1 GiB reserved · 0.4 GiB borrowed · up to 4 GiB", or "4 GiB
+  · 1 GiB reserved · 0.4 GiB over reserved · up to 4 GiB", or "4 GiB
   Dedicated", shorter when it does not fit, "Size from what it holds" or
   "Size from its reservation" under a segment drawn so,
   and its problem), the other segments dimmed; a click opens the machine.

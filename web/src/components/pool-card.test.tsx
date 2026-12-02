@@ -113,7 +113,7 @@ describe("the pool card", () => {
     expect(parts("worker")).toEqual({ use: expect.closeTo(80, 0), reserved: expect.closeTo(20, 0) });
     expect(segment("web").getAttribute("href")).toBe("/projects/web/containers/web");
     const card = screen.getByLabelText("Memory pool");
-    for (const word of ["in use", "borrowed", "reserved", "free"]) expect(within(card).getByText(word)).toBeTruthy();
+    for (const word of ["in use", "over reserved", "reserved", "free"]) expect(within(card).getByText(word)).toBeTruthy();
     // What they use, keep reserved and may grow to, and what of the 8 GiB
     // nothing keeps reserved. A tenant's Overview says nothing of other projects.
     expect(card.textContent).toContain("3.4 GiB in use · 3.5 GiB reserved · up to 9 GiB · 4.5 GiB not reserved");
@@ -185,7 +185,7 @@ describe("the pool card", () => {
     expect(within(tip).getAllByText("web")).toHaveLength(2);
     expect(within(tip).getByText("Container")).toBeTruthy();
     expect(within(tip).getByText("Running")).toBeTruthy();
-    expect(tip.textContent).toContain("1.4 GiB in use · 1 GiB reserved · 0.4 GiB borrowed · up to 4 GiB");
+    expect(tip.textContent).toContain("1.4 GiB in use · 1 GiB reserved · 0.4 GiB over reserved · up to 4 GiB");
     expect(tip.textContent).not.toContain("Size from");
     expect(segment("db").className).toContain("opacity-35");
     expect(segment("web").className).not.toContain("opacity-35");
