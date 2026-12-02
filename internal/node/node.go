@@ -250,6 +250,10 @@ type Agent struct {
 	toldDisks   map[grownKey]toldDisk
 	growings    map[string]growing
 	growWatches map[string]*growWatch
+	// rejoining is, by machine uid, the interfaces a stopped machine keeps
+	// that leaveOldNetworks removed with those it left and has not yet
+	// made again. Guarded by host.
+	rejoining map[string][]driver.Interface
 	// memoryShares are what the specs of the machines on the node wanted
 	// running say of their memory, as their last reconciles read them,
 	// for the squeeze (memorypool.go).
@@ -454,6 +458,7 @@ func New(cfg Config) (*Agent, error) {
 		toldDisks:        map[grownKey]toldDisk{},
 		growings:         map[string]growing{},
 		growWatches:      map[string]*growWatch{},
+		rejoining:        map[string][]driver.Interface{},
 		memoryShares:     map[string]memoryShare{},
 		squeezer:         squeeze.NewSqueezer(),
 		gate:             newHostGate(),

@@ -250,6 +250,12 @@ a moved object's data without anything telling its author to check.
   console breaks; `buf breaking` at WIRE_JSON allows both additions.
 - The node's sweep reads at one revision before it removes anything,
   which also closes the same gap for objects that never move.
+- A stopped machine keeps its taps, but not one on a network its spec no
+  longer puts it on, whether a move took it to another project's networks
+  or an interface was given another network: the node removes those, and
+  the address bound there, when it reconciles the stopped machine, not at
+  its next start. The address is then free for another machine, and the
+  network leaves the host with its last machine.
 - A moved machine's DNS names, addresses and public hostname change, and a
   VM's guest has to be told about a FileShare's new address. The preview
   is how a user learns this before it happens.
