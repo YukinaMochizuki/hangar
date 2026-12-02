@@ -49,7 +49,9 @@ func (g *gcProgress) status() controller.Status {
 //   - an object marked for deletion that cascades has everything it owns
 //     deleted, and loses its finalizer once nothing is left;
 //   - an object that is gone takes its dependents with it, and lets an owner
-//     that was waiting on it finish.
+//     that was waiting on it finish;
+//   - an object that moved lives on and takes nothing with it; its owners
+//     are checked at its new key.
 //
 // A sweep over everything runs on start and then periodically, and catches
 // whatever following writes missed. Failures are logged, never fatal: the next
@@ -94,16 +96,23 @@ func (s *Server) runGC(ctx context.Context) error {
 			// object no longer among its owners' dependents.
 			newOwner := s.ownerIdx.apply(ev, ownerUIDs(obj))
 			key := resource.Key{Project: ev.Object.Project, Name: ev.Object.Name}
-			if ev.Type == store.EventDeleted {
+			// Owners no admission checked may be gone: those the system set on
+			// create, one added later that its owner's delete missed, and a
+			// moved object's, which resolve in its new project.
+			//exhaustive:enforce
+			switch ev.Type {
+			case store.EventDeleted:
 				s.deleteDependents(ctx, object.Meta(obj).GetUid())
 				s.finishOwners(ctx, key.Project, obj)
 				return nil
-			}
-			// An owner reference the system set itself is not checked on
-			// create, and its owner may have gone in the meantime; so may that
-			// of one added later, whose owner's delete found nothing to take.
-			if ev.Type == store.EventCreated || newOwner {
+			case store.EventCreated, store.EventMoved:
 				s.collectIfOrphaned(ctx, b, key, obj)
+			case store.EventUpdated:
+				if newOwner {
+					s.collectIfOrphaned(ctx, b, key, obj)
+				}
+			case store.EventProgress:
+				return nil
 			}
 			if s.isCascading(b, obj) {
 				s.cascade(ctx, b, key, obj)
@@ -146,21 +155,21 @@ func (s *Server) sweep(ctx context.Context) {
 	s.gc.sweeping(1)
 	defer s.gc.sweeping(-1)
 	err := s.eachObject(ctx, func(b *backend, key resource.Key, obj proto.Message) error {
-		if s.isCascading(b, obj) {
-			s.cascade(ctx, b, key, obj)
-		}
-		gone, err := s.orphaned(ctx, key, obj)
-		if err != nil {
-			return err
-		}
-		if gone {
-			s.collect(ctx, b, key)
-		}
-		return nil
+		s.sweepObject(ctx, b, key, obj)
+		return ctx.Err()
 	})
 	if err != nil && ctx.Err() == nil {
 		s.log.Error("garbage collection sweep failed", "error", err)
 	}
+}
+
+// sweepObject rechecks one object as a sweep listed it, which may no
+// longer be the object at key.
+func (s *Server) sweepObject(ctx context.Context, b *backend, key resource.Key, obj proto.Message) {
+	if s.isCascading(b, obj) {
+		s.cascade(ctx, b, key, obj)
+	}
+	s.collectIfOrphaned(ctx, b, key, obj)
 }
 
 // eachObject calls fn for every stored object of every kind.
@@ -224,14 +233,21 @@ func (s *Server) ownedSince(ctx context.Context, ownerUID string, rev int64, key
 	}
 	err = s.store.Watch(ctx, store.WatchOptions{SinceRevision: rev}, func(ev store.Event) error {
 		b, ok := s.backends[ev.Object.Kind]
-		if ok && ev.Type != store.EventDeleted && !slices.Contains(keys, ev.Object.Key) {
-			obj, err := b.decode(ev.Object)
-			if err != nil {
-				return err
+		// A key that names the uid no longer is checked by whoever acts on
+		// it, so one a delete or a move left behind may stay in keys.
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventCreated, store.EventUpdated, store.EventMoved:
+			if ok && !slices.Contains(keys, ev.Object.Key) {
+				obj, err := b.decode(ev.Object)
+				if err != nil {
+					return err
+				}
+				if slices.Contains(ownerUIDs(obj), ownerUID) {
+					keys = append(keys, ev.Object.Key)
+				}
 			}
-			if slices.Contains(ownerUIDs(obj), ownerUID) {
-				keys = append(keys, ev.Object.Key)
-			}
+		case store.EventDeleted, store.EventProgress:
 		}
 		if ev.Revision >= cur {
 			return errCaughtUp
@@ -356,9 +372,9 @@ func (s *Server) collectIfOrphaned(ctx context.Context, b *backend, key resource
 		return
 	}
 	if gone {
-		// Only the object the event was about: a later one of the same name
-		// has owners of its own. And only if it still names an owner that
-		// is gone: a later write may have taken the reference back.
+		// Only the object judged: a later one of the same name has owners
+		// of its own. And only if it still names an owner that is gone: a
+		// later write may have taken the reference back.
 		cur, err := s.store.Get(ctx, b.storeKey(key))
 		if err != nil {
 			return
@@ -410,18 +426,6 @@ func ownerProject(dependentProject string, ref *metav1.OwnerReference) string {
 		return ref.GetProject()
 	}
 	return dependentProject
-}
-
-// collect deletes one object as the system. A failure is logged rather than
-// returned: the next sweep tries again.
-func (s *Server) collect(ctx context.Context, b *backend, key resource.Key) {
-	_, err := b.Delete(s.system(ctx), key, nil)
-	switch {
-	case err == nil:
-		s.log.Info("collected", "kind", b.r.Kind, "project", key.Project, "name", key.Name)
-	case connect.CodeOf(err) != connect.CodeNotFound && ctx.Err() == nil:
-		s.log.Error("collecting failed", "kind", b.r.Kind, "project", key.Project, "name", key.Name, "error", err)
-	}
 }
 
 // collectOwned deletes the object at key as the system if it names the

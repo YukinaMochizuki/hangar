@@ -97,7 +97,8 @@ func (x *ownerIndex) invalidate() {
 
 // apply records one followed event of an object, which names the uids
 // unless it was deleted, and returns whether it now names an owner it did
-// not. Applying an event the listing already reflected changes nothing.
+// not. A moved object is held at its new key alone. Applying an event the
+// listing already reflected changes nothing.
 func (x *ownerIndex) apply(ev store.Event, uids []string) (added bool) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -105,11 +106,19 @@ func (x *ownerIndex) apply(ev store.Event, uids []string) (added bool) {
 		return false
 	}
 	x.rev = max(x.rev, ev.Revision)
-	if ev.Type == store.EventDeleted {
+	//exhaustive:enforce
+	switch ev.Type {
+	case store.EventDeleted:
 		x.m.remove(ev.Object.Key)
 		return false
+	case store.EventMoved:
+		x.m.remove(ev.From)
+		return x.m.set(ev.Object.Key, uids)
+	case store.EventCreated, store.EventUpdated:
+		return x.m.set(ev.Object.Key, uids)
+	case store.EventProgress:
 	}
-	return x.m.set(ev.Object.Key, uids)
+	return false
 }
 
 // lookup returns the keys of the objects that name uid, in key order, and
