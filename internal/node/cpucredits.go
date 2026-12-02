@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -250,7 +251,8 @@ func newCredits() *credits {
 
 // track has the ledgers follow machine m, placed on the node, as of now: a
 // burstable one gets a ledger if it has none, from its status; one deleted
-// loses its own.
+// loses its own. A ledger follows its machine's uid, so one moved to
+// another project keeps it, at its new key.
 func (c *credits) track(m *computev1alpha1.Machine, now time.Time) {
 	uid := m.GetMetadata().GetUid()
 	c.mu.Lock()
@@ -260,26 +262,66 @@ func (c *credits) track(m *computev1alpha1.Machine, now time.Time) {
 		return
 	}
 	terms := creditTermsOf(m)
+	key := controller.Key{Project: m.GetMetadata().GetProject(), Name: m.GetMetadata().GetName()}
 	l, ok := c.ledgers[uid]
 	switch {
 	case ok:
+		l.key = key
 		l.retarget(terms)
 		l.launch = m.GetSpec().GetCpuLaunch()
 	case terms.burstable():
-		key := controller.Key{Project: m.GetMetadata().GetProject(), Name: m.GetMetadata().GetName()}
 		c.ledgers[uid] = newLedger(key, terms, m.GetSpec().GetCpuLaunch(), m.GetStatus().GetCpuCredits(), now)
 	}
 }
 
-// forget drops the ledger of the machine of key, gone from the node.
-func (c *credits) forget(key controller.Key) {
+// at is the machines whose ledgers are at key, by uid.
+func (c *credits) at(key controller.Key) []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	var uids []string
 	for uid, l := range c.ledgers {
 		if l.key == key {
+			uids = append(uids, uid)
+		}
+	}
+	return uids
+}
+
+// keep drops the ledgers of the machines not in mine, by uid.
+func (c *credits) keep(mine map[string]bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for uid := range c.ledgers {
+		if !mine[uid] {
 			delete(c.ledgers, uid)
 		}
 	}
+}
+
+// drop drops the machine's ledger.
+func (c *credits) drop(uid string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.ledgers, uid)
+}
+
+// forgetCredits drops the ledgers at k of machines no longer on the node,
+// keeping a moved one's for its new key (docs/decisions/project-move.md).
+func (a *Agent) forgetCredits(ctx context.Context, k controller.Key) error {
+	uids := a.credits.at(k)
+	if len(uids) == 0 {
+		return nil
+	}
+	b, err := a.readBound(ctx)
+	if err != nil {
+		return fmt.Errorf("reading what is bound to the node: %w", err)
+	}
+	for _, uid := range uids {
+		if !b.machines[uid] {
+			a.credits.drop(uid)
+		}
+	}
+	return nil
 }
 
 // startLimit is what the machine's VM is to start held to, in millicores.

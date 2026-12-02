@@ -252,15 +252,11 @@ func (a *Agent) convergeShareServer(ctx context.Context, m *computev1alpha1.Mach
 		return nil, err
 	}
 	a.netChecked[uid] = epoch
-	var nets []controller.Key
-	for _, nic := range m.GetSpec().GetInterfaces() {
-		nets = append(nets, controller.Key{Project: m.GetMetadata().GetProject(), Name: nic.GetNetwork()})
-	}
 	clients := map[netip.Addr]string{}
 	for _, c := range p.clients(fs) {
 		clients[c.addr] = c.iface
 	}
-	a.revoking.on(uid, nets, clients)
+	a.revoking.on(uid, serverNets(m), clients)
 	// No resolver, nor any other of its networks' services, answers it.
 	spec := driver.VMSpec{
 		MachineUID:      uid,
@@ -529,6 +525,15 @@ func (a *Agent) requeueNetworksOf(keys []controller.Key) {
 	if len(keys) > 0 && a.requeueNetworks != nil {
 		a.requeueNetworks(keys...)
 	}
+}
+
+// serverNets are the networks of m, a share's server, by key.
+func serverNets(m *computev1alpha1.Machine) []controller.Key {
+	var nets []controller.Key
+	for _, nic := range m.GetSpec().GetInterfaces() {
+		nets = append(nets, controller.Key{Project: m.GetMetadata().GetProject(), Name: nic.GetNetwork()})
+	}
+	return nets
 }
 
 // ifaceID names a machine's interface, as revocations know an address's.

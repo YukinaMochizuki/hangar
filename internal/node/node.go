@@ -214,7 +214,9 @@ type Agent struct {
 	tpmKeys nodev1connect.VirtualTPMKeyServiceClient
 	// tailscaleKeys gives the auth keys containers join tailnets with.
 	tailscaleKeys nodev1connect.TailscaleAuthKeyServiceClient
-	images        *imageMaker
+	// inventory says what the store binds to the node (readBound).
+	inventory nodev1connect.NodeInventoryServiceClient
+	images    *imageMaker
 	// host serializes everything that changes the host: each reconcile, and
 	// the sweep, which must not judge what a reconcile is building.
 	host sync.Mutex
@@ -438,6 +440,7 @@ func New(cfg Config) (*Agent, error) {
 		pullCreds:        nodev1connect.NewImagePullCredentialsServiceClient(cfg.HTTP, cfg.BaseURL),
 		tpmKeys:          nodev1connect.NewVirtualTPMKeyServiceClient(cfg.HTTP, cfg.BaseURL),
 		tailscaleKeys:    nodev1connect.NewTailscaleAuthKeyServiceClient(cfg.HTTP, cfg.BaseURL),
+		inventory:        nodev1connect.NewNodeInventoryServiceClient(cfg.HTTP, cfg.BaseURL),
 		tailnets:         map[string]*tailnetWatch{},
 		toldTailnets:     map[string]toldTailnet{},
 		tailnetTrigger:   make(chan struct{}, 1),

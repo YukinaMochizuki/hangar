@@ -73,6 +73,17 @@ func (r *revocations) on(server string, nets []controller.Key, clients map[netip
 	}
 }
 
+// follow has a server already recorded take nets as its networks, as when
+// its machine moved to another project: what it cuts later is cut in
+// them, whether or not it runs again first.
+func (r *revocations) follow(server string, nets []controller.Key) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.nets[server]; ok {
+		r.nets[server] = nets
+	}
+}
+
 // forget drops what is known of a server gone.
 func (r *revocations) forget(server string) []controller.Key {
 	keys := r.refused(server)
