@@ -147,8 +147,9 @@ describe("the pool card", () => {
     // batch's 1 GiB, from what it holds, and the 1.5 GiB in use, of 1 GiB
     // reserved, of projects the caller does not read.
     expect(other.style.flex).toBe("2.5 1 0px");
-    // Shown from 84 px of the piece, by a container query jsdom does not run.
-    expect(other.textContent).toBe("Other projects");
+    // Shown from 84 px of the piece, by a container query jsdom does not run;
+    // drawn twice, each copy cut to the part it reads on.
+    expect(other.textContent).toBe("Other projectsOther projects");
     // The scale: what web uses, reserves and may grow to, what the others use
     // and reserve, and what of the pool nothing reserves, as the tiles count.
     expect(screen.getByLabelText("Memory pool").textContent).toContain(
@@ -347,16 +348,17 @@ describe("the pool card", () => {
     await waitFor(() => expect(container.innerHTML).toBe(""));
   });
 
-  it("pins a tapped card above the card's legend and strip, not over them", async () => {
+  it("opens a card over the strip, clear of the CPU row under it, and on a narrow screen above the legend too", async () => {
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => acme())) });
     await waitFor(() => expect(segments()).toHaveLength(4));
     fireEvent.pointerDown(segment("web"), { pointerType: "touch" });
     fireEvent.click(segment("web"), { detail: 1 });
     const tip = screen.getByRole("tooltip");
-    // Placed from the box that holds the legend too: on a narrow screen its
-    // bottom is past that box's top, above the legend.
+    // Placed by its bottom from the box that holds the legend too: above the
+    // strip, and on a narrow screen past that box's top, above the legend.
+    expect(tip.className).toContain("bottom-[var(--pool-card-bottom)]");
     expect(tip.className).toContain("max-sm:bottom-[calc(100%+16px)]");
-    expect(tip.className).toContain("max-sm:top-auto");
+    expect(tip.className).not.toMatch(/\btop-/);
     expect(tip.parentElement!.textContent).toContain("reserved");
     expect(tip.parentElement!.contains(screen.getByTestId("pool-track"))).toBe(true);
   });
@@ -411,7 +413,8 @@ describe("the pool card", () => {
       expect(keys.slice(0, 8)).toEqual(own.slice(0, 8).map((m) => `web/Container/${m.name}`));
       expect(keys.slice(8)).toEqual(["more", "other"]);
       const more = segments()[8];
-      expect(more.textContent).toBe("+7");
+      // Drawn twice, each copy cut to the part it reads on.
+      expect(more.textContent).toBe("+7+7");
       fireEvent.pointerEnter(more, { pointerType: "mouse" });
       expect(screen.getByRole("tooltip").textContent).toContain("7 more machines");
       expect(screen.getByRole("tooltip").textContent).toContain("m09, m10");

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 export function Meter({ used, limit, taken = 0, className }: { used: number; limit: number; taken?: number; className?: string }) {
   const part = (v: number) => (limit > 0 ? Math.min(Math.max(v, 0) / limit, 1) : 0);
   const ratio = part(used + taken);
-  const tone = ratio >= 1 ? "bg-fail" : ratio >= 0.8 ? "bg-pending" : "bg-foreground/70";
+  const tone = ratio >= 1 ? "bg-fail-fill" : ratio >= 0.8 ? "bg-pending-fill" : "bg-foreground/70";
   const usedPart = part(used);
   const takenPart = Math.min(part(taken), 1 - usedPart);
   return (

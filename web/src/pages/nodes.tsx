@@ -53,7 +53,7 @@ function CapacityCell({ c, wide }: { c: Capacity; wide?: boolean }) {
   const share = c.held === undefined || room <= 0 ? undefined : c.held / room;
   const cpu = c.kind === "cpu";
   // vCPUs may be assigned past what is offered; that is shared, not a fault.
-  const tone = share === undefined ? "" : !cpu && share >= 1 ? "bg-fail" : share >= 0.8 ? "bg-pending" : "bg-foreground/70";
+  const tone = share === undefined ? "" : !cpu && share >= 1 ? "bg-fail-fill" : share >= 0.8 ? "bg-pending-fill" : "bg-foreground/70";
   const width = (v: number) => `${(Math.min(Math.max(v, 0), c.total) / c.total) * 100}%`;
   return (
     <div className={wide ? "w-full" : "w-28"}>

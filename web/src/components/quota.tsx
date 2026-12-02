@@ -89,7 +89,7 @@ export type CpuPoolTile = { planCPU: number; vcpus: number; capCPU: number; slow
 
 /** A bar's colour: neutral, then pending from 80% of what holds it, then fail. */
 function barTone(ratio: number): string {
-  return ratio >= 1 ? "bg-fail" : ratio >= 0.8 ? "bg-pending" : "bg-foreground/70";
+  return ratio >= 1 ? "bg-fail-fill" : ratio >= 0.8 ? "bg-pending-fill" : "bg-foreground/70";
 }
 
 /** A tile's note: beside its number from 640 px, under its bar below. */

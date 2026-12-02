@@ -369,8 +369,8 @@ export function PoolStrip({
   const segments = narrow ? fitSegments(all, trackPx) : all;
   const [open, setOpen] = useState<string | null>(null);
   const [pinned, setPinned] = useState(false);
-  // Where the open card goes, from its segment as drawn: left, and below the strip.
-  const [place, setPlace] = useState({ left: 0, top: 0 });
+  // Where the open card goes, from its segment as drawn: left, and its bottom above the strip.
+  const [place, setPlace] = useState({ left: 0, bottom: 0 });
   // The pointer of the last press: a mouse's click leads on, a touch's pins the card.
   const pointer = useRef("mouse");
   const root = useRef<HTMLDivElement>(null);
@@ -404,7 +404,7 @@ export function PoolStrip({
     if (!r || !el || !track.current) return;
     const middle = el.offsetLeft + el.offsetWidth / 2;
     const left = Math.max(0, Math.min(middle - cardWidth / 2, r.clientWidth - cardWidth));
-    setPlace({ left, top: track.current.offsetTop + track.current.offsetHeight + 8 });
+    setPlace({ left, bottom: r.clientHeight - track.current.offsetTop + 8 });
   }, [open, segments.length, trackPx]);
 
   // Borrowing takes other machines' idle reservations, so what is drawn may
@@ -453,7 +453,6 @@ export function PoolStrip({
             const usePart = of(within);
             const reservedPart = of(Math.max(s.reservedGi - within, 0));
             const borrowedPart = of(s.borrowedGi);
-            const onDark = usePart > 0.55;
             const f = fills(s);
             const label = (onDark: boolean) =>
               s.e ? (
@@ -472,18 +471,19 @@ export function PoolStrip({
                 {usePart > 0 && <span data-part="use" className={cn("h-full shrink-0", f.useClass)} style={{ width: `${usePart * 100}%`, ...f.use }} />}
                 {reservedPart > 0 && <span data-part="reserved" className={cn("h-full shrink-0", f.reservedClass)} style={{ width: `${reservedPart * 100}%`, ...f.reserved }} />}
                 {borrowedPart > 0 && <span data-part="borrowed" className={cn("h-full shrink-0", f.borrowedClass)} style={{ width: `${borrowedPart * 100}%` }} />}
-                {/* The name runs over the dark part and the light: unmarked, it
-                    takes the difference of what is under it, so it reads on
-                    both; a marked one keeps its glyph's colour, on the part
-                    most of it lies over. */}
-                <span
-                  className={cn(
-                    "@container absolute inset-0 flex items-center overflow-hidden px-1 text-[10.5px]",
-                    markOf(s.e) ? (onDark ? "text-surface" : "text-foreground") : "text-white mix-blend-difference",
-                  )}
-                >
-                  {label(onDark)}
-                </span>
+                {/* The name twice, each cut to the part it reads on: the
+                    surface's colour over what is in use, the foreground's
+                    over the rest, in either theme. */}
+                {[true, false].map((dark) => (
+                  <span
+                    key={String(dark)}
+                    aria-hidden
+                    className={cn("@container absolute inset-0 flex items-center overflow-hidden px-1 text-[10.5px]", dark ? "text-surface" : "text-foreground")}
+                    style={{ clipPath: dark ? `inset(0 ${100 - usePart * 100}% 0 0)` : `inset(0 0 0 ${usePart * 100}%)` }}
+                  >
+                    {label(dark)}
+                  </span>
+                ))}
               </>
             );
             const common = { "aria-label": segmentLabel(s), "data-segment": s.key, className, style: { flex: `${s.lengthGi} 1 0` }, ...handlers(s) };
@@ -508,10 +508,10 @@ export function PoolStrip({
       {openSegment && (
         <div
           role="tooltip"
-          // Under the strip; on a narrow screen wholly above the card's
-          // legend and strip, so both stay in sight under a finger.
-          className="absolute top-[var(--pool-card-top)] z-20 rounded-lg border bg-surface px-3 py-2.5 shadow-lg max-sm:top-auto max-sm:bottom-[calc(100%+16px)]"
-          style={{ width: cardWidth, left: place.left, ["--pool-card-top" as string]: `${place.top}px` }}
+          // Over the strip, so the CPU row under it stays in sight; on a
+          // narrow screen above the legend too, clear of a finger.
+          className="absolute bottom-[var(--pool-card-bottom)] z-20 rounded-lg border bg-surface px-3 py-2.5 shadow-lg max-sm:bottom-[calc(100%+16px)]"
+          style={{ width: cardWidth, left: place.left, ["--pool-card-bottom" as string]: `${place.bottom}px` }}
           onPointerEnter={(ev) => ev.pointerType === "mouse" && setOpen(openSegment.key)}
           onPointerLeave={(ev) => ev.pointerType === "mouse" && !pinned && setOpen(null)}
         >
