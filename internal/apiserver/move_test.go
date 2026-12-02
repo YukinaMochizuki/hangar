@@ -469,7 +469,7 @@ func TestAMoveNeedsGrantsInBothProjectsOfOneTenant(t *testing.T) {
 	}
 
 	_, err = callMove(s, user, &tenancyv1alpha1.MoveRequest{SourceProject: "web", TargetProject: "ops",
-		Objects: []*tenancyv1alpha1.MoveObject{{Kind: "FileShare", Name: "files"}}})
+		Objects: []*tenancyv1alpha1.MoveObject{{Kind: "Network", Name: "back"}}})
 	wantCodeOf(t, err, connect.CodeInvalidArgument, "a move of a kind that does not move")
 	req = moveReq(true, objs...)
 	req.Interfaces = []*tenancyv1alpha1.MoveInterface{{Machine: &tenancyv1alpha1.MoveObject{Kind: "VirtualMachine", Name: "db"}, Interface: "eth3"}}

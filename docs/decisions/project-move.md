@@ -3,9 +3,11 @@
 Status: accepted, 2026-12. Built: VirtualMachines and Disks move (#296,
 #300, #301, and the change that served MoveService without
 `--enable-project-move`); stopped Containers move, with their Machines and
-the endpoints of their public ports, and the Secrets they name are copied.
-FileShares (a container mounting one is refused), dependents and
-`hangar move` with the console are not built yet.
+the endpoints of their public ports, and the Secrets they name are copied
+(#307); FileShares move, with their servers: containers mounting them get
+the new address at their next start, and the preview says what to change
+in a VM's guest. Dependents and `hangar move` with the
+console are not built yet.
 
 ## Context
 
@@ -55,7 +57,8 @@ data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
 - **A move takes a set of objects from one project to another of the same
   tenant, in one write.** `MoveService.Move` (tenancy group) names the
   source and target projects, the objects by kind and name, how each
-  machine interface lands in the target (below), and whether to recreate
+  machine interface and each network of a FileShare lands in the target
+  (`interfaces` and `file_share_networks`, below), and whether to recreate
   dependents. The kinds that move are VirtualMachine and Container, with
   the Machine each owns, Disk and FileShare. Moving between tenants is not
   offered: quota, billing and every grant are the tenant's, and the
@@ -76,9 +79,11 @@ data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
   missing, unless both hold: every Disk and FileShare a machine in the set
   uses (its root disk, `disks`, `file_shares`, a container's `volumes`) is
   in the set; and every machine that uses a Disk or FileShare in the set
-  (a FileShare's `status.users`, the machines listing a Disk) is in the
-  set. An object a moved object owns (a VM's Machine, its `<vm>-root`
-  Disk, a container's port endpoints) is in the set without being named.
+  (the containers, VMs and Machines declaring a FileShare, those being
+  deleted included, rather than its `status.users`, which lags them; the
+  machines listing a Disk) is in the set. An object a moved object owns (a VM's
+  Machine, its `<vm>-root` Disk, a container's port endpoints, a
+  FileShare's server Machine) is in the set without being named.
   A CustomImage is not moved and does not need to be. A Disk made from one
   moves, and keeps naming the image in the project it was made in:
   admission holds `spec.source.image.project` to the disk's own project
@@ -187,7 +192,15 @@ a moved object's data without anything telling its author to check.
   the set is told its share's new address at its next start. A VM mounts a
   share itself, by address, so its guest's fstab names the old one until
   the user changes it: the platform cannot, and the preview says so for
-  each such VM.
+  each such VM. The request's `file_share_networks` names, for a network
+  the share is on in the source, the target's network it lands on;
+  `default` when unnamed, as for an interface. No two of its networks may
+  land on one, nor on networks whose ranges overlap, as on any apply. Each
+  machine in the set mounts the share from the network its own interface
+  lands on, so that must be one the share lands on, or the move is
+  refused saying which entry to give. The share and its server move in one
+  write: the node serves a server only for a share of its own project that
+  owns it.
 - **Things that point at a moved machine** are refused unless the request
   asks to recreate them (`--recreate-dependents`), and then:
   - An Address moves with its machine and keeps its /128.
@@ -289,3 +302,7 @@ a moved object's data without anything telling its author to check.
   keeps its volumes and TPM state over the agent's sweeps, leaves its old
   project's network, and boots in its new project with both disks' data
   and its TPM's, at the addresses and names the preview said.
+  `TestAFileShareMovesToAnotherProject` is its FileShares' twin: a share
+  keeps its zvol over the sweeps, is served in its new project at the
+  address the preview said, and a container and a VM moved with it read
+  its file there, the VM by the new address alone.
