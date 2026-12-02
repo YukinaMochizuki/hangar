@@ -81,8 +81,11 @@ func (s APISource) Watch(ctx context.Context, kinds []string, since int64, fn fu
 				defer mu.Unlock()
 				if ev.Object != nil {
 					sev := store.Event{Type: eventType(ev), Object: o, Revision: ev.Revision}
-					if sev.Type == store.EventMoved {
+					//exhaustive:enforce
+					switch sev.Type {
+					case store.EventMoved:
 						sev.From = store.Key{Kind: o.Kind, Project: ev.PreviousProject, Name: o.Name}
+					case store.EventCreated, store.EventUpdated, store.EventDeleted, store.EventProgress:
 					}
 					if err := fn(sev); err != nil {
 						return err

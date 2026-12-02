@@ -265,8 +265,9 @@ export type WatchServiceTokensRequest = Message<"hangar.iam.v1alpha1.WatchServic
   sinceRevision: bigint;
 
   /**
-   * Asks for EVENT_TYPE_MOVED when an object moves to another project;
-   * without it a move is sent as DELETED and ADDED.
+   * Asks for EVENT_TYPE_MOVED when an object moves to another project and
+   * the caller may read it in both; otherwise a move is sent as DELETED and
+   * ADDED, each only for a side the caller may read.
    *
    * @generated from field: bool moves = 4;
    */

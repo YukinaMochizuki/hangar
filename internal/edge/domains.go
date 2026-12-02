@@ -50,8 +50,16 @@ func (e *Edge) followDomains(ctx context.Context) error {
 	}
 	e.setDomains(byUID)
 	return src.Watch(ctx, []string{registry.CustomDomain.Kind}, rev, func(ev store.Event) error {
-		if ev.Type == store.EventProgress {
+		// A CustomDomain is global and never moves; a move would leave it
+		// as it now is, under its uid.
+		var gone bool
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventProgress:
 			return nil
+		case store.EventDeleted:
+			gone = true
+		case store.EventCreated, store.EventUpdated, store.EventMoved:
 		}
 		var d networkv1alpha1.CustomDomain
 		_ = proto.Unmarshal(ev.Object.Data, &d)
@@ -60,7 +68,7 @@ func (e *Edge) followDomains(ctx context.Context) error {
 			return nil // not a domain the edge can read
 		}
 		delete(byUID, uid)
-		if v, ok := decodeDomain(ev.Object); ok && ev.Type != store.EventDeleted {
+		if v, ok := decodeDomain(ev.Object); ok && !gone {
 			byUID[v.uid] = v
 		}
 		e.setDomains(byUID)

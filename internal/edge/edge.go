@@ -270,8 +270,16 @@ func (e *Edge) follow(ctx context.Context) error {
 	e.replace(byUID)
 	e.syncedOnce.Do(func() { close(e.synced) })
 	return src.Watch(ctx, []string{registry.PublicEndpoint.Kind}, rev, func(ev store.Event) error {
-		if ev.Type == store.EventProgress {
+		// A moved endpoint is the same uid under another project, so it is
+		// what an update that changed it is: what the old one served ends.
+		var gone bool
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventProgress:
 			return nil
+		case store.EventDeleted:
+			gone = true
+		case store.EventCreated, store.EventUpdated, store.EventMoved:
 		}
 		ep, live := decode(ev.Object)
 		if ep.uid == "" {
@@ -280,10 +288,10 @@ func (e *Edge) follow(ctx context.Context) error {
 		var closing []net.Conn
 		e.mu.Lock()
 		old, had := e.byUID[ep.uid]
-		if had && (ev.Type == store.EventDeleted || !live || old != ep) {
+		if had && (gone || !live || old != ep) {
 			closing = e.drop(old)
 		}
-		if ev.Type != store.EventDeleted && live {
+		if !gone && live {
 			e.put(ep)
 		}
 		e.mu.Unlock()

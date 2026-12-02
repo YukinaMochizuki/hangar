@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
@@ -243,6 +244,149 @@ func TestCascadeSeesWritesNotYetFollowed(t *testing.T) {
 	}
 }
 
+// moveContainers moves the containers named from web to project to in one
+// write (docs/decisions/project-move.md), leaving their owner references
+// as they are.
+func moveContainers(t *testing.T, s *Server, ctx context.Context, to string, names ...string) {
+	t.Helper()
+	b := s.backend(registry.Container)
+	err := s.store.Txn(ctx, func(tx store.Tx) error {
+		for _, name := range names {
+			from := b.storeKey(ctrKey(name))
+			o, err := tx.Get(ctx, from)
+			if err != nil {
+				return err
+			}
+			obj, err := b.decode(o)
+			if err != nil {
+				return err
+			}
+			obj.(*computev1alpha1.Container).GetMetadata().Project = to
+			data, err := encode(obj)
+			if err != nil {
+				return err
+			}
+			next := from
+			next.Project = to
+			if _, err := tx.Move(ctx, from, next, data, o.Revision); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAMoveKeepsWhatItOwnsAndIsIndexedAtItsNewKey: an owner and what it
+// owns move together, in either order within the write. The uid lives on,
+// so nothing it owns is collected, and the index holds the dependent at
+// its new key alone, which deleting the owner there then finds.
+func TestAMoveKeepsWhatItOwnsAndIsIndexedAtItsNewKey(t *testing.T) {
+	t.Parallel()
+	// With the dependent first, the owner's move finds it at its new key,
+	// where a move taken for a deletion would collect it.
+	for _, order := range [][]string{{"dep", "owner"}, {"owner", "dep"}} {
+		t.Run(strings.Join(order, " then "), func(t *testing.T) {
+			t.Parallel()
+			s, system, _ := running(t)
+			b := s.backend(registry.Container)
+			owner := container(t, s, system, "owner")
+			dep := container(t, s, system, "dep")
+			ownBy(t, s, system, "dep", owner)
+			if got := indexed(t, s, owner); !slices.Equal(got, []string{"dep"}) {
+				t.Fatalf("owned before the move: %v, want [dep]", got)
+			}
+
+			moveContainers(t, s, system, "prod", order...)
+			waitSettled(t, s)
+			keys, _, ok := s.ownerIdx.lookup(owner.GetMetadata().GetUid())
+			want := []store.Key{{Kind: registry.Container.Kind, Project: "prod", Name: "dep"}}
+			if !ok || !slices.Equal(keys, want) {
+				t.Errorf("after the move the index holds %v (built: %v), want %v", keys, ok, want)
+			}
+			for _, c := range []*computev1alpha1.Container{owner, dep} {
+				name := c.GetMetadata().GetName()
+				got, err := b.Get(system, resource.Key{Project: "prod", Name: name})
+				if err != nil {
+					t.Errorf("%s, moved, was collected: %v", name, err)
+					continue
+				}
+				meta := got.(*computev1alpha1.Container).GetMetadata()
+				if meta.GetUid() != c.GetMetadata().GetUid() {
+					t.Errorf("%s has uid %s after the move, want %s", name, meta.GetUid(), c.GetMetadata().GetUid())
+				}
+				if meta.GetDeleteTime() != nil {
+					t.Errorf("%s, moved, is being collected", name)
+				}
+			}
+
+			prodKey := func(name string) resource.Key { return resource.Key{Project: "prod", Name: name} }
+			if _, err := b.Delete(system, prodKey("owner"), nil); err != nil {
+				t.Fatal(err)
+			}
+			testutil.Eventually(t, "deleting the moved owner collects the moved dep", deleted(b, system, prodKey("dep")))
+		})
+	}
+}
+
+// TestADependentMovedWithoutItsOwnerIsCollected: owners are checked at a
+// moved object's new key, where an owner left behind is not.
+func TestADependentMovedWithoutItsOwnerIsCollected(t *testing.T) {
+	t.Parallel()
+	s, system, _ := running(t)
+	b := s.backend(registry.Container)
+	owner := container(t, s, system, "owner")
+	container(t, s, system, "dep")
+	ownBy(t, s, system, "dep", owner)
+	waitSettled(t, s)
+
+	moveContainers(t, s, system, "prod", "dep")
+	testutil.Eventually(t, "dep, moved without its owner, collected", deleted(b, system, resource.Key{Project: "prod", Name: "dep"}))
+	if _, err := b.Get(system, ctrKey("owner")); err != nil {
+		t.Errorf("the owner left behind went: %v", err)
+	}
+}
+
+// TestASweepCollectsOnlyTheObjectItJudged: a sweep judges an object as it
+// listed it. One that took its name since, with an owner alive, stays.
+func TestASweepCollectsOnlyTheObjectItJudged(t *testing.T) {
+	t.Parallel()
+	s, system, user := running(t)
+	b := s.backend(registry.Container)
+	gone := container(t, s, system, "gone")
+	container(t, s, system, "dep")
+	ownBy(t, s, system, "dep", gone)
+	listed, err := b.Get(system, ctrKey("dep"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Delete(user, ctrKey("gone"), nil); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, "dep collected with its owner", deleted(b, user, ctrKey("dep")))
+
+	alive := container(t, s, system, "alive")
+	now := container(t, s, system, "dep")
+	ownBy(t, s, system, "dep", alive)
+	waitSettled(t, s)
+
+	s.sweepObject(system, b, ctrKey("dep"), listed)
+	waitSettled(t, s)
+	got, err := b.Get(system, ctrKey("dep"))
+	if err != nil {
+		t.Fatalf("a sweep that judged the old dep orphaned deleted the new one: %v", err)
+	}
+	meta := got.(*computev1alpha1.Container).GetMetadata()
+	if meta.GetUid() != now.GetMetadata().GetUid() {
+		t.Errorf("dep has uid %s, want the new one's, %s", meta.GetUid(), now.GetMetadata().GetUid())
+	}
+	if meta.GetDeleteTime() != nil {
+		t.Errorf("a sweep that judged the old dep orphaned is deleting the new one")
+	}
+}
+
 // TestOwnerIndexReplaysWhatItsListingSaw checks the start: the listing
 // that builds the index may already show writes the watch then delivers
 // again, which must leave it as the store is.
@@ -270,6 +414,17 @@ func TestOwnerIndexReplaysWhatItsListingSaw(t *testing.T) {
 		if !ok || rev != 15 || !slices.Equal(got, want) {
 			t.Errorf("%s owns %v as of %d (built: %v), want %v as of 15", owner, got, rev, ok, want)
 		}
+	}
+
+	// A move of b, replayed after a listing that saw it, leaves b held at
+	// its new key alone.
+	moved := key("b")
+	moved.Project = "prod"
+	x.m.set(moved, []string{"o1"})
+	x.m.remove(key("b"))
+	x.apply(store.Event{Type: store.EventMoved, Revision: 16, Object: store.Object{Key: moved}, From: key("b")}, []string{"o1"})
+	if got, _, _ := x.lookup("o1"); !slices.Equal(got, []store.Key{moved}) {
+		t.Errorf("after a move replayed o1 owns %v, want %v", got, []store.Key{moved})
 	}
 	if n := len(x.m.owners); n != 2 {
 		t.Errorf("the index holds %d objects, want 2: %v", n, fmt.Sprint(x.m.owners))

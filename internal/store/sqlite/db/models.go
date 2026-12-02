@@ -44,9 +44,9 @@ type MeterHour struct {
 	Uid      string
 	Item     string
 	Hour     int64
+	Project  string
 	Quantity int64
 	Kind     string
-	Project  string
 	Name     string
 }
 

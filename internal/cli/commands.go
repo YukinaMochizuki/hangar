@@ -355,7 +355,9 @@ func (a *app) waitCmd() *cobra.Command {
 		Use:   "wait KIND NAME --for=condition=TYPE|delete",
 		Short: "Wait until an object meets a condition or is deleted",
 		Long: "condition=TYPE waits until the condition is True for the object's current\n" +
-			"generation, so a change just applied has taken effect.",
+			"generation, so a change just applied has taken effect. An object that moves\n" +
+			"to another project meets neither: if you may read the project it went to,\n" +
+			"wait exits 6, naming it; if not, the object is seen as deleted.",
 		Args: args(2, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var condType string
@@ -415,18 +417,31 @@ func await(cmd *cobra.Command, cl *client.Client, r registry.Resource, key clien
 		return nil
 	}
 	errDone := errors.New("done")
-	err = cl.Watch(ctx, r, client.ListOptions{Project: key.Project}, object.Meta(o).GetResourceVersion(), func(ev client.Event) error {
-		if ev.Object == nil || object.Meta(ev.Object).GetName() != key.Name {
+	// Only the object read is waited for, by its uid: another of its name,
+	// made or moved in after it went, never ends the wait.
+	uid := object.Meta(o).GetUid()
+	// With moves, an object that leaves for a project the caller may read
+	// meets neither a condition nor --for=delete; one that leaves for a
+	// project it may not read is seen as deleted.
+	err = cl.Watch(ctx, r, client.ListOptions{Project: key.Project, Moves: true}, object.Meta(o).GetResourceVersion(), func(ev client.Event) error {
+		if ev.Object == nil || object.Meta(ev.Object).GetUid() != uid {
 			return nil
 		}
-		if ev.Type == metav1.EventType_EVENT_TYPE_DELETED {
+		//exhaustive:enforce
+		switch ev.Type {
+		case metav1.EventType_EVENT_TYPE_DELETED:
 			if condType == "" {
 				return errDone
 			}
 			return &exitError{code: ExitNotFound, err: fmt.Errorf("%s was deleted", objectName(r, ev.Object))}
-		}
-		if done(ev.Object) {
-			return errDone
+		case metav1.EventType_EVENT_TYPE_MOVED:
+			return &exitError{code: ExitMoved, err: fmt.Errorf("%s moved to project %s",
+				objectName(r, ev.Object), object.Meta(ev.Object).GetProject())}
+		case metav1.EventType_EVENT_TYPE_ADDED, metav1.EventType_EVENT_TYPE_MODIFIED:
+			if done(ev.Object) {
+				return errDone
+			}
+		case metav1.EventType_EVENT_TYPE_BOOKMARK, metav1.EventType_EVENT_TYPE_UNSPECIFIED:
 		}
 		return nil
 	})

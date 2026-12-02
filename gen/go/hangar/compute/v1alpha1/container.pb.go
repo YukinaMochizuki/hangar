@@ -1252,8 +1252,9 @@ type WatchContainersRequest struct {
 	Project       string `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
 	LabelSelector string `protobuf:"bytes,2,opt,name=label_selector,json=labelSelector,proto3" json:"label_selector,omitempty"`
 	SinceRevision int64  `protobuf:"varint,3,opt,name=since_revision,json=sinceRevision,proto3" json:"since_revision,omitempty"`
-	// Asks for EVENT_TYPE_MOVED when an object moves to another project;
-	// without it a move is sent as DELETED and ADDED.
+	// Asks for EVENT_TYPE_MOVED when an object moves to another project and
+	// the caller may read it in both; otherwise a move is sent as DELETED and
+	// ADDED, each only for a side the caller may read.
 	Moves         bool `protobuf:"varint,4,opt,name=moves,proto3" json:"moves,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

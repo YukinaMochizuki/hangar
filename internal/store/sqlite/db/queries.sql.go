@@ -227,12 +227,12 @@ func (q *Queries) FamilyRevoked(ctx context.Context, family string) (int64, erro
 }
 
 const foldMeterMinutes = `-- name: FoldMeterMinutes :exec
-INSERT INTO meter_hours (tenant, uid, item, hour, quantity, kind, project, name)
-SELECT m.tenant, m.uid, m.item, (m.minute / 60) * 60, SUM(m.quantity), MAX(m.kind), MAX(m.project), MAX(m.name)
+INSERT INTO meter_hours (tenant, uid, item, hour, project, quantity, kind, name)
+SELECT m.tenant, m.uid, m.item, (m.minute / 60) * 60, m.project, SUM(m.quantity), MAX(m.kind), MAX(m.name)
 FROM meter_minutes AS m
 WHERE m.tenant = ?1 AND m.minute >= ?2 AND m.minute < ?3
-GROUP BY m.tenant, m.uid, m.item, m.minute / 60
-ON CONFLICT (tenant, uid, item, hour) DO UPDATE
+GROUP BY m.tenant, m.uid, m.item, m.minute / 60, m.project
+ON CONFLICT (tenant, uid, item, hour, project) DO UPDATE
 SET quantity = meter_hours.quantity + excluded.quantity
 `
 
@@ -641,12 +641,12 @@ func (q *Queries) SetMeta(ctx context.Context, arg SetMetaParams) error {
 }
 
 const sumMeterHours = `-- name: SumMeterHours :many
-SELECT uid, item, MAX(kind) AS kind, MAX(project) AS project, MAX(name) AS name,
+SELECT uid, item, project, MAX(kind) AS kind, MAX(name) AS name,
        CAST(SUM(quantity) AS INTEGER) AS quantity
 FROM meter_hours
 WHERE tenant = ?1 AND hour >= ?2 AND hour < ?3
-GROUP BY uid, item
-ORDER BY uid, item
+GROUP BY uid, item, project
+ORDER BY uid, item, project
 `
 
 type SumMeterHoursParams struct {
@@ -658,8 +658,8 @@ type SumMeterHoursParams struct {
 type SumMeterHoursRow struct {
 	Uid      string
 	Item     string
+	Project  string
 	Kind     interface{}
-	Project  interface{}
 	Name     interface{}
 	Quantity int64
 }
@@ -676,8 +676,8 @@ func (q *Queries) SumMeterHours(ctx context.Context, arg SumMeterHoursParams) ([
 		if err := rows.Scan(
 			&i.Uid,
 			&i.Item,
-			&i.Kind,
 			&i.Project,
+			&i.Kind,
 			&i.Name,
 			&i.Quantity,
 		); err != nil {
@@ -695,12 +695,12 @@ func (q *Queries) SumMeterHours(ctx context.Context, arg SumMeterHoursParams) ([
 }
 
 const sumMeterMinutes = `-- name: SumMeterMinutes :many
-SELECT uid, item, MAX(kind) AS kind, MAX(project) AS project, MAX(name) AS name,
+SELECT uid, item, project, MAX(kind) AS kind, MAX(name) AS name,
        CAST(SUM(quantity) AS INTEGER) AS quantity
 FROM meter_minutes
 WHERE tenant = ?1 AND minute >= ?2 AND minute < ?3
-GROUP BY uid, item
-ORDER BY uid, item
+GROUP BY uid, item, project
+ORDER BY uid, item, project
 `
 
 type SumMeterMinutesParams struct {
@@ -712,8 +712,8 @@ type SumMeterMinutesParams struct {
 type SumMeterMinutesRow struct {
 	Uid      string
 	Item     string
+	Project  string
 	Kind     interface{}
-	Project  interface{}
 	Name     interface{}
 	Quantity int64
 }
@@ -730,8 +730,8 @@ func (q *Queries) SumMeterMinutes(ctx context.Context, arg SumMeterMinutesParams
 		if err := rows.Scan(
 			&i.Uid,
 			&i.Item,
-			&i.Kind,
 			&i.Project,
+			&i.Kind,
 			&i.Name,
 			&i.Quantity,
 		); err != nil {

@@ -88,8 +88,9 @@ const (
 	EventType_EVENT_TYPE_BOOKMARK EventType = 4
 	// The object moved to another project of its tenant, keeping its uid; the
 	// event carries it as it is there, and previous_project names the project
-	// it left. Sent only to a watch that asks for moves; any other sees DELETED
-	// in the old project and ADDED in the new one
+	// it left. Sent only to a watch that asks for moves and whose caller may
+	// read the object in both projects; any other sees DELETED in the old
+	// project and ADDED in the new one, each only if it may read that side
 	// (docs/decisions/project-move.md).
 	EventType_EVENT_TYPE_MOVED EventType = 5
 )

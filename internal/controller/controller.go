@@ -272,23 +272,29 @@ func (c *Controller) follow(ctx context.Context, q *queue, since int64) error {
 		kinds = append(kinds, w.Kind)
 	}
 	return c.Source.Watch(ctx, kinds, since, func(ev store.Event) error {
-		if ev.Type == store.EventProgress {
+		w, ok := byKind[ev.Object.Kind]
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventProgress:
 			q.follow(ev.Revision)
-			return nil
-		}
-		if w, ok := byKind[ev.Object.Kind]; ok {
-			q.addAll(w.Map(ctx, ev.Object))
-			if ev.Type == store.EventMoved {
-				// The old key is looked at too, and found gone: a move is
-				// never a deletion, so whatever it maps to has nothing to undo
-				// (docs/decisions/project-move.md).
-				left := ev.Object
-				left.Key = ev.From
-				if ev.FromData != nil {
-					left.Data = ev.FromData
-				}
-				q.addAll(w.Map(ctx, left))
+		case store.EventCreated, store.EventUpdated, store.EventDeleted:
+			if ok {
+				q.addAll(w.Map(ctx, ev.Object))
 			}
+		case store.EventMoved:
+			if !ok {
+				break
+			}
+			q.addAll(w.Map(ctx, ev.Object))
+			// The old key is looked at too, and found gone: a move is never
+			// a deletion, so whatever it maps to has nothing to undo
+			// (docs/decisions/project-move.md).
+			left := ev.Object
+			left.Key = ev.From
+			if ev.FromData != nil {
+				left.Data = ev.FromData
+			}
+			q.addAll(w.Map(ctx, left))
 		}
 		return nil
 	})

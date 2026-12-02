@@ -52,12 +52,14 @@ func (e *env) moveContainer(from, to, name string) {
 }
 
 // TestAMoveIsWatchedAsEachWatchMaySeeIt: a container moves from web to
-// prod. A watch of both that asks for moves gets one MOVED naming the
-// project it left; one that does not gets DELETED in web, with the data it
-// had there, and ADDED in prod. A watch of web alone, and bob, who may view
-// web alone when it moves, see it go from web, as it was, and nothing of
-// prod; bob's grant on prod, made after the move, shows him what follows
-// it there and not the move.
+// prod. A watch that asks for moves gets one MOVED naming the project it
+// left when its caller may read both sides, whether it watches both
+// projects or either one; one that does not gets DELETED in web, with the
+// data it had there, and ADDED in prod, each as far as it looks. bob, who
+// may view web alone when it moves, sees it go from web, as it was, and
+// nothing of prod, watching everywhere or web; carol, who may view prod
+// alone, sees it come to prod. bob's grant on prod, made after the move,
+// shows him what follows it there and not the move.
 func TestAMoveIsWatchedAsEachWatchMaySeeIt(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -69,6 +71,10 @@ func TestAMoveIsWatchedAsEachWatchMaySeeIt(t *testing.T) {
 	must[tenancyv1alpha1.ApplyProjectResponse](t)(a.projects.ApplyProject(ctx, connect.NewRequest(project("prod", "acme"))))
 	must[computev1alpha1.ApplyContainerResponse](t)(a.containers.ApplyContainer(ctx, applyContainer(container("web", "api", "nginx"))))
 	must[iamv1alpha1.ApplyRoleBindingResponse](t)(a.bindings.ApplyRoleBinding(ctx, binding("bob-views-web", bob, "project.viewer", projectScope("web"))))
+	const carol = "carol@example.com"
+	e.addMember(carol)
+	must[iamv1alpha1.ApplyRoleBindingResponse](t)(a.bindings.ApplyRoleBinding(ctx, binding("carol-views-prod", carol, "project.viewer", projectScope("prod"))))
+	c := e.as(carol)
 	e.waitSettled()
 
 	type watcher struct {
@@ -92,11 +98,19 @@ func TestAMoveIsWatchedAsEachWatchMaySeeIt(t *testing.T) {
 		{"alice, everywhere, without moves", open(a, &computev1alpha1.WatchContainersRequest{}),
 			[]string{"DELETED web/api", "ADDED prod/api (moved)", "ADDED web/end", "ADDED prod/end"}},
 		{"alice, in web, with moves", open(a, &computev1alpha1.WatchContainersRequest{Project: "web", Moves: true}),
-			[]string{"DELETED web/api", "ADDED web/end"}},
+			[]string{"MOVED prod/api (moved) from web", "ADDED web/end"}},
 		{"alice, in prod, with moves", open(a, &computev1alpha1.WatchContainersRequest{Project: "prod", Moves: true}),
+			[]string{"MOVED prod/api (moved) from web", "ADDED prod/end"}},
+		{"alice, in web, without moves", open(a, &computev1alpha1.WatchContainersRequest{Project: "web"}),
+			[]string{"DELETED web/api", "ADDED web/end"}},
+		{"alice, in prod, without moves", open(a, &computev1alpha1.WatchContainersRequest{Project: "prod"}),
 			[]string{"ADDED prod/api (moved)", "ADDED prod/end"}},
 		{"bob, everywhere, with moves", open(b, &computev1alpha1.WatchContainersRequest{Moves: true}),
 			[]string{"DELETED web/api", "ADDED web/end", "ADDED prod/end", "ADDED app/end"}},
+		{"bob, in web, with moves", open(b, &computev1alpha1.WatchContainersRequest{Project: "web", Moves: true}),
+			[]string{"DELETED web/api", "ADDED web/end"}},
+		{"carol, in prod, with moves", open(c, &computev1alpha1.WatchContainersRequest{Project: "prod", Moves: true}),
+			[]string{"ADDED prod/api (moved)", "ADDED prod/end"}},
 	}
 	e.moveContainer("web", "prod", "api")
 	must[iamv1alpha1.ApplyRoleBindingResponse](t)(a.bindings.ApplyRoleBinding(ctx, binding("bob-views-prod", bob, "project.viewer", projectScope("prod"))))
