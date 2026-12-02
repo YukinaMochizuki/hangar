@@ -23,7 +23,8 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/client"
 )
 
-// Exit codes.
+// Exit codes. ExitMoved is a wait's: the object it waited for moved to
+// another project, one the caller may read.
 const (
 	ExitOK       = 0
 	ExitError    = 1
@@ -31,6 +32,7 @@ const (
 	ExitNotFound = 3
 	ExitConflict = 4
 	ExitTimeout  = 5
+	ExitMoved    = 6
 )
 
 // IO is what a run reads and writes.

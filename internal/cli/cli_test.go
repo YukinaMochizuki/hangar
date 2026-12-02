@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1/computev1alpha1connect"
@@ -27,6 +28,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/auth"
 	"github.com/YukinaMochizuki/hangar/internal/cli"
 	"github.com/YukinaMochizuki/hangar/internal/secrets"
+	"github.com/YukinaMochizuki/hangar/internal/store"
 	"github.com/YukinaMochizuki/hangar/internal/store/sqlite"
 	"github.com/YukinaMochizuki/hangar/internal/testutil"
 )
@@ -50,6 +52,8 @@ type world struct {
 	// uploads, if set, answers the public API's :upload paths in place of
 	// the apiserver, which reaches no node here.
 	uploads *atomic.Pointer[http.Handler]
+	// store is the apiserver's, for what no API call does yet.
+	store store.Store
 	// opts are the options the CLI runs with.
 	opts cli.Options
 }
@@ -151,7 +155,7 @@ func newWorld(t *testing.T, configure ...func(*apiserver.Config)) *world {
 		<-done
 		_ = st.Close()
 	})
-	w := &world{t: t, url: public.URL, socket: sock, admin: adminSock, config: filepath.Join(t.TempDir(), "config.yaml"), watches: watches, namesFree: namesFree, uploads: uploads}
+	w := &world{t: t, url: public.URL, socket: sock, admin: adminSock, config: filepath.Join(t.TempDir(), "config.yaml"), watches: watches, namesFree: namesFree, uploads: uploads, store: st}
 	w.addMembers("alice@example.com", "bob@example.com")
 	return w
 }
@@ -733,6 +737,87 @@ func TestWait(t *testing.T) {
 	node.released("ct-api")
 	if r := finished(ch); r.code != 0 {
 		t.Fatalf("wait for delete: exit %d: %s", r.code, r.err)
+	}
+}
+
+// moveContainer moves a container to another project of its tenant in the
+// store, as a move does (docs/decisions/project-move.md).
+func (w *world) moveContainer(from, to, name string) {
+	w.t.Helper()
+	ctx := context.Background()
+	err := w.store.Txn(ctx, func(tx store.Tx) error {
+		k := store.Key{Kind: "Container", Project: from, Name: name}
+		o, err := tx.Get(ctx, k)
+		if err != nil {
+			return err
+		}
+		var c computev1alpha1.Container
+		if err := proto.Unmarshal(o.Data, &c); err != nil {
+			return err
+		}
+		c.GetMetadata().Project = to
+		data, err := proto.Marshal(&c)
+		if err != nil {
+			return err
+		}
+		next := k
+		next.Project = to
+		_, err = tx.Move(ctx, k, next, data, o.Revision)
+		return err
+	})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// TestWaitEndsWhenTheObjectMoves: an object that moves to another project
+// has neither met a condition nor been deleted, so for alice, who may read
+// both projects, a wait for either ends with ExitMoved, naming the project
+// it went to. bob may read web alone: the move shows him no more than the
+// object leaving web, so his waits see it deleted.
+func TestWaitEndsWhenTheObjectMoves(t *testing.T) {
+	w := newWorld(t)
+	w.as("alice@example.com")
+	w.must(stack, "apply", "-f", "-")
+	w.must(`apiVersion: tenancy.hangarlab.cloud/v1alpha1
+kind: Project
+metadata: {name: prod}
+spec: {tenant: acme}
+---
+apiVersion: iam.hangarlab.cloud/v1alpha1
+kind: RoleBinding
+metadata: {name: bob-views-web}
+spec: {subject: {user: bob@example.com}, role: project.viewer, scope: {project: web}}
+`, "apply", "-f", "-")
+
+	// Each case moves the container on from where the one before left it.
+	for _, tt := range []struct {
+		user, from, to, until string
+		wantCode              int
+		wantErr               string
+	}{
+		{"alice", "web", "prod", "delete", cli.ExitMoved, "container/api moved to project prod"},
+		{"alice", "prod", "web", "condition=Ready", cli.ExitMoved, "container/api moved to project web"},
+		{"bob", "web", "prod", "delete", cli.ExitOK, ""},
+		{"alice", "prod", "web", "condition=Ready", cli.ExitMoved, "container/api moved to project web"},
+		{"bob", "web", "prod", "condition=Ready", cli.ExitNotFound, "container/api was deleted"},
+	} {
+		name := fmt.Sprintf("%s, --for=%s, moved from %s", tt.user, tt.until, tt.from)
+		w.as(tt.user + "@example.com")
+		before := w.watches.Load()
+		ch := make(chan result, 1)
+		go func() { ch <- w.run("", "wait", "container", "api", "-p", tt.from, "--for="+tt.until, "--timeout=10s") }()
+		testutil.Eventually(t, name+": the wait watching", func() bool { return w.watches.Load() > before })
+		w.moveContainer(tt.from, tt.to, "api")
+		var r result
+		select {
+		case r = <-ch:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s: wait did not return", name)
+		}
+		if r.code != tt.wantCode || !strings.Contains(r.err, tt.wantErr) || (tt.wantErr == "" && r.err != "") {
+			t.Errorf("%s: exit %d: %q, want exit %d: %q", name, r.code, r.err, tt.wantCode, tt.wantErr)
+		}
 	}
 }
 
