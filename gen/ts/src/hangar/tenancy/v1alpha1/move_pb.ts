@@ -29,8 +29,12 @@ export type MoveRequest = Message<"hangar.tenancy.v1alpha1.MoveRequest"> & {
   targetProject: string;
 
   /**
-   * What to move: VirtualMachines and Disks. A VM's Machine and the root
-   * disk made for it move with it without being named.
+   * What to move: VirtualMachines, Containers and Disks. A VM's Machine and
+   * the root disk made for it, and a Container's Machine and the
+   * PublicEndpoints of its public ports, move with it without being named.
+   * The Secrets a Container names (image_pull_secrets, tailscale) are
+   * copied to the target, not moved; one the target has of the same name
+   * is used if it has the same type and data, and refuses the move if not.
    *
    * @generated from field: repeated hangar.tenancy.v1alpha1.MoveObject objects = 3;
    */
@@ -76,7 +80,8 @@ export const MoveRequestSchema: GenMessage<MoveRequest> = /*@__PURE__*/
  */
 export type MoveObject = Message<"hangar.tenancy.v1alpha1.MoveObject"> & {
   /**
-   * "VirtualMachine", "Disk", or, in a change, "Machine".
+   * "VirtualMachine", "Container", "Disk", or, in a change, "Machine",
+   * "PublicEndpoint" or "Secret".
    *
    * @generated from field: string kind = 1;
    */
@@ -100,7 +105,7 @@ export const MoveObjectSchema: GenMessage<MoveObject> = /*@__PURE__*/
  */
 export type MoveInterface = Message<"hangar.tenancy.v1alpha1.MoveInterface"> & {
   /**
-   * The VirtualMachine the interface is of.
+   * The VirtualMachine or Container the interface is of.
    *
    * @generated from field: hangar.tenancy.v1alpha1.MoveObject machine = 1;
    */
@@ -237,7 +242,10 @@ export const MoveService: GenService<{
    * Move moves the objects named, with what they own, in one write, or
    * nothing. With validate_only it writes nothing and says what a move would
    * change, or why it would be refused. The caller needs delete on each
-   * object's kind in the source project and apply on it in the target.
+   * object's kind in the source project and apply on it in the target, for
+   * a Disk or PublicEndpoint that moves without being named too, and, for
+   * each Secret a moved Container names, whether or not it exists, get on
+   * Secrets in the source and apply on them in the target.
    *
    * @generated from rpc hangar.tenancy.v1alpha1.MoveService.Move
    */

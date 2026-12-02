@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"hash"
+	"maps"
 	"slices"
 	"strings"
 
@@ -18,6 +20,7 @@ import (
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	networkv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
+	secretsv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/secrets/v1alpha1"
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/object"
@@ -26,12 +29,15 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/authz"
 	"github.com/YukinaMochizuki/hangar/internal/computeapi"
 	"github.com/YukinaMochizuki/hangar/internal/node/resolver"
+	"github.com/YukinaMochizuki/hangar/internal/secrets"
 	"github.com/YukinaMochizuki/hangar/internal/store"
 )
 
 // moves serves MoveService (docs/decisions/project-move.md). This layer
 // moves VirtualMachines, with their Machines and the root disks made for
-// them, and Disks; anything else that touches what moves refuses the move.
+// them, Containers, with their Machines and the endpoints of their public
+// ports, and Disks, and copies the Secrets moved Containers name; anything
+// else that touches what moves refuses the move.
 type moves struct{ s *Server }
 
 // errMoveUnwritten ends a move's transaction without its writes: a preview,
@@ -39,7 +45,17 @@ type moves struct{ s *Server }
 var errMoveUnwritten = errors.New("move not written")
 
 // movedKinds are the kinds a request may name.
-var movedKinds = []registry.Resource{registry.VirtualMachine, registry.Disk}
+var movedKinds = []registry.Resource{registry.VirtualMachine, registry.Container, registry.Disk}
+
+// movedKindNames are movedKinds in words: "VirtualMachine, Container and
+// Disk".
+var movedKindNames = func() string {
+	var names []string
+	for _, r := range movedKinds {
+		names = append(names, r.Kind)
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+}()
 
 // previewKinds are the kinds whose objects, in either project, a move reads
 // to decide what it does: its preview is a digest of them all.
@@ -47,7 +63,7 @@ var previewKinds = func() []registry.Resource {
 	rs := []registry.Resource{
 		registry.VirtualMachine, registry.Container, registry.Machine, registry.Disk, registry.FileShare,
 		registry.Address, registry.PortForward, registry.PublicEndpoint, registry.EndpointService,
-		registry.NetworkEndpoint, registry.Network, registry.SecurityGroup, registry.CustomImage,
+		registry.NetworkEndpoint, registry.Network, registry.SecurityGroup, registry.CustomImage, registry.Secret,
 	}
 	for _, r := range registry.All {
 		if _, counted := quotaCounters[r.Kind]; counted && r.ProjectScoped() && !slices.ContainsFunc(rs, func(have registry.Resource) bool { return have.Kind == r.Kind }) {
@@ -128,7 +144,7 @@ func validateMoveRequest(r *tenancyv1alpha1.MoveRequest) error {
 	seen := map[string]bool{}
 	for i, o := range r.GetObjects() {
 		if movedKind(o.GetKind()).Kind == "" {
-			return invalid("objects[%d].kind: %q cannot be moved; VirtualMachine and Disk can", i, o.GetKind())
+			return invalid("objects[%d].kind: %q cannot be moved; %s can", i, o.GetKind(), movedKindNames)
 		}
 		if err := ValidName(o.GetName()); err != nil {
 			return invalid("objects[%d].name: %v", i, err)
@@ -141,10 +157,11 @@ func validateMoveRequest(r *tenancyv1alpha1.MoveRequest) error {
 	}
 	ifaces := map[string]bool{}
 	for i, nic := range r.GetInterfaces() {
-		if nic.GetMachine().GetKind() != registry.VirtualMachine.Kind || !seen[registry.VirtualMachine.Kind+"/"+nic.GetMachine().GetName()] {
-			return invalid("interfaces[%d].machine: not a VirtualMachine this move names", i)
+		kind := nic.GetMachine().GetKind()
+		if (kind != registry.VirtualMachine.Kind && kind != registry.Container.Kind) || !seen[kind+"/"+nic.GetMachine().GetName()] {
+			return invalid("interfaces[%d].machine: not a VirtualMachine or Container this move names", i)
 		}
-		k := nic.GetMachine().GetName() + "/" + nic.GetInterface()
+		k := kind + "/" + nic.GetMachine().GetName() + "/" + nic.GetInterface()
 		if ifaces[k] {
 			return invalid("interfaces[%d]: interface %s of %s is given twice", i, nic.GetInterface(), nic.GetMachine().GetName())
 		}
@@ -189,9 +206,10 @@ type move struct {
 	p   auth.Principal
 	req *tenancyv1alpha1.MoveRequest
 
-	vms      []*computev1alpha1.VirtualMachine
-	machines map[string]*computev1alpha1.Machine // by VM name; absent if it has none
-	disks    []*storagev1alpha1.Disk
+	owners []*movedMachine
+	disks  []*storagev1alpha1.Disk
+	// endpoints are the endpoints moved containers own.
+	endpoints []*networkv1alpha1.PublicEndpoint
 	// in is every object that moves, as "Kind/name".
 	in map[string]bool
 	// target is the target project, whose uid a moved object's owner
@@ -242,8 +260,7 @@ func (mv *move) run(ctx context.Context) (*tenancyv1alpha1.MoveResponse, error) 
 	if len(mv.res.GetRefusals()) > 0 {
 		return mv.res, nil
 	}
-	nics, err := mv.landing(ctx)
-	if err != nil {
+	if err := mv.landing(ctx); err != nil {
 		return nil, err
 	}
 	if len(mv.res.GetRefusals()) > 0 {
@@ -262,14 +279,14 @@ func (mv *move) run(ctx context.Context) (*tenancyv1alpha1.MoveResponse, error) 
 	if err != nil {
 		return nil, err
 	}
-	if err := mv.write(ctx, nics); err != nil {
+	if err := mv.write(ctx); err != nil {
 		return nil, err
 	}
-	for _, vm := range mv.vms {
-		moved := proto.Clone(vm).(*computev1alpha1.VirtualMachine)
-		moved.Metadata.Project = mv.to()
-		if err := s.checkAliasesFree(ctx, mv.to(), holderOf("virtual machine", moved.GetMetadata(), nics[vm.GetMetadata().GetName()])); err != nil {
-			mv.refuse("virtual machine %s: %s in project %s", vm.GetMetadata().GetName(), connectMessage(err), mv.to())
+	for _, o := range mv.owners {
+		meta := proto.Clone(o.meta()).(*metav1.ObjectMeta)
+		meta.Project = mv.to()
+		if err := s.checkAliasesFree(ctx, mv.to(), holderOf(o.words(), meta, o.nics)); err != nil {
+			mv.refuse("%s %s: %s in project %s", o.words(), o.name(), connectMessage(err), mv.to())
 		}
 	}
 	after, err := s.tally(ctx, tenant, nil)
@@ -330,7 +347,8 @@ func (mv *move) projects(ctx context.Context) (string, error) {
 // every project of the tenant holds; a Machine by all but its status, of
 // which only its phase and the generation it was observed at: the rest,
 // such as the CPU credits its node reports every few minutes, would make a
-// preview stale for nothing.
+// preview stale for nothing. A Secret counts by all but its status, which
+// says only what its spec holds.
 func (mv *move) digest(ctx context.Context, tenant string) (string, error) {
 	h := sha256.New()
 	add := func(r registry.Resource, key resource.Key) error {
@@ -365,10 +383,13 @@ func (mv *move) digest(ctx context.Context, tenant string) (string, error) {
 				if err != nil {
 					return "", err
 				}
-				if m, ok := obj.(*computev1alpha1.Machine); ok {
-					m.Status = &computev1alpha1.MachineStatus{
-						Phase: m.GetStatus().GetPhase(), ObservedGeneration: m.GetStatus().GetObservedGeneration(),
+				switch o := obj.(type) {
+				case *computev1alpha1.Machine:
+					o.Status = &computev1alpha1.MachineStatus{
+						Phase: o.GetStatus().GetPhase(), ObservedGeneration: o.GetStatus().GetObservedGeneration(),
 					}
+				case *secretsv1alpha1.Secret:
+					o.Status = nil
 				}
 				if err := digestObject(h, obj); err != nil {
 					return "", err
@@ -403,38 +424,122 @@ func digestObject(h hash.Hash, obj proto.Message) error {
 	return nil
 }
 
-// gather reads what is named, and adds what each VM owns: its Machine, and
-// the root disk made for it from an image.
+// movedMachine is a VirtualMachine or Container that moves, with the
+// Machine it owns: what moves the same way for either.
+type movedMachine struct {
+	r   registry.Resource
+	obj proto.Message // as stored
+	// machine is its Machine, nil while it has none.
+	machine *computev1alpha1.Machine
+	// nics are its interfaces as the target has them (landing).
+	nics []*computev1alpha1.NetworkInterface
+}
+
+func (o *movedMachine) meta() *metav1.ObjectMeta { return object.Meta(o.obj) }
+func (o *movedMachine) name() string             { return o.meta().GetName() }
+func (o *movedMachine) key() string              { return o.r.Kind + "/" + o.name() }
+func (o *movedMachine) words() string            { return kindWords(o.r.Kind) }
+
+// vm is the VirtualMachine it is, nil for a Container.
+func (o *movedMachine) vm() *computev1alpha1.VirtualMachine {
+	vm, _ := o.obj.(*computev1alpha1.VirtualMachine)
+	return vm
+}
+
+// container is the Container it is, nil for a VirtualMachine.
+func (o *movedMachine) container() *computev1alpha1.Container {
+	c, _ := o.obj.(*computev1alpha1.Container)
+	return c
+}
+
+// machineName is the name its controller gives its Machine.
+func (o *movedMachine) machineName() string {
+	if o.vm() != nil {
+		return vmMachineName(o.name())
+	}
+	return machineName(o.name())
+}
+
+// cli is its kind as the hangar CLI takes it.
+func (o *movedMachine) cli() string {
+	if o.vm() != nil {
+		return "vm"
+	}
+	return "ct"
+}
+
+func (o *movedMachine) runs() bool {
+	if vm := o.vm(); vm != nil {
+		return vmRuns(vm.GetSpec())
+	}
+	return containerRuns(o.container().GetSpec())
+}
+
+func (o *movedMachine) interfaces() []*computev1alpha1.NetworkInterface {
+	if vm := o.vm(); vm != nil {
+		return vm.GetSpec().GetInterfaces()
+	}
+	return o.container().GetSpec().GetInterfaces()
+}
+
+// startsWith says how the machine learns what the move changed: at its
+// next start, from DHCP for a VM's guest.
+func (o *movedMachine) startsWith(what string) string {
+	if o.vm() != nil {
+		return "The guest learns " + what + " from DHCP at its next start"
+	}
+	return "The container learns " + what + " at its next start"
+}
+
+// kindWords is a moved kind as a refusal says it.
+func kindWords(kind string) string {
+	switch kind {
+	case registry.VirtualMachine.Kind:
+		return "virtual machine"
+	case registry.PublicEndpoint.Kind:
+		return "public endpoint"
+	}
+	return strings.ToLower(kind)
+}
+
+// gather reads what is named, and adds what each VM or Container owns: its
+// Machine; a VM's root disk made for it from an image; a Container's
+// endpoints of its public ports.
 func (mv *move) gather(ctx context.Context) error {
 	s := mv.s
-	mv.machines = map[string]*computev1alpha1.Machine{}
 	mv.in = map[string]bool{}
 	var diskNames []string
 	for _, o := range mv.req.GetObjects() {
 		key := resource.Key{Project: mv.from(), Name: o.GetName()}
 		switch o.GetKind() {
-		case registry.VirtualMachine.Kind:
-			obj, err := s.get(ctx, registry.VirtualMachine, key)
+		case registry.VirtualMachine.Kind, registry.Container.Kind:
+			r := movedKind(o.GetKind())
+			obj, err := s.get(ctx, r, key)
 			if err != nil {
 				return err
 			}
 			if obj == nil {
-				mv.refuse("virtual machine %s does not exist in project %s", o.GetName(), mv.from())
+				mv.refuse("%s %s does not exist in project %s", kindWords(r.Kind), o.GetName(), mv.from())
 				continue
 			}
-			vm := obj.(*computev1alpha1.VirtualMachine)
-			mv.vms = append(mv.vms, vm)
-			mv.in[registry.VirtualMachine.Kind+"/"+o.GetName()] = true
-			mobj, err := s.get(ctx, registry.Machine, resource.Key{Project: mv.from(), Name: vmMachineName(o.GetName())})
+			owner := &movedMachine{r: r, obj: obj}
+			mv.owners = append(mv.owners, owner)
+			mv.in[owner.key()] = true
+			mobj, err := s.get(ctx, registry.Machine, resource.Key{Project: mv.from(), Name: owner.machineName()})
 			if err != nil {
 				return err
 			}
-			if m, ok := mobj.(*computev1alpha1.Machine); ok && ownedBy(m.GetMetadata(), vm.GetMetadata().GetUid()) {
-				mv.machines[o.GetName()] = m
+			if m, ok := mobj.(*computev1alpha1.Machine); ok && ownedBy(m.GetMetadata(), owner.meta().GetUid()) {
+				owner.machine = m
 				mv.in[registry.Machine.Kind+"/"+m.GetMetadata().GetName()] = true
 			}
-			if vm.GetSpec().GetRootDisk().GetFromImage() != nil {
+			if vm := owner.vm(); vm != nil && vm.GetSpec().GetRootDisk().GetFromImage() != nil {
 				diskNames = append(diskNames, rootDiskName(o.GetName()))
+			}
+			if c := owner.container(); c != nil {
+				if err := mv.gatherEndpoints(ctx, c); err != nil {
+					return err
+				}
 			}
 		case registry.Disk.Kind:
 			diskNames = append(diskNames, o.GetName())
@@ -464,8 +569,8 @@ func (mv *move) gather(ctx context.Context) error {
 		})
 		// The VM's own, as its controller has it (ensureRootDisk): made for
 		// it, whether or not it is to outlive it.
-		if !named && !slices.ContainsFunc(mv.vms, func(vm *computev1alpha1.VirtualMachine) bool {
-			return d.GetMetadata().GetAnnotations()[RootDiskOf] == vm.GetMetadata().GetUid()
+		if !named && !slices.ContainsFunc(mv.owners, func(o *movedMachine) bool {
+			return o.vm() != nil && d.GetMetadata().GetAnnotations()[RootDiskOf] == o.meta().GetUid()
 		}) {
 			// Of the VM's root disk's name, but not made for it: checked as
 			// any other disk it uses.
@@ -484,37 +589,57 @@ func (mv *move) gather(ctx context.Context) error {
 	return nil
 }
 
+// gatherEndpoints adds the endpoints container c owns, those of its public
+// ports (reconcileContainerEndpoints), each of which the caller needs the
+// grants on a named object needs.
+func (mv *move) gatherEndpoints(ctx context.Context, c *computev1alpha1.Container) error {
+	eps, err := mv.s.endpoints(ctx, mv.from())
+	if err != nil {
+		return err
+	}
+	for _, ep := range eps {
+		if !ownedBy(ep.GetMetadata(), c.GetMetadata().GetUid()) {
+			continue
+		}
+		name := ep.GetMetadata().GetName()
+		if err := mv.s.mayMove(mv.p, registry.PublicEndpoint, name, mv.from(), mv.to()); err != nil {
+			return err
+		}
+		mv.endpoints = append(mv.endpoints, ep)
+		mv.in[registry.PublicEndpoint.Kind+"/"+name] = true
+	}
+	return nil
+}
+
 // check refuses what keeps the set from moving: a machine not stopped, a
 // set not closed, something pointing at what moves, a name taken in the
 // target.
 func (mv *move) check(ctx context.Context) error {
 	s := mv.s
-	for _, vm := range mv.vms {
-		name := vm.GetMetadata().GetName()
-		if vm.GetMetadata().GetDeleteTime() != nil {
-			mv.refuse("virtual machine %s is being deleted", name)
+	for _, o := range mv.owners {
+		name := o.name()
+		if o.meta().GetDeleteTime() != nil {
+			mv.refuse("%s %s is being deleted", o.words(), name)
 		}
-		if vmRuns(vm.GetSpec()) {
-			mv.refuse("virtual machine %s is not asked to stop: stop it (hangar stop vm %s), wait until it has stopped, and move it then", name, name)
-		} else if m := mv.machines[name]; m != nil && !machineHasStopped(m) {
-			mv.refuse("virtual machine %s has not been reported stopped yet: wait until it has (hangar stop vm %s --wait)", name, name)
+		if o.runs() {
+			mv.refuse("%s %s is not asked to stop: stop it (hangar stop %s %s), wait until it has stopped, and move it then", o.words(), name, o.cli(), name)
+		} else if m := o.machine; m != nil && !machineHasStopped(m) {
+			mv.refuse("%s %s has not been reported stopped yet: wait until it has (hangar stop %s %s --wait)", o.words(), name, o.cli(), name)
 		}
-		for _, d := range vmDisks(vm) {
-			if mv.in[registry.Disk.Kind+"/"+d] {
-				continue
-			}
-			obj, err := s.get(ctx, registry.Disk, resource.Key{Project: mv.from(), Name: d})
-			if err != nil {
+		if vm := o.vm(); vm != nil {
+			if err := mv.checkVMVolumes(ctx, vm); err != nil {
 				return err
 			}
-			// A root disk its controller has yet to make is made in the
-			// target.
-			if obj != nil || d != rootDiskName(name) || vm.GetSpec().GetRootDisk().GetFromImage() == nil {
-				mv.refuse("virtual machine %s uses disk %s, which is not in the move: name it too", name, d)
-			}
 		}
-		for _, fs := range vm.GetSpec().GetFileShares() {
-			mv.refuse("virtual machine %s mounts file share %s: virtual machines with file shares cannot be moved yet", name, fs.GetName())
+		if c := o.container(); c != nil {
+			for _, d := range containerDisks(c.GetSpec()) {
+				if !mv.in[registry.Disk.Kind+"/"+d] {
+					mv.refuse("container %s mounts disk %s, which is not in the move: name it too", name, d)
+				}
+			}
+			for _, fs := range containerShares(c.GetSpec().GetVolumes()) {
+				mv.refuse("container %s mounts file share %s: containers with file shares cannot be moved yet", name, fs)
+			}
 		}
 	}
 	vms, err := mv.decodeAll(ctx, registry.VirtualMachine)
@@ -549,8 +674,8 @@ func (mv *move) check(ctx context.Context) error {
 		}
 		for _, o := range containers {
 			c := o.(*computev1alpha1.Container)
-			if slices.Contains(containerDisks(c.GetSpec()), name) {
-				mv.refuse("disk %s is mounted by container %s: containers cannot be moved yet; take the disk off it first", name, c.GetMetadata().GetName())
+			if slices.Contains(containerDisks(c.GetSpec()), name) && !mv.in[registry.Container.Kind+"/"+c.GetMetadata().GetName()] {
+				mv.refuse("disk %s is mounted by container %s, which is not in the move: name it too, or take the disk off it", name, c.GetMetadata().GetName())
 			}
 		}
 		for _, o := range machines {
@@ -566,12 +691,25 @@ func (mv *move) check(ctx context.Context) error {
 	if err := mv.checkPointers(ctx); err != nil {
 		return err
 	}
-	for _, vm := range mv.vms {
-		if err := mv.checkFree(ctx, registry.VirtualMachine, vm.GetMetadata().GetName()); err != nil {
+	for _, o := range mv.owners {
+		if err := mv.checkFree(ctx, o.r, o.name()); err != nil {
 			return err
 		}
-		if m := mv.machines[vm.GetMetadata().GetName()]; m != nil {
+		if m := o.machine; m != nil {
 			if err := mv.checkFree(ctx, registry.Machine, m.GetMetadata().GetName()); err != nil {
+				return err
+			}
+		}
+		if c := o.container(); c != nil {
+			// The endpoints its public ports have yet to get are made in the
+			// target, under the target's name.
+			ports := slices.DeleteFunc(slices.Clone(c.GetSpec().GetPorts()), func(p *computev1alpha1.ContainerPort) bool {
+				return mv.in[registry.PublicEndpoint.Kind+"/"+containerEndpointName(o.name(), p.GetName())]
+			})
+			if err := validateContainerPorts(mv.to(), o.name(), ports); err != nil {
+				mv.refuse("container %s: %s in project %s", o.name(), connectMessage(err), mv.to())
+			}
+			if err := mv.checkPortEndpoints(ctx, o.name(), ports); err != nil {
 				return err
 			}
 		}
@@ -581,29 +719,114 @@ func (mv *move) check(ctx context.Context) error {
 			return err
 		}
 	}
+	for _, ep := range mv.endpoints {
+		name := ep.GetMetadata().GetName()
+		// Moved, it would take its hostname in the target for good, as it
+		// goes.
+		if ep.GetMetadata().GetDeleteTime() != nil {
+			mv.refuse("public endpoint %s is being deleted: wait until it is gone, then move", name)
+		}
+		if err := mv.checkFree(ctx, registry.PublicEndpoint, name); err != nil {
+			return err
+		}
+		if err := checkEndpointLabel(endpointLabel(mv.to(), name)); err != nil {
+			mv.refuse("public endpoint %s: %s in project %s", name, connectMessage(err), mv.to())
+		}
+	}
+	return nil
+}
+
+// checkPortEndpoints refuses moving container, whose public ports ports
+// have no endpoint yet, where the endpoint its controller would make for
+// one in the target could not be: one of its name is there, or another
+// endpoint holds its hostname label.
+func (mv *move) checkPortEndpoints(ctx context.Context, container string, ports []*computev1alpha1.ContainerPort) error {
+	for _, p := range ports {
+		if !p.GetPublic() {
+			continue
+		}
+		name := containerEndpointName(container, p.GetName())
+		obj, err := mv.s.get(ctx, registry.PublicEndpoint, resource.Key{Project: mv.to(), Name: name})
+		if err != nil {
+			return err
+		}
+		if obj != nil {
+			mv.refuse("container %s: project %s already has a public endpoint named %s, the one its public port %s would get there: delete it first",
+				container, mv.to(), name, p.GetName())
+		}
+		claim := endpointClaim(resource.Key{Project: mv.to(), Name: name})
+		held, err := mv.s.store.Get(ctx, claim.key)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if string(held.Data) != claim.holder {
+			mv.refuse("container %s: the endpoint of its public port %s would have the %s in project %s, which is held by another public endpoint and is never given to another; a move never renames",
+				container, p.GetName(), claim.what, mv.to())
+		}
+	}
+	return nil
+}
+
+// checkVMVolumes refuses a VM using a disk the move leaves out, or a file
+// share.
+func (mv *move) checkVMVolumes(ctx context.Context, vm *computev1alpha1.VirtualMachine) error {
+	name := vm.GetMetadata().GetName()
+	for _, d := range vmDisks(vm) {
+		if mv.in[registry.Disk.Kind+"/"+d] {
+			continue
+		}
+		obj, err := mv.s.get(ctx, registry.Disk, resource.Key{Project: mv.from(), Name: d})
+		if err != nil {
+			return err
+		}
+		// A root disk its controller has yet to make is made in the
+		// target.
+		if obj != nil || d != rootDiskName(name) || vm.GetSpec().GetRootDisk().GetFromImage() == nil {
+			mv.refuse("virtual machine %s uses disk %s, which is not in the move: name it too", name, d)
+		}
+	}
+	for _, fs := range vm.GetSpec().GetFileShares() {
+		mv.refuse("virtual machine %s mounts file share %s: virtual machines with file shares cannot be moved yet", name, fs.GetName())
+	}
 	return nil
 }
 
 // checkPointers refuses objects of kinds that point at a machine, and do
-// not move in this layer, pointing at a VM that does.
+// not move in this layer, pointing at a VM or Container that does. A
+// Container's own endpoints move with it.
 func (mv *move) checkPointers(ctx context.Context) error {
+	// target is the kind and name of what an object points at, by which of
+	// a VM or a Container its target names.
+	target := func(vm, ctr string) (kind, name string) {
+		if vm != "" {
+			return registry.VirtualMachine.Kind, vm
+		}
+		return registry.Container.Kind, ctr
+	}
 	type pointer struct {
-		r   registry.Resource
-		vm  func(proto.Message) string
-		fix string
+		r      registry.Resource
+		target func(proto.Message) (kind, name string)
+		fix    string
 	}
 	pointers := []pointer{
-		{registry.Address, func(o proto.Message) string {
-			return o.(*networkv1alpha1.Address).GetSpec().GetTarget().GetVirtualMachine()
+		{registry.Address, func(o proto.Message) (string, string) {
+			t := o.(*networkv1alpha1.Address).GetSpec().GetTarget()
+			return target(t.GetVirtualMachine(), t.GetContainer())
 		}, "addresses cannot move yet; delete it, and make it again in the target after the move, which gives it another address"},
-		{registry.PortForward, func(o proto.Message) string {
-			return o.(*networkv1alpha1.PortForward).GetSpec().GetTarget().GetVirtualMachine()
+		{registry.PortForward, func(o proto.Message) (string, string) {
+			t := o.(*networkv1alpha1.PortForward).GetSpec().GetTarget()
+			return target(t.GetVirtualMachine(), t.GetContainer())
 		}, "port forwards cannot move yet; delete it, and make it again in the target after the move, which gives it another port"},
-		{registry.PublicEndpoint, func(o proto.Message) string {
-			return o.(*networkv1alpha1.PublicEndpoint).GetSpec().GetTarget().GetVirtualMachine()
+		{registry.PublicEndpoint, func(o proto.Message) (string, string) {
+			t := o.(*networkv1alpha1.PublicEndpoint).GetSpec().GetTarget()
+			return target(t.GetVirtualMachine(), t.GetContainer())
 		}, "public endpoints cannot move yet; a public endpoint made again in the target has another hostname, and the old one stops working for good"},
-		{registry.EndpointService, func(o proto.Message) string {
-			return o.(*networkv1alpha1.EndpointService).GetSpec().GetTarget().GetVirtualMachine()
+		{registry.EndpointService, func(o proto.Message) (string, string) {
+			t := o.(*networkv1alpha1.EndpointService).GetSpec().GetTarget()
+			return target(t.GetVirtualMachine(), t.GetContainer())
 		}, "an endpoint service never moves: what its network endpoints reach in the target is for you to decide; delete it first"},
 	}
 	for _, pt := range pointers {
@@ -612,19 +835,22 @@ func (mv *move) checkPointers(ctx context.Context) error {
 			return err
 		}
 		for _, o := range objs {
-			if vm := pt.vm(o); vm != "" && mv.in[registry.VirtualMachine.Kind+"/"+vm] {
-				mv.refuse("%s %s points at virtual machine %s: %s", strings.ToLower(pt.r.Kind), object.Meta(o).GetName(), vm, pt.fix)
+			if mv.in[pt.r.Kind+"/"+object.Meta(o).GetName()] {
+				continue
+			}
+			if kind, name := pt.target(o); name != "" && mv.in[kind+"/"+name] {
+				mv.refuse("%s %s points at %s %s: %s", strings.ToLower(pt.r.Kind), object.Meta(o).GetName(), kindWords(kind), name, pt.fix)
 			}
 		}
 		// One in the target waits for a machine of the name, and would take
-		// the moved VM for it: its address, or the internet, on arrival.
+		// the moved one for it: its address, or the internet, on arrival.
 		if objs, err = mv.decodeIn(ctx, pt.r, mv.to()); err != nil {
 			return err
 		}
 		for _, o := range objs {
-			if vm := pt.vm(o); vm != "" && mv.in[registry.VirtualMachine.Kind+"/"+vm] {
-				mv.refuse("%s %s in project %s names virtual machine %s, and would take the moved one for it: delete it first",
-					strings.ToLower(pt.r.Kind), object.Meta(o).GetName(), mv.to(), vm)
+			if kind, name := pt.target(o); name != "" && mv.in[kind+"/"+name] {
+				mv.refuse("%s %s in project %s names %s %s, and would take the moved one for it: delete it first",
+					strings.ToLower(pt.r.Kind), object.Meta(o).GetName(), mv.to(), kindWords(kind), name)
 			}
 		}
 	}
@@ -668,18 +894,17 @@ func (mv *move) decodeIn(ctx context.Context, r registry.Resource, project strin
 	return out, nil
 }
 
-// landing is each VM's interfaces as the target has them, by VM name: on
-// the network the request names for it, "default" if none, in the groups it
-// names, the network's default group if none, with its aliases.
-func (mv *move) landing(ctx context.Context) (map[string][]*computev1alpha1.NetworkInterface, error) {
+// landing sets each VM's and Container's interfaces as the target has them:
+// on the network the request names for it, "default" if none, in the groups
+// it names, the network's default group if none, with its aliases.
+func (mv *move) landing(ctx context.Context) error {
 	asked := map[string]*tenancyv1alpha1.MoveInterface{}
 	for _, nic := range mv.req.GetInterfaces() {
-		asked[nic.GetMachine().GetName()+"/"+nic.GetInterface()] = nic
+		asked[nic.GetMachine().GetKind()+"/"+nic.GetMachine().GetName()+"/"+nic.GetInterface()] = nic
 	}
-	out := map[string][]*computev1alpha1.NetworkInterface{}
-	for _, vm := range mv.vms {
-		name := vm.GetMetadata().GetName()
-		have := vm.GetSpec().GetInterfaces()
+	for _, o := range mv.owners {
+		name := o.name()
+		have := o.interfaces()
 		implicit := len(have) == 0
 		if implicit {
 			have = []*computev1alpha1.NetworkInterface{{Network: computeapi.DefaultNetwork}}
@@ -690,41 +915,41 @@ func (mv *move) landing(ctx context.Context) (map[string][]*computev1alpha1.Netw
 		for i, nic := range have {
 			iface := fmt.Sprintf("eth%d", i)
 			landed := &computev1alpha1.NetworkInterface{Network: computeapi.DefaultNetwork, Aliases: slices.Clone(nic.GetAliases())}
-			if a := asked[name+"/"+iface]; a != nil {
+			if a := asked[o.key()+"/"+iface]; a != nil {
 				if a.GetNetwork() != "" {
 					landed.Network = a.GetNetwork()
 				}
 				landed.SecurityGroups = slices.Clone(a.GetSecurityGroups())
-				delete(asked, name+"/"+iface)
+				delete(asked, o.key()+"/"+iface)
 			}
 			if other, taken := on[landed.GetNetwork()]; taken {
 				twice = true
-				mv.refuse("virtual machine %s: %s and %s would both land on network %s of project %s: name another network for one of them in interfaces",
-					name, other, iface, landed.GetNetwork(), mv.to())
+				mv.refuse("%s %s: %s and %s would both land on network %s of project %s: name another network for one of them in interfaces",
+					o.words(), name, other, iface, landed.GetNetwork(), mv.to())
 			}
 			on[landed.GetNetwork()] = iface
 			nics = append(nics, landed)
 		}
 		if implicit && len(nics) == 1 && nics[0].GetNetwork() == computeapi.DefaultNetwork && len(nics[0].GetSecurityGroups()) == 0 {
-			// Still the one a VM naming none has.
+			// Still the one a machine naming none has.
 			nics = nil
 		}
 		if err := mv.s.validateInterfaces(ctx, mv.to(), nics); err != nil && !twice {
-			mv.refuse("virtual machine %s: %s in project %s", name, connectMessage(err), mv.to())
+			mv.refuse("%s %s: %s in project %s", o.words(), name, connectMessage(err), mv.to())
 		}
-		out[name] = nics
+		o.nics = nics
 	}
 	for k := range asked {
-		vm, iface, _ := strings.Cut(k, "/")
-		return nil, invalid("interfaces: virtual machine %s has no interface %s", vm, iface)
+		kind, rest, _ := strings.Cut(k, "/")
+		name, iface, _ := strings.Cut(rest, "/")
+		return invalid("interfaces: %s %s has no interface %s", kindWords(kind), name, iface)
 	}
-	return out, nil
+	return nil
 }
 
-// write moves every object, rewritten for the target, and records what
-// changes for the user.
-func (mv *move) write(ctx context.Context, nics map[string][]*computev1alpha1.NetworkInterface) error {
-	s := mv.s
+// write moves every object, rewritten for the target, copies the Secrets
+// moved containers name, and records what changes for the user.
+func (mv *move) write(ctx context.Context) error {
 	for _, d := range mv.disks {
 		moved := proto.Clone(d).(*storagev1alpha1.Disk)
 		mv.retarget(moved.GetMetadata())
@@ -732,12 +957,30 @@ func (mv *move) write(ctx context.Context, nics map[string][]*computev1alpha1.Ne
 			return err
 		}
 	}
-	for _, vm := range mv.vms {
-		name := vm.GetMetadata().GetName()
-		moved := proto.Clone(vm).(*computev1alpha1.VirtualMachine)
-		mv.retarget(moved.GetMetadata())
-		moved.Spec.Interfaces = nics[name]
-		if vmHasTPM(vm) {
+	for _, o := range mv.owners {
+		if err := mv.writeOwner(ctx, o); err != nil {
+			return err
+		}
+	}
+	for _, ep := range mv.endpoints {
+		if err := mv.writeEndpoint(ctx, ep); err != nil {
+			return err
+		}
+	}
+	return mv.copySecrets(ctx)
+}
+
+// writeOwner moves o, a VM or a Container, its interfaces onto o.nics, and
+// its Machine; a VM's TPM key is sealed again for its new key.
+func (mv *move) writeOwner(ctx context.Context, o *movedMachine) error {
+	s := mv.s
+	name := o.name()
+	moved := proto.Clone(o.obj)
+	mv.retarget(object.Meta(moved))
+	switch m := moved.(type) {
+	case *computev1alpha1.VirtualMachine:
+		m.Spec.Interfaces = o.nics
+		if vm := o.vm(); vmHasTPM(vm) {
 			if s.cfg.Secrets == nil {
 				return connect.NewError(connect.CodeFailedPrecondition, errNoKEKForTPM)
 			}
@@ -745,53 +988,61 @@ func (mv *move) write(ctx context.Context, nics map[string][]*computev1alpha1.Ne
 			if err != nil {
 				return fmt.Errorf("open the TPM key of virtual machine %s: %w", name, err)
 			}
-			sealed, err := s.cfg.Secrets.Seal(vmTPMObject(moved), key)
+			sealed, err := s.cfg.Secrets.Seal(vmTPMObject(m), key)
 			clear(key[tpmKeyEntry])
 			if err != nil {
 				return fmt.Errorf("seal the TPM key of virtual machine %s: %w", name, err)
 			}
-			moved.Spec.Tpm.SealedKey = sealed
-			mv.change(registry.VirtualMachine.Kind, name, "TPM key", "sealed for project "+mv.from(), "sealed for project "+mv.to(),
+			m.Spec.Tpm.SealedKey = sealed
+			mv.change(o.r.Kind, name, "TPM key", "sealed for project "+mv.from(), "sealed for project "+mv.to(),
 				"The TPM's state is kept; only the key it is encrypted with is sealed again.")
 		}
-		if err := mv.moveObject(ctx, registry.VirtualMachine, vm, moved); err != nil {
+	case *computev1alpha1.Container:
+		m.Spec.Interfaces = o.nics
+	}
+	if err := mv.moveObject(ctx, o.r, o.obj, moved); err != nil {
+		return err
+	}
+	mv.change(o.r.Kind, name, "DNS name", dnsName(name, mv.from()), dnsName(name, mv.to()),
+		"Other machines reach it by its new name; the old one stops resolving. "+o.startsWith("its new search domain")+".")
+	for _, nic := range machineInterfaces(o.nics) {
+		for _, a := range nic.GetAliases() {
+			mv.change(o.r.Kind, name, "DNS name (alias on "+nic.GetName()+")", dnsName(a, mv.from()), dnsName(a, mv.to()), "")
+		}
+	}
+	if o.machine != nil {
+		if err := mv.writeMachine(ctx, o); err != nil {
 			return err
 		}
-		mv.change(registry.VirtualMachine.Kind, name, "DNS name", dnsName(name, mv.from()), dnsName(name, mv.to()),
-			"Other machines reach it by its new name; the old one stops resolving. The guest learns its new search domain from DHCP at its next start.")
-		for _, nic := range machineInterfaces(nics[name]) {
-			for _, a := range nic.GetAliases() {
-				mv.change(registry.VirtualMachine.Kind, name, "DNS name (alias on "+nic.GetName()+")", dnsName(a, mv.from()), dnsName(a, mv.to()), "")
-			}
-		}
-		if m := mv.machines[name]; m != nil {
-			if err := mv.writeMachine(ctx, vm, m, nics[name]); err != nil {
-				return err
-			}
-		}
+	}
+	if ts := o.container().GetSpec().GetTailscale(); ts != nil {
+		host := machineTailscale(name, ts).GetHostname()
+		mv.change(o.r.Kind, name, "tailnet node", host, host,
+			"Kept: a node that has logged in keeps its identity, whose state is on its root disk, which moves. "+
+				"Only a node that has not logged in yet uses the auth key, "+ts.GetAuthSecret()+" of project "+mv.to()+".")
 	}
 	return nil
 }
 
-// writeMachine moves m, VM vm's machine, its interfaces onto nics: each
-// gets an IPv4 address of its network in the target, and keeps its IPv6
-// address, which is of its node's prefix, whatever the project.
-func (mv *move) writeMachine(ctx context.Context, vm *computev1alpha1.VirtualMachine, m *computev1alpha1.Machine, nics []*computev1alpha1.NetworkInterface) error {
-	vmName := vm.GetMetadata().GetName()
+// writeMachine moves o's Machine, its interfaces onto o.nics: each gets an
+// IPv4 address of its network in the target, and keeps its IPv6 address,
+// which is of its node's prefix, whatever the project.
+func (mv *move) writeMachine(ctx context.Context, o *movedMachine) error {
+	name, m := o.name(), o.machine
 	moved := proto.Clone(m).(*computev1alpha1.Machine)
 	mv.retarget(moved.GetMetadata())
 	had := map[string]*computev1alpha1.MachineInterface{}
 	for _, nic := range m.GetSpec().GetInterfaces() {
 		had[nic.GetName()] = nic
 	}
-	landed := machineInterfaces(nics)
+	landed := machineInterfaces(o.nics)
 	for _, nic := range landed {
 		old := had[nic.GetName()]
 		nic.Ipv6 = old.GetIpv6()
 		addr, err := mv.s.freeAddress(ctx, mv.to(), nic.GetNetwork())
 		var b *blocked
 		if errors.As(err, &b) {
-			mv.refuse("virtual machine %s, %s: %s in project %s", vmName, nic.GetName(), b.message, mv.to())
+			mv.refuse("%s %s, %s: %s in project %s", o.words(), name, nic.GetName(), b.message, mv.to())
 			continue
 		}
 		if err != nil {
@@ -801,18 +1052,218 @@ func (mv *move) writeMachine(ctx context.Context, vm *computev1alpha1.VirtualMac
 		// one; an earlier machine of the move is written, so freeAddress
 		// sees what it drew.
 		nic.Ipv4 = addr
-		mv.change(registry.VirtualMachine.Kind, vmName, "network of "+nic.GetName(), mv.from()+"/"+old.GetNetwork(), mv.to()+"/"+nic.GetNetwork(), "")
-		mv.change(registry.VirtualMachine.Kind, vmName, "security groups of "+nic.GetName(),
+		mv.change(o.r.Kind, name, "network of "+nic.GetName(), mv.from()+"/"+old.GetNetwork(), mv.to()+"/"+nic.GetNetwork(), "")
+		mv.change(o.r.Kind, name, "security groups of "+nic.GetName(),
 			strings.Join(old.GetSecurityGroups(), ", "), strings.Join(nic.GetSecurityGroups(), ", "),
 			"The groups of the network in the target, whose rules may differ from those of the same name in "+mv.from()+".")
-		mv.change(registry.VirtualMachine.Kind, vmName, "IPv4 address of "+nic.GetName(), old.GetIpv4(), addr,
-			"The guest gets it from DHCP at its next start; an address set by hand inside the guest has to be changed there.")
+		note := o.startsWith("it") + "."
+		if o.vm() != nil {
+			note = "The guest gets it from DHCP at its next start; an address set by hand inside the guest has to be changed there."
+		}
+		mv.change(o.r.Kind, name, "IPv4 address of "+nic.GetName(), old.GetIpv4(), addr, note)
 		if v6 := nic.GetIpv6(); v6 != "" {
-			mv.change(registry.VirtualMachine.Kind, vmName, "IPv6 address of "+nic.GetName(), v6, v6, "Kept: it is of the node's prefix, not of the project.")
+			mv.change(o.r.Kind, name, "IPv6 address of "+nic.GetName(), v6, v6, "Kept: it is of the node's prefix, not of the project.")
 		}
 	}
 	moved.Spec.Interfaces = landed
 	return mv.moveObject(ctx, registry.Machine, m, moved)
+}
+
+// writeEndpoint moves ep, an endpoint of a moved container's public port:
+// it takes its hostname label in the target for good, as a create would
+// (endpointClaim), and leaves the old one claimed for the source, so the
+// old URL never serves again. What its status says of where it is served
+// is cleared, for its controller to say again.
+func (mv *move) writeEndpoint(ctx context.Context, ep *networkv1alpha1.PublicEndpoint) error {
+	s := mv.s
+	name := ep.GetMetadata().GetName()
+	claim := endpointClaim(resource.Key{Project: mv.to(), Name: name})
+	if _, err := s.backend(registry.PublicEndpoint).takeClaim(ctx, claim); err != nil {
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			return err
+		}
+		mv.refuse("public endpoint %s: its %s in project %s is held by another public endpoint, and is never given to another; a move never renames",
+			name, claim.what, mv.to())
+		return nil
+	}
+	moved := proto.Clone(ep).(*networkv1alpha1.PublicEndpoint)
+	mv.retarget(moved.GetMetadata())
+	if st := moved.GetStatus(); st != nil {
+		st.Hostname, st.Url, st.Machine, st.Node = "", "", "", ""
+	}
+	if err := mv.moveObject(ctx, registry.PublicEndpoint, ep, moved); err != nil {
+		return err
+	}
+	url := func(project string) string {
+		return "https://" + endpointLabel(project, name) + "." + s.endpointDomain()
+	}
+	mv.change(registry.PublicEndpoint.Kind, name, "URL", url(mv.from()), url(mv.to()),
+		"The old URL stops working for good: its hostname stays with this endpoint's name in project "+mv.from()+", and is never given to another.")
+	return nil
+}
+
+// copySecrets makes in the target each Secret a moved container names that
+// the target does not have, a copy of the source's with a uid of its own,
+// its data sealed for its new key; uses one the target has of the same
+// type and data; and refuses one it has otherwise. The source's are never
+// changed. The caller needs get on Secrets in the source and apply on them
+// in the target for each name, checked before any of them is read: what a
+// preview says of one tells whether it exists, and whether its data equals
+// the target's.
+func (mv *move) copySecrets(ctx context.Context) error {
+	s := mv.s
+	var names []string
+	users := map[string][]string{} // containers by secret
+	for _, o := range mv.owners {
+		c := o.container()
+		if c == nil {
+			continue
+		}
+		named := slices.Clone(c.GetSpec().GetImagePullSecrets())
+		if ts := c.GetSpec().GetTailscale().GetAuthSecret(); ts != "" {
+			named = append(named, ts)
+		}
+		for _, n := range named {
+			if _, seen := users[n]; !seen {
+				names = append(names, n)
+			}
+			if !slices.Contains(users[n], o.name()) {
+				users[n] = append(users[n], o.name())
+			}
+		}
+	}
+	b := s.backend(registry.Secret)
+	for _, n := range names {
+		if err := b.authorize(mv.p, authz.Get, b.target(resource.Key{Project: mv.from(), Name: n}, nil), "secret "+n+" in project "+mv.from()); err != nil {
+			return err
+		}
+		if err := b.authorize(mv.p, authz.Apply, b.target(resource.Key{Project: mv.to(), Name: n}, nil), "secret "+n+" in project "+mv.to()); err != nil {
+			return err
+		}
+	}
+	for _, n := range names {
+		by := "container " + strings.Join(users[n], ", ")
+		if len(users[n]) > 1 {
+			by = "containers " + strings.Join(users[n], ", ")
+		}
+		src, err := mv.liveSecret(ctx, mv.from(), n)
+		if err != nil {
+			return err
+		}
+		dst, err := s.get(ctx, registry.Secret, resource.Key{Project: mv.to(), Name: n})
+		if err != nil {
+			return err
+		}
+		what := "secret in project " + mv.to()
+		if dst == nil {
+			if src == nil {
+				mv.change(registry.Secret.Kind, n, what, "", "none",
+					fmt.Sprintf("Project %s has no secret %s to copy: %s names it, and will not find it in project %s either.", mv.from(), n, by, mv.to()))
+				continue
+			}
+			if err := mv.copySecret(ctx, src); err != nil {
+				return err
+			}
+			mv.change(registry.Secret.Kind, n, what, "", "copied",
+				fmt.Sprintf("A Secret of its own, with the same type and data, is made in project %s for %s; the one in project %s is kept.", mv.to(), by, mv.from()))
+			continue
+		}
+		have := dst.(*secretsv1alpha1.Secret)
+		switch {
+		case have.GetMetadata().GetDeleteTime() != nil:
+			mv.refuse("project %s has a secret %s that is being deleted, which %s names: wait until it is gone, and move then", mv.to(), n, by)
+		case src == nil:
+			// Nothing to copy, and what the container finds in the target is
+			// the target's.
+			mv.change(registry.Secret.Kind, n, what, "", "reused",
+				fmt.Sprintf("Project %s has no secret %s to copy: %s will use the one project %s has.", mv.from(), n, by, mv.to()))
+		case have.GetSpec().GetType() != src.GetSpec().GetType():
+			mv.refuse("project %s already has a secret %s of another type than the one %s names in project %s: delete it, or have the container name another secret",
+				mv.to(), n, by, mv.from())
+		default:
+			same, err := mv.sameSecretData(src, have)
+			if err != nil {
+				return err
+			}
+			if !same {
+				mv.refuse("project %s already has a secret %s whose data differs from the one %s names in project %s: give it the same data, delete it, or have the container name another secret",
+					mv.to(), n, by, mv.from())
+				continue
+			}
+			mv.change(registry.Secret.Kind, n, what, "", "reused",
+				fmt.Sprintf("Project %s already has a secret %s of the same type and data: %s uses it there.", mv.to(), n, by))
+		}
+	}
+	return nil
+}
+
+// liveSecret is the Secret name of project, nil if there is none or it is
+// being deleted, which a container already reads as none
+// (missingPullSecret).
+func (mv *move) liveSecret(ctx context.Context, project, name string) (*secretsv1alpha1.Secret, error) {
+	obj, err := mv.s.get(ctx, registry.Secret, resource.Key{Project: project, Name: name})
+	if err != nil || obj == nil {
+		return nil, err
+	}
+	sec := obj.(*secretsv1alpha1.Secret)
+	if sec.GetMetadata().GetDeleteTime() != nil {
+		return nil, nil
+	}
+	return sec, nil
+}
+
+// copySecret makes src in the target, as its owner applying it there would:
+// a new uid, its data sealed for its new key (sealSecret).
+func (mv *move) copySecret(ctx context.Context, src *secretsv1alpha1.Secret) error {
+	s := mv.s
+	if s.cfg.Secrets == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errNoKEK)
+	}
+	data, err := s.cfg.Secrets.Open(secretObject(src), src.GetSpec().GetSealed())
+	if err != nil {
+		return fmt.Errorf("open secret %s of project %s: %w", src.GetMetadata().GetName(), mv.from(), err)
+	}
+	defer clearData(data)
+	_, err = s.backend(registry.Secret).Create(ctx, &secretsv1alpha1.Secret{
+		Metadata: &metav1.ObjectMeta{
+			Project: mv.to(), Name: src.GetMetadata().GetName(),
+			Labels: maps.Clone(src.GetMetadata().GetLabels()), Annotations: maps.Clone(src.GetMetadata().GetAnnotations()),
+		},
+		Spec: &secretsv1alpha1.SecretSpec{Type: src.GetSpec().GetType(), Data: data},
+	})
+	return err
+}
+
+// sameSecretData reports whether a and b, Secrets of two projects, hold the
+// same data: by their content HMACs when both are under the current KEK,
+// whose HMACs alone compare, and by their data opened otherwise.
+func (mv *move) sameSecretData(a, b *secretsv1alpha1.Secret) (bool, error) {
+	kr := mv.s.cfg.Secrets
+	if kr == nil {
+		return false, connect.NewError(connect.CodeFailedPrecondition, errNoKEK)
+	}
+	sa, sb := a.GetSpec().GetSealed(), b.GetSpec().GetSealed()
+	if sa.GetKekId() == kr.CurrentID() && sb.GetKekId() == kr.CurrentID() && sa.GetContentHmac() != "" && sb.GetContentHmac() != "" {
+		return secrets.SameContent(sa.GetContentHmac(), sb.GetContentHmac()), nil
+	}
+	da, err := kr.Open(secretObject(a), sa)
+	if err != nil {
+		return false, fmt.Errorf("open secret %s of project %s: %w", a.GetMetadata().GetName(), a.GetMetadata().GetProject(), err)
+	}
+	defer clearData(da)
+	db, err := kr.Open(secretObject(b), sb)
+	if err != nil {
+		return false, fmt.Errorf("open secret %s of project %s: %w", b.GetMetadata().GetName(), b.GetMetadata().GetProject(), err)
+	}
+	defer clearData(db)
+	return maps.EqualFunc(da, db, bytes.Equal), nil
+}
+
+// clearData overwrites a Secret's opened values.
+func clearData(data map[string][]byte) {
+	for _, v := range data {
+		clear(v)
+	}
 }
 
 // retarget puts meta in the target project, with every owner reference

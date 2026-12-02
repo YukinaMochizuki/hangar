@@ -2,7 +2,9 @@
 
 Status: accepted, 2026-12. Built: VirtualMachines and Disks move (#296,
 #300, #301, and the change that served MoveService without
-`--enable-project-move`). Containers, FileShares, dependents and
+`--enable-project-move`); stopped Containers move, with their Machines and
+the endpoints of their public ports, and the Secrets they name are copied.
+FileShares (a container mounting one is refused), dependents and
 `hangar move` with the console are not built yet.
 
 ## Context
@@ -204,10 +206,12 @@ a moved object's data without anything telling its author to check.
 
 - **The caller needs delete on each object in the source and apply on each
   in the target**, of the object's own kind: what removing it from one and
-  making it in the other would need. Each Secret copied needs apply on
-  Secrets in the target, and nothing in the source: its data is never
-  shown, only sealed again. A recreated dependent needs the same pair for
-  its own kind.
+  making it in the other would need. Each Secret a moved container names
+  needs get on Secrets in the source and apply on them in the target,
+  whether or not the source has it: a preview says whether it exists and
+  whether its data equals the target's, which a caller who may not read
+  it could otherwise learn by guessing. A recreated dependent needs the
+  same pair for its own kind.
 - **Quota is the tenant's, and a move within it changes no total.** The
   target project's own `spec.limits`, if any, are checked as for an apply,
   counting what arrives; the source's go down by as much.
