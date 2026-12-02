@@ -237,11 +237,28 @@ function guaranteedMiB(size: Size): number | undefined {
   return reservedMiB !== undefined && reservedMiB < Math.round(size.memoryGi * 1024) ? reservedMiB : undefined;
 }
 
-/** What the chosen size is: all its own, or for a burstable one what it may drop to. */
-function SizeDetail({ size }: { size: Size }) {
+/**
+ * What a standard size's CPU and memory are to the tenant: all its own, or
+ * in a CPU pool its CPU from the plan's pool, which the Overviews' pool card
+ * names "CPU pool" (docs/decisions/cpu-pool.md). In a memory
+ * pool it speaks of CPU alone, as the Dedicated or Shared choice under it
+ * says what of the memory is reserved.
+ */
+function standardSizeText(cpuPooled: boolean, memoryPooled: boolean): string {
+  if (cpuPooled && memoryPooled) return "Its CPU comes from your plan's CPU pool.";
+  if (cpuPooled) return "All of its memory is yours. Its CPU comes from your plan's CPU pool.";
+  if (memoryPooled) return "All of its CPU is yours, all the time.";
+  return "All of its CPU and memory is yours, all the time.";
+}
+
+/**
+ * What the chosen size is: for a standard one what of it is the tenant's own
+ * (standardSizeText), for a burstable one what it may drop to.
+ */
+function SizeDetail({ size, cpuPooled, memoryPooled }: { size: Size; cpuPooled: boolean; memoryPooled: boolean }) {
   if (size.baseline === 100) {
     return (
-      <div className="mt-3 max-w-2xl rounded-lg border bg-surface px-4 py-3 text-[12.5px] text-muted">All of its CPU and memory is yours, all the time.</div>
+      <div className="mt-3 max-w-2xl rounded-lg border bg-surface px-4 py-3 text-[12.5px] text-muted">{standardSizeText(cpuPooled, memoryPooled)}</div>
     );
   }
   const reservedMiB = guaranteedMiB(size);
@@ -1116,7 +1133,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
             </Choice>
             )}
           </div>
-          {s && <SizeDetail size={s} />}
+          {s && <SizeDetail size={s} cpuPooled={cpuPool.pooled} memoryPooled={pool.pooled} />}
           {customFields && (
             <div className="mt-3">
               <SizeSliders
