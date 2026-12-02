@@ -159,14 +159,14 @@ function MemoryLine({ e }: { e: PoolEntry }) {
   const s = sizesOf(e);
   const n = (v: number) => formatNumber(+v.toFixed(2));
   const reserved = dedicated(e) ? `${gib(e.memoryGi)} Dedicated` : `${gib(e.reservedGi)} reserved`;
-  const borrowed = s.borrowedGi > 0 ? `${gib(s.borrowedGi)} borrowed` : undefined;
+  const borrowed = s.borrowedGi > 0 ? `${gib(s.borrowedGi)} over reserved` : undefined;
   const upTo = dedicated(e) ? undefined : `up to ${gib(e.memoryGi)}`;
   // What its guest uses; what it holds when its guest does not say; nothing when its node cannot tell either.
   const [use, useBare] =
     e.inUseGi !== undefined ? [`${gib(e.inUseGi)} in use`, `${n(e.inUseGi)} in use`] : e.nowGi !== undefined ? [`holds ${gib(e.nowGi)}`, `holds ${n(e.nowGi)}`] : [undefined, undefined];
   const whole = [use, reserved, borrowed, upTo].filter(Boolean).join(" · ");
   // Shorter, the units go but the last's, then what it may grow to, then all but its use.
-  const bare = [useBare, dedicated(e) ? reserved : `${n(e.reservedGi)} reserved`, borrowed && `${n(s.borrowedGi)} borrowed`, upTo]
+  const bare = [useBare, dedicated(e) ? reserved : `${n(e.reservedGi)} reserved`, borrowed && `${n(s.borrowedGi)} over reserved`, upTo]
     .filter(Boolean)
     .join(" · ");
   const texts = [whole, bare, [use, borrowed ?? reserved].filter(Boolean).join(" · "), use ?? reserved];
@@ -243,13 +243,13 @@ function SegmentCard({ s, pinned }: { s: Segment; pinned: boolean }) {
 
 /** What a segment is called to a screen reader: the machine and its state, or the other projects. */
 function segmentLabel(s: Segment): string {
-  const sizes = `${gib(s.useGi)} in use, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} borrowed` : ""}`;
+  const sizes = `${gib(s.useGi)} in use, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} over reserved` : ""}`;
   if (s.group) return `${s.group.length} more machines, ${sizes}`;
   if (!s.e) return `Other projects, ${sizes}`;
   const state = s.e.killedAt ? ", stopped for memory" : s.e.stuckSince ? ", not sharing memory" : "";
   // Its guest's use only when it says it.
   const use = s.e.inUseGi !== undefined ? `, ${gib(s.e.inUseGi)} in use` : "";
-  return `${s.e.name}${state}${use}, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} borrowed` : ""}`;
+  return `${s.e.name}${state}${use}, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} over reserved` : ""}`;
 }
 
 /** A segment's fills: muted for other projects, tinted for a marked machine. */
@@ -293,7 +293,7 @@ function Legend({ current }: { current: boolean }) {
       <span className="flex items-center gap-3 text-[11px] text-subtle">
         {([
           ["use", "in use"],
-          ["borrowed", "borrowed"],
+          ["borrowed", "over reserved"],
           ["reserved", "reserved"],
           ["free", "free"],
         ] as const).map(([kind, word]) => (
