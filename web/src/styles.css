@@ -222,6 +222,15 @@
   );
 }
 
+/* What a machine in a memory pool uses past its reservation, borrowed from its tenant's other machines (web/src/components/pool-card.tsx). */
+.pool-borrowed {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--foreground) 70%, transparent) 0 2px,
+    color-mix(in oklab, var(--foreground) 30%, transparent) 2px 4px
+  );
+}
+
 /* A select's chevron, drawn in place of the browser's control (web/src/components/form.tsx). */
 .field-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");

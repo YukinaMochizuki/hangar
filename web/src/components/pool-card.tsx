@@ -16,11 +16,11 @@ import { usePoolRead, type PoolEntry, type PoolOccupancy } from "@/lib/memory-po
 import { formatNumber } from "@/lib/quantity";
 
 /**
- * A segment: one machine; the smallest of the caller's machines together
- * where a narrow strip has no room for each (group); or other projects'
- * machines together, muted and unnamed. Its sizes in GiB.
+ * A segment: one machine, a narrow strip's "+N" group, or other projects'
+ * machines; in GiB, reserved, used, borrowed past reservations, and its
+ * length, reserved plus borrowed.
  */
-type Segment = { key: string; e?: PoolEntry; group?: PoolEntry[]; reservedGi: number; lengthGi: number };
+type Segment = { key: string; e?: PoolEntry; group?: PoolEntry[]; reservedGi: number; useGi: number; borrowedGi: number; lengthGi: number };
 
 /** The least width of a segment on a narrow screen, in px, and the gap between two. */
 const minSegmentPx = 26;
@@ -45,6 +45,8 @@ export function fitSegments(segments: Segment[], trackPx: number): Segment[] {
     key: "more",
     group: grouped.map((x) => x.e!),
     reservedGi: grouped.reduce((sum, x) => sum + x.reservedGi, 0),
+    useGi: grouped.reduce((sum, x) => sum + x.useGi, 0),
+    borrowedGi: grouped.reduce((sum, x) => sum + x.borrowedGi, 0),
     lengthGi: grouped.reduce((sum, x) => sum + x.lengthGi, 0),
   };
   return [...own.slice(0, keep), group, ...other];
@@ -59,34 +61,47 @@ const cardWidth = 260;
 const gib = (v: number) => `${formatNumber(+v.toFixed(2))} GiB`;
 
 /**
- * What a machine's segment is as long as: what its guest uses; what it has
- * when its guest does not say; its reservation when its node cannot tell
- * either.
+ * What a machine's guest uses: what it says; what the machine has when its
+ * guest does not say; its reservation when its node cannot tell either.
  */
-const lengthOf = (e: PoolEntry) => e.inUseGi ?? e.nowGi ?? e.reservedGi;
+const guestUseOf = (e: PoolEntry) => e.inUseGi ?? e.nowGi ?? e.reservedGi;
+
+/** A machine's figures as its segment draws them. */
+const sizesOf = (e: PoolEntry) => {
+  const useGi = guestUseOf(e);
+  return { reservedGi: e.reservedGi, useGi, borrowedGi: Math.max(useGi - e.reservedGi, 0), lengthGi: Math.max(e.reservedGi, useGi) };
+};
 
 const dedicated = (e: PoolEntry) => e.reservedGi >= e.memoryGi;
 
-/** Dedicated machines first, then Shared ones by what they use, largest first. */
+/** Dedicated machines first, then Shared ones by how long they are drawn, largest first. */
 function byPoolOrder(a: PoolEntry, b: PoolEntry): number {
-  return Number(!dedicated(a)) - Number(!dedicated(b)) || lengthOf(b) - lengthOf(a);
+  return Number(!dedicated(a)) - Number(!dedicated(b)) || sizesOf(b).lengthGi - sizesOf(a).lengthGi;
 }
 
 /**
- * The card's segments, in order: the machines of project, or all the caller
- * reads without one, then the rest together, with what the API summed.
+ * The segments in order: the project's machines, or all the caller reads,
+ * then the rest as one piece, with what the API summed.
  */
 export function poolSegments(o: PoolOccupancy, project?: string): Segment[] {
   const own = (project ? o.entries.filter((e) => e.project === project) : o.entries).slice().sort(byPoolOrder);
-  const segments: Segment[] = own.map((e) => ({ key: `${e.project}/${e.kind}/${e.name}`, e, reservedGi: Math.min(e.reservedGi, lengthOf(e)), lengthGi: lengthOf(e) }));
+  const segments: Segment[] = own.map((e) => ({ key: `${e.project}/${e.kind}/${e.name}`, e, ...sizesOf(e) }));
   const rest = project ? o.entries.filter((e) => e.project !== project) : [];
-  let reservedGi = o.other ? Math.min(o.other.reservedGi, o.other.inUseGi) : 0;
-  let lengthGi = o.other?.inUseGi ?? 0;
-  for (const e of rest) {
-    reservedGi += Math.min(e.reservedGi, lengthOf(e));
-    lengthGi += lengthOf(e);
+  const other = { reservedGi: 0, useGi: 0, borrowedGi: 0, lengthGi: 0 };
+  if (o.other) {
+    other.reservedGi = o.other.reservedGi;
+    other.useGi = o.other.inUseGi;
+    other.borrowedGi = Math.max(o.other.inUseGi - o.other.reservedGi, 0);
+    other.lengthGi = Math.max(o.other.reservedGi, o.other.inUseGi);
   }
-  if (lengthGi > 0) segments.push({ key: "other", reservedGi, lengthGi });
+  for (const e of rest) {
+    const s = sizesOf(e);
+    other.reservedGi += s.reservedGi;
+    other.useGi += s.useGi;
+    other.borrowedGi += s.borrowedGi;
+    other.lengthGi += s.lengthGi;
+  }
+  if (other.lengthGi > 0) segments.push({ key: "other", ...other });
   return segments;
 }
 
@@ -113,13 +128,17 @@ function SegmentLabel({ name, mark, onDark }: { name: string; mark?: Mark; onDar
   );
 }
 
-function Swatch({ kind }: { kind: "reserved" | "shared" | "free" }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-block h-2 w-3 rounded-[2px]", kind === "reserved" ? "bg-foreground/75" : kind === "shared" ? "bg-foreground/30" : "border border-border-strong bg-surface-2")}
-    />
-  );
+type Fill = "use" | "borrowed" | "reserved" | "free";
+
+const swatchClass: Record<Fill, string> = {
+  use: "bg-foreground/75",
+  borrowed: "pool-borrowed",
+  reserved: "bg-foreground/25",
+  free: "border border-border-strong bg-surface-2",
+};
+
+function Swatch({ kind }: { kind: Fill }) {
+  return <span aria-hidden className={cn("inline-block h-2 w-3 rounded-[2px]", swatchClass[kind])} />;
 }
 
 /** "1 GiB" in the mono figures of the card, the words around it plain. */
@@ -135,31 +154,23 @@ function figures(text: string): ReactNode {
   );
 }
 
-/**
- * What a machine's card says of its memory, below its name: what its guest
- * uses, what it holds and its range, in the longest words that fit; and,
- * when its segment is drawn from what it holds or from its reservation, so.
- */
+/** What a machine's card says of its memory, in the longest words that fit. */
 function MemoryLine({ e }: { e: PoolEntry }) {
-  const range = dedicated(e) ? `${gib(e.memoryGi)} Dedicated` : `${formatNumber(+e.reservedGi.toFixed(2))}–${gib(e.memoryGi)}`;
-  // A Dedicated machine holds all of its memory: its range says so.
-  const holds = e.nowGi !== undefined && !dedicated(e) ? `holds ${gib(e.nowGi)}` : undefined;
+  const s = sizesOf(e);
   const n = (v: number) => formatNumber(+v.toFixed(2));
-  let texts: string[];
-  let from: string | undefined;
-  if (e.inUseGi !== undefined) {
-    const use = `${gib(e.inUseGi)} in use`;
-    // Shorter, the units go but the range's, then the range, then what it holds.
-    texts = holds
-      ? [`${use} · ${holds} · ${range}`, `${n(e.inUseGi)} in use · holds ${n(e.nowGi ?? 0)} · ${range}`, `${use} · ${holds}`, use]
-      : [`${use} · ${range}`, use];
-  } else if (e.nowGi !== undefined) {
-    texts = holds ? [`${holds} · ${range}`, holds] : [range];
-    from = "Size from what it holds";
-  } else {
-    texts = [range];
-    from = "Size from its reservation";
-  }
+  const reserved = dedicated(e) ? `${gib(e.memoryGi)} Dedicated` : `${gib(e.reservedGi)} reserved`;
+  const borrowed = s.borrowedGi > 0 ? `${gib(s.borrowedGi)} borrowed` : undefined;
+  const upTo = dedicated(e) ? undefined : `up to ${gib(e.memoryGi)}`;
+  // What its guest uses; what it holds when its guest does not say; nothing when its node cannot tell either.
+  const [use, useBare] =
+    e.inUseGi !== undefined ? [`${gib(e.inUseGi)} in use`, `${n(e.inUseGi)} in use`] : e.nowGi !== undefined ? [`holds ${gib(e.nowGi)}`, `holds ${n(e.nowGi)}`] : [undefined, undefined];
+  const whole = [use, reserved, borrowed, upTo].filter(Boolean).join(" · ");
+  // Shorter, the units go but the last's, then what it may grow to, then all but its use.
+  const bare = [useBare, dedicated(e) ? reserved : `${n(e.reservedGi)} reserved`, borrowed && `${n(s.borrowedGi)} borrowed`, upTo]
+    .filter(Boolean)
+    .join(" · ");
+  const texts = [whole, bare, [use, borrowed ?? reserved].filter(Boolean).join(" · "), use ?? reserved];
+  const from = e.inUseGi !== undefined ? undefined : e.nowGi !== undefined ? "Size from what it holds" : "Size from its reservation";
   return (
     <>
       <div className="flex">
@@ -177,7 +188,7 @@ function SegmentCard({ s, pinned }: { s: Segment; pinned: boolean }) {
     return (
       <div className="text-[12.5px]">
         <div>
-          <span className="font-medium">{s.group.length} more machines</span> · {figures(`${gib(s.lengthGi)} in use`)}
+          <span className="font-medium">{s.group.length} more machines</span> · {figures(`${gib(s.useGi)} in use · ${gib(s.reservedGi)} reserved`)}
         </div>
         <div className="mt-1 line-clamp-3 text-[11.5px] text-muted">{s.group.map((g) => g.name).join(", ")}</div>
       </div>
@@ -186,7 +197,7 @@ function SegmentCard({ s, pinned }: { s: Segment; pinned: boolean }) {
   if (!e) {
     return (
       <div className="text-[12.5px]">
-        <span className="font-medium text-muted">Other projects</span> · {figures(`${gib(s.lengthGi)} in use`)}
+        <span className="font-medium text-muted">Other projects</span> · {figures(`${gib(s.useGi)} in use · ${gib(s.reservedGi)} reserved`)}
       </div>
     );
   }
@@ -232,24 +243,28 @@ function SegmentCard({ s, pinned }: { s: Segment; pinned: boolean }) {
 
 /** What a segment is called to a screen reader: the machine and its state, or the other projects. */
 function segmentLabel(s: Segment): string {
-  if (s.group) return `${s.group.length} more machines, ${gib(s.lengthGi)} in use`;
-  if (!s.e) return `Other projects, ${gib(s.lengthGi)} in use`;
+  const sizes = `${gib(s.useGi)} in use, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} borrowed` : ""}`;
+  if (s.group) return `${s.group.length} more machines, ${sizes}`;
+  if (!s.e) return `Other projects, ${sizes}`;
   const state = s.e.killedAt ? ", stopped for memory" : s.e.stuckSince ? ", not sharing memory" : "";
-  return `${s.e.name}${state}${s.e.inUseGi !== undefined ? `, ${gib(s.e.inUseGi)} in use` : ""}`;
+  // Its guest's use only when it says it.
+  const use = s.e.inUseGi !== undefined ? `, ${gib(s.e.inUseGi)} in use` : "";
+  return `${s.e.name}${state}${use}, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} borrowed` : ""}`;
 }
 
-/** The fills of a segment's reserved and shared parts: a marked one's take a little of its state's colour. */
-function fills(s: Segment): { reserved?: CSSProperties; shared?: CSSProperties; reservedClass: string; sharedClass: string } {
+/** A segment's fills: muted for other projects, tinted for a marked machine. */
+function fills(s: Segment): { use?: CSSProperties; reserved?: CSSProperties; useClass: string; reservedClass: string; borrowedClass: string } {
   const mark = markOf(s.e);
-  if (s.group) return { reservedClass: "bg-foreground/60", sharedClass: "bg-foreground/25" };
-  if (!s.e) return { reservedClass: "bg-foreground/25", sharedClass: "bg-foreground/10" };
-  if (!mark) return { reservedClass: "bg-foreground/75", sharedClass: "bg-foreground/30" };
+  if (s.group) return { useClass: "bg-foreground/60", reservedClass: "bg-foreground/20", borrowedClass: "pool-borrowed" };
+  if (!s.e) return { useClass: "bg-foreground/35", reservedClass: "bg-foreground/12", borrowedClass: "pool-borrowed opacity-60" };
+  if (!mark) return { useClass: "bg-foreground/75", reservedClass: "bg-foreground/25", borrowedClass: "pool-borrowed" };
   const c = markColour(mark);
   return {
-    reserved: { background: `color-mix(in oklab, color-mix(in oklab, var(--foreground) 62%, ${c}) 80%, transparent)` },
-    shared: { background: `color-mix(in oklab, color-mix(in oklab, var(--foreground) 45%, ${c}) 32%, transparent)` },
+    use: { background: `color-mix(in oklab, color-mix(in oklab, var(--foreground) 62%, ${c}) 80%, transparent)` },
+    reserved: { background: `color-mix(in oklab, color-mix(in oklab, var(--foreground) 45%, ${c}) 32%, transparent)` },
+    useClass: "",
     reservedClass: "",
-    sharedClass: "",
+    borrowedClass: "pool-borrowed",
   };
 }
 
@@ -276,40 +291,48 @@ function Legend({ current }: { current: boolean }) {
         {!current && <span className="text-pending"> · not current</span>}
       </span>
       <span className="flex items-center gap-3 text-[11px] text-subtle">
-        <span className="flex items-center gap-1.5">
-          <Swatch kind="reserved" />
-          reserved
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Swatch kind="shared" />
-          shared
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Swatch kind="free" />
-          free
-        </span>
+        {([
+          ["use", "in use"],
+          ["borrowed", "borrowed"],
+          ["reserved", "reserved"],
+          ["free", "free"],
+        ] as const).map(([kind, word]) => (
+          <span key={kind} className="flex items-center gap-1.5">
+            <Swatch kind={kind} />
+            {word}
+          </span>
+        ))}
       </span>
     </div>
   );
 }
 
 /**
- * The scale's left end on a project's Overview, longest first: what the
- * project's machines use, and what the other projects' use and reserve, as
- * the project's tiles count reservations; undefined while no other project
- * has a machine in the pool.
+ * The scale's left end, longest first: use, reservations, what may be used
+ * and what nothing reserves; on a project's Overview, the others' too.
  */
-function projectScale(o: PoolOccupancy, segments: Segment[], project: string): string[] | undefined {
-  const rest = o.entries.filter((e) => e.project !== project);
-  if (!o.other && rest.length === 0) return undefined;
-  const here = segments.filter((s) => s.key !== "other").reduce((sum, s) => sum + s.lengthGi, 0);
-  const inUse = segments.find((s) => s.key === "other")?.lengthGi ?? 0;
-  const reserved = (o.other?.reservedGi ?? 0) + rest.reduce((sum, e) => sum + e.reservedGi, 0);
+export function poolScale(o: PoolOccupancy, segments: Segment[], project?: string): string[] {
+  const sum = (xs: Segment[], f: (s: Segment) => number) => xs.reduce((t, s) => t + f(s), 0);
+  const mine = segments.filter((s) => s.key !== "other");
+  const other = segments.find((s) => s.key === "other");
+  const use = sum(mine, (s) => s.useGi);
+  const reserved = sum(mine, (s) => s.reservedGi);
+  const upTo = (project ? o.entries.filter((e) => e.project === project) : o.entries).reduce((t, e) => t + e.memoryGi, 0) + (project ? 0 : (o.other?.memoryGi ?? 0));
+  const free = Math.max(o.sizeGi - reserved - (other?.reservedGi ?? 0), 0);
+  if (!other) {
+    return [
+      `${gib(use)} in use · ${gib(reserved)} reserved · up to ${gib(upTo)} · ${gib(free)} not reserved`,
+      `${gib(use)} in use · ${gib(reserved)} reserved · up to ${gib(upTo)}`,
+      `${gib(use)} in use · ${gib(reserved)} reserved`,
+      `${gib(use)} in use`,
+    ];
+  }
   return [
-    `${gib(here)} this project · other projects ${gib(inUse)} in use, ${gib(reserved)} reserved`,
-    `${gib(here)} here · others ${gib(inUse)} in use, ${gib(reserved)} reserved`,
-    `${gib(here)} here · others ${gib(inUse)}`,
-    gib(here + inUse),
+    `This project ${gib(use)} in use, ${gib(reserved)} reserved, up to ${gib(upTo)} · other projects ${gib(other.useGi)} in use, ${gib(other.reservedGi)} reserved · ${gib(free)} not reserved`,
+    `This project ${gib(use)} in use, ${gib(reserved)} reserved · others ${gib(other.useGi)} in use, ${gib(other.reservedGi)} reserved`,
+    `${gib(use)} in use, ${gib(reserved)} reserved here · others ${gib(other.reservedGi)} reserved`,
+    `${gib(use)} in use · ${gib(reserved)} reserved here`,
+    `${gib(use)} in use here`,
   ];
 }
 
@@ -384,10 +407,13 @@ export function PoolStrip({
     setPlace({ left, top: track.current.offsetTop + track.current.offsetHeight + 8 });
   }, [open, segments.length, trackPx]);
 
-  const used = segments.reduce((sum, s) => sum + s.lengthGi, 0);
-  const freeGi = Math.max(0, occupancy.sizeGi - used);
-  const full = freeGi < fullBelowGi;
-  const scale = project ? projectScale(occupancy, all, project) : undefined;
+  // Borrowing takes other machines' idle reservations, so what is drawn may
+  // pass the pool; full is all of it reserved, or all of it in use.
+  const drawn = segments.reduce((sum, s) => sum + s.lengthGi, 0);
+  const freeGi = Math.max(0, occupancy.sizeGi - drawn);
+  const total = (f: (s: Segment) => number) => segments.reduce((sum, s) => sum + f(s), 0);
+  const full = occupancy.sizeGi - Math.max(total((s) => s.reservedGi), total((s) => s.useGi)) < fullBelowGi;
+  const scale = poolScale(occupancy, all, project);
 
   const handlers = (s: Segment) => ({
     onPointerEnter: (ev: React.PointerEvent) => ev.pointerType === "mouse" && !pinned && setOpen(s.key),
@@ -419,7 +445,15 @@ export function PoolStrip({
         >
           {segments.map((s) => {
             const lit = litKey === null || litKey === s.key;
-            const reservedPart = s.lengthGi > 0 ? s.reservedGi / s.lengthGi : 1;
+            // Its parts, of its length: in use within reservations, the rest
+            // of them, and what is borrowed past them. A summed piece's use
+            // within is its use less its borrowing, not the least of its sums.
+            const of = (v: number) => (s.lengthGi > 0 ? v / s.lengthGi : 0);
+            const within = Math.max(s.useGi - s.borrowedGi, 0);
+            const usePart = of(within);
+            const reservedPart = of(Math.max(s.reservedGi - within, 0));
+            const borrowedPart = of(s.borrowedGi);
+            const onDark = usePart > 0.55;
             const f = fills(s);
             const label = (onDark: boolean) =>
               s.e ? (
@@ -435,17 +469,21 @@ export function PoolStrip({
             );
             const body = (
               <>
+                {usePart > 0 && <span data-part="use" className={cn("h-full shrink-0", f.useClass)} style={{ width: `${usePart * 100}%`, ...f.use }} />}
+                {reservedPart > 0 && <span data-part="reserved" className={cn("h-full shrink-0", f.reservedClass)} style={{ width: `${reservedPart * 100}%`, ...f.reserved }} />}
+                {borrowedPart > 0 && <span data-part="borrowed" className={cn("h-full shrink-0", f.borrowedClass)} style={{ width: `${borrowedPart * 100}%` }} />}
+                {/* The name runs over the dark part and the light: unmarked, it
+                    takes the difference of what is under it, so it reads on
+                    both; a marked one keeps its glyph's colour, on the part
+                    most of it lies over. */}
                 <span
-                  className={cn("@container flex h-full shrink-0 items-center overflow-hidden px-1 text-[10.5px] text-surface", f.reservedClass)}
-                  style={{ width: `${reservedPart * 100}%`, ...f.reserved }}
+                  className={cn(
+                    "@container absolute inset-0 flex items-center overflow-hidden px-1 text-[10.5px]",
+                    markOf(s.e) ? (onDark ? "text-surface" : "text-foreground") : "text-white mix-blend-difference",
+                  )}
                 >
-                  {reservedPart > 0.55 && label(true)}
+                  {label(onDark)}
                 </span>
-                {reservedPart < 1 && (
-                  <span className={cn("@container flex h-full flex-1 items-center overflow-hidden px-1 text-[10.5px] text-foreground", f.sharedClass)} style={f.shared}>
-                    {reservedPart <= 0.55 && label(false)}
-                  </span>
-                )}
               </>
             );
             const common = { "aria-label": segmentLabel(s), "data-segment": s.key, className, style: { flex: `${s.lengthGi} 1 0` }, ...handlers(s) };
@@ -462,12 +500,8 @@ export function PoolStrip({
           {freeGi > 0 && <span className="min-w-0" style={{ flex: `${freeGi} 1 0` }} />}
         </div>
         <div className="mt-1 flex justify-between gap-3 font-mono text-[10.5px] text-subtle tabular">
-          {/* What is in use, until it is all of it: then only the pool's size, in ink. */}
-          {scale && !full ? (
-            <FittingText texts={scale} render={figures} className="min-w-0 truncate whitespace-nowrap font-sans" />
-          ) : (
-            <span>{!full && gib(used)}</span>
-          )}
+          {/* What is in use and reserved, until the pool is full: then only its size, in ink. */}
+          {!full ? <FittingText texts={scale} render={figures} className="min-w-0 truncate whitespace-nowrap font-sans" /> : <span />}
           <span className={cn("shrink-0", full && "font-medium text-foreground")}>{gib(occupancy.sizeGi)}</span>
         </div>
       </div>

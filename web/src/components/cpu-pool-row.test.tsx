@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
-// The CPU pool on the Overview's pool card: calm, one row with the hour's
-// slowed share by minute; throttled, a live strip of what each machine
-// uses now, which stays open until the pool has not slowed its machines
-// for five minutes; hovering a machine in either strip lights it in both;
-// an answer not of now shown as such; its place held while pending.
+// The CPU pool on the Overview's pool card: a head with the CPUs used each
+// minute of the hour, amber where the pool slowed its machines, over a live
+// strip of what each machine uses now; the head amber until the pool has
+// not slowed its machines for five minutes; hovering a machine in either
+// strip lights it in both; an answer not of now shown as such; its place
+// held while pending.
 
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -104,11 +105,12 @@ const piece = (key: string) => pieces().find((s) => s.getAttribute("data-cpu-seg
 const row = () => screen.getByLabelText("CPU pool");
 
 describe("the pool card's CPU row", () => {
-  it("is calm one row: CPU, the hour's minutes as bars, amber where slowed, and the hour's share; no strip", async () => {
+  it("shows the live strip while calm too, and from nodes that measure no minute's use, the hour's slowed minutes as amber bars and its share", async () => {
     render(<PoolCard tenant="acme" cpu={plan} />, { wrapper: withApi(api(() => calm())) });
     await waitFor(() => expect(row().textContent).toContain("slowed 1%"));
     expect(row().hasAttribute("data-throttled")).toBe(false);
-    expect(screen.queryByTestId("cpu-track")).toBeNull();
+    expect(pieces()).toHaveLength(4);
+    expect(row().textContent).not.toContain("avg");
     // 60 slots, the last the minute before now's; only slowed minutes have a bar.
     const bars = [...screen.getByTestId("cpu-sparkline").querySelectorAll("rect")];
     expect(bars.map((b) => b.getAttribute("data-minute"))).toEqual(["15", "16"]);
@@ -119,13 +121,48 @@ describe("the pool card's CPU row", () => {
     expect(row().className).toContain("border-t");
   });
 
+  it("draws each minute's CPUs used against the hour's busiest, grey, amber where slowed, with the hour's average and peak", async () => {
+    const used = calm({
+      minutes: [
+        { time: minuteAgo(3), slowed: 0, milliCpu: 1000n },
+        { time: minuteAgo(2), slowed: 0.2, milliCpu: 4000n },
+        { time: minuteAgo(1), slowed: 0, milliCpu: 1000n },
+      ],
+    });
+    render(<PoolCard tenant="acme" cpu={plan} />, { wrapper: withApi(api(() => used)) });
+    await waitFor(() => expect(row().textContent).toContain("last hour avg 2 · peak 4 CPUs"));
+    const bars = [...screen.getByTestId("cpu-sparkline").querySelectorAll("rect")];
+    expect(bars.map((b) => b.getAttribute("data-minute"))).toEqual(["57", "58", "59"]);
+    expect(bars.map((b) => b.getAttribute("class"))).toEqual(["fill-foreground/35", "fill-pending", "fill-foreground/35"]);
+    // The busiest minute is the full height, 13 of 14.
+    expect(bars.map((b) => Number(b.getAttribute("height")))).toEqual([3.25, 13, 3.25]);
+    expect(row().querySelector("[title]")!.getAttribute("title")).toContain("Your machines used 2 CPUs on average in the last hour, 4 CPUs in the busiest minute.");
+  });
+
+  it("draws a minute with no use measured from its slowed share, beside minutes with use", async () => {
+    const mixed = calm({
+      minutes: [
+        { time: minuteAgo(45), slowed: 0.4 },
+        { time: minuteAgo(2), slowed: 0, milliCpu: 2000n },
+        { time: minuteAgo(1), slowed: 0, milliCpu: 1000n },
+      ],
+    });
+    render(<PoolCard tenant="acme" cpu={plan} />, { wrapper: withApi(api(() => mixed)) });
+    await waitFor(() => expect(row().textContent).toContain("avg 1.5"));
+    const bars = [...screen.getByTestId("cpu-sparkline").querySelectorAll("rect")];
+    expect(bars.map((b) => b.getAttribute("data-minute"))).toEqual(["15", "58", "59"]);
+    expect(bars.map((b) => b.getAttribute("class"))).toEqual(["fill-pending", "fill-foreground/35", "fill-foreground/35"]);
+    // Each against its own most: the slowed minute and the busiest both full.
+    expect(bars.map((b) => Number(b.getAttribute("height")))).toEqual([13, 13, 6.5]);
+  });
+
   it("says nothing of a share under 1%", async () => {
     render(<PoolCard tenant="acme" cpu={plan} />, { wrapper: withApi(api(() => calm({ slowed: 0.004 }))) });
     await waitFor(() => expect(row().textContent).toContain("CPU"));
     expect(row().textContent).not.toContain("slowed");
   });
 
-  it("opens into a live strip while throttled: the plan's CPUs, each machine as long as its use now, largest first, idle CPUs bare", async () => {
+  it("draws the live strip on the plan's CPUs, each machine as long as its use now, largest first, idle CPUs bare, its head amber while throttled", async () => {
     render(<PoolCard tenant="acme" cpu={plan} />, { wrapper: withApi(api(() => throttled())) });
     await waitFor(() => expect(pieces()).toHaveLength(4));
     expect(row().hasAttribute("data-throttled")).toBe(true);
@@ -137,7 +174,7 @@ describe("the pool card's CPU row", () => {
     // 3.8 of 5 used: 1.2 idle, the bare track.
     expect(track.hasAttribute("data-full")).toBe(false);
     expect((track.lastElementChild as HTMLElement).style.flex).toMatch(/^1\.2/);
-    expect(within(row()).getByText("3.8 CPUs")).toBeTruthy();
+    expect(within(row()).getByText("3.8 CPUs in use now")).toBeTruthy();
     expect(within(row()).getByText("5 CPUs")).toBeTruthy();
     // The head stays, amber.
     expect(within(row()).getByText("slowed 15%").parentElement!.className).toContain("text-pending");
@@ -230,7 +267,7 @@ describe("the pool card's CPU row", () => {
     }
   });
 
-  it("stays open until five minutes after the last slowed minute, whatever each answer between says, then closes, and does not reopen on a calm answer", async () => {
+  it("stays amber until five minutes after the last slowed minute, whatever each answer between says, then calms, and does not turn amber again on a calm answer", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const t0 = Math.floor(Date.now() / minuteMs) * minuteMs + 5_000;
     vi.setSystemTime(t0);
@@ -313,27 +350,6 @@ describe("the pool card's CPU row", () => {
     render(<PoolCard tenant="acme" enabled={false} cpu={plan} />, { wrapper: withApi(api(() => throttled())) });
     await waitFor(() => expect(pieces()).toHaveLength(4));
     expect(screen.getAllByLabelText("CPU pool")).toHaveLength(1);
-  });
-
-  it("no longer dims the memory strip once the CPU row closes with a machine's card pinned", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    let answer = () => throttled();
-    render(<PoolCard tenant="acme" cpu={plan} />, { wrapper: withApi(api(() => answer())) });
-    await waitFor(() => expect(pieces()).toHaveLength(4));
-    await waitFor(() => expect(memoryOf("web/Container/db")).toBeTruthy());
-    fireEvent.pointerDown(piece("web/Container/web"), { pointerType: "touch" });
-    fireEvent.click(piece("web/Container/web"), { detail: 1 });
-    await waitFor(() => expect(memoryOf("web/Container/db").className).toContain("opacity-35"));
-    // The pool calms: no slowed minute since, and 6.5 minutes on the row closes.
-    answer = () => calm({ minutes: [], sampleTime: timestampFromDate(new Date()) });
-    for (let i = 0; i < 39; i++) {
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(poolRefetchMs);
-      });
-    }
-    await waitFor(() => expect(screen.queryByTestId("cpu-track")).toBeNull());
-    expect(memoryOf("web/Container/db").className).not.toContain("opacity-35");
-    expect(memoryOf("web/Container/web").className).not.toContain("opacity-35");
   });
 
   it("no longer dims the memory strip once the machine open in the CPU strip leaves a later answer", async () => {

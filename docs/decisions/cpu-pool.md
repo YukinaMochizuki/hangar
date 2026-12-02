@@ -83,6 +83,17 @@ a CPU held back only slows a guest, it never kills a process.
   `TenantService`, whose methods are only the generated standard ones
   (`api-rpc-shape.md`). A tenant with no CPU pool answers nothing, and
   asks no node.
+- **What the pool's machines used each minute is read the same way.** Each
+  point also keeps the slice's `usage_usec` delta and the time its counted
+  samples covered, so a minute says the CPUs its VMs used together on
+  average, gaps and resets leaving out what they lost rather than reading
+  low. `CPUPoolUsage` answers it per minute beside the slowed share,
+  summed over the nodes that measured it, as the pool's machines use CPUs
+  on each; a minute from a node that does not measure it has none, and the
+  console then draws the slowed share alone. A pool with no limit has
+  minutes too, with no slowed share. Shown so that a pool held to more
+  CPUs than its node has, which its limit never slows, still shows how
+  busy it is (the owner's call on mock screens, 2026-12-02).
 - **What each pooled machine uses now is read too, not polled for.**
   `CPUPoolUsage` names each running machine in the pool (project, kind,
   name, phase, vCPUs) with the CPU it used over its node's latest 10 s

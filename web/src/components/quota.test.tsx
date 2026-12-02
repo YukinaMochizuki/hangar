@@ -5,7 +5,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { LimitsSchema, UsageSchema } from "@hangar/api/hangar/tenancy/v1alpha1/plan_pb";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeTiles, leftOf, QuotaTiles } from "@/components/quota";
 
@@ -41,23 +41,32 @@ describe("a project's quota tiles", () => {
     expect(l.title).toBe("This project may add 4 GiB more of its 16 GiB: its tenant's other projects use part of the plan they share with it.");
   });
 
-  it("say what is left on a pool tile while within the plan, unhatched, and keep the pool's own note past it", () => {
+  it("draw a pool's memory as reserved and what it may grow to, unhatched, with what the project may still reserve under it and in its title", () => {
     const tiles = computeTiles(plan, none, left);
-    render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, ceilingGi: 20, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24 }} />);
-    expect(document.body.textContent).toContain("38 GiB left");
-    expect(document.body.textContent).not.toContain("38 GiB left · shared");
-    expect(screen.getByText("5 left")).toBeTruthy();
+    render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, reservedGi: 10, ceilingGi: 20, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24 }} />);
+    const memory = screen.getByTitle(/^Your running machines have 10 GiB/);
+    expect(memory.getAttribute("title")).toBe("Your running machines have 10 GiB of your plan's 48 GiB reserved, and can use up to 20 GiB together. This project may reserve 38 GiB more.");
+    // The wide line, and the narrow one with its note under the bar.
+    expect(memory.textContent).toContain("10reserved·20up to/ 48 GiB");
+    expect(memory.textContent).toContain("Memory reserved");
+    for (const n of within(memory).getAllByText("up to 20 · 38 left")) expect(n.className).toContain("text-muted");
+    expect(parseFloat(within(memory).getByTestId("memory-up-to").style.width)).toBeCloseTo((10 / 48) * 100, 1);
+    // The vCPU tile says how many vCPUs the project may add, beside the number and under the bar.
+    expect(screen.getAllByText("can add 5")).toHaveLength(2);
     // Machines and disk are plain tiles: two hatches, none on the pool tiles.
     expect(screen.getAllByTestId("meter-taken")).toHaveLength(2);
     cleanup();
-    render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, ceilingGi: 51, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24, slowedPercent: 12 }} />);
-    expect(document.body.textContent).toContain("3 GiB over plan · shared");
-    expect(document.body.textContent).not.toContain("38 GiB left");
+    // Past the plan, what they may grow to fills the bar; the vCPU tile keeps the pool's own note.
+    render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, reservedGi: 10, ceilingGi: 51, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24, slowedPercent: 12 }} />);
+    expect(document.body.textContent).toContain("51up to");
+    expect(parseFloat(screen.getByTestId("memory-up-to").style.width)).toBeCloseTo((38 / 48) * 100, 1);
     expect(document.body.textContent).toContain("slowed 12%");
-    expect(document.body.textContent).not.toContain("5 left");
+    expect(document.body.textContent).not.toContain("can add 5");
     cleanup();
-    render(<QuotaTiles tiles={computeTiles(plan, none, create(LimitsSchema, { memory: "0" }))} loading={false} pool={{ planGi: 48, ceilingGi: 40, capGi: 96 }} />);
-    expect(screen.getByText("0 GiB left").className).toContain("text-fail");
+    render(<QuotaTiles tiles={computeTiles(plan, none, create(LimitsSchema, { memory: "0" }))} loading={false} pool={{ planGi: 48, reservedGi: 48, ceilingGi: 48, capGi: 96 }} />);
+    for (const n of screen.getAllByText("up to 48 · 0 left")) expect(n.className).toContain("text-fail");
+    // All of the plan reserved: the reserved part is the whole bar, red.
+    expect(screen.queryByTestId("memory-up-to")).toBeNull();
   });
 
   it("say nothing of what is left without status.available, as a tenant's Overview has none", () => {
@@ -80,6 +89,9 @@ describe("a project's quota tiles", () => {
     const bars = [...document.querySelectorAll("[data-testid=meter-taken]")].map((t) => t.previousElementSibling!.className);
     expect(bars[0]).toContain("bg-pending");
     expect(bars[1]).toContain("bg-fail");
-    expect(screen.getByText("0 left · shared").className).toContain("text-fail");
+    // Beside the number and, on a narrow screen, under the bar.
+    const notes = screen.getAllByText("0 left · shared");
+    expect(notes).toHaveLength(2);
+    for (const n of notes) expect(n.className).toContain("text-fail");
   });
 });

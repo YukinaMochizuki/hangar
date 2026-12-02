@@ -71,7 +71,7 @@ func (h tenantCapabilities) CPUPoolUsage(ctx context.Context, req *connect.Reque
 	// sampled is when each node read last sampled the pool's machines; a
 	// node not read, or with no sample lately, is not in it.
 	sampled := map[string]time.Time{}
-	minutes := map[time.Time]float64{}
+	minutes := map[time.Time]*tenancyv1alpha1.CPUPoolMinute{}
 	for _, node := range nodesOf(machines) {
 		used, err := s.askCPUPool(ctx, p, key.Name, node)
 		if ctx.Err() != nil {
@@ -87,7 +87,8 @@ func (h tenantCapabilities) CPUPoolUsage(ctx context.Context, req *connect.Reque
 			continue
 		}
 		// The pool is held on each node apart: its share and CPUs are the
-		// largest of them, minute by minute too.
+		// largest of them, minute by minute too; what its machines used is
+		// what they used on every node.
 		if used.Slowed != nil && (res.Slowed == nil || used.GetSlowed() > res.GetSlowed()) {
 			res.Slowed = used.Slowed
 		}
@@ -96,8 +97,14 @@ func (h tenantCapabilities) CPUPoolUsage(ctx context.Context, req *connect.Reque
 		}
 		for _, m := range used.GetMinutes() {
 			at := m.GetTime().AsTime()
-			if v, ok := minutes[at]; !ok || m.GetSlowed() > v {
-				minutes[at] = m.GetSlowed()
+			v := minutes[at]
+			if v == nil {
+				v = &tenancyv1alpha1.CPUPoolMinute{Time: timestamppb.New(at)}
+				minutes[at] = v
+			}
+			v.Slowed = max(v.GetSlowed(), m.GetSlowed())
+			if m.MilliCpu != nil {
+				v.MilliCpu = proto.Int64(v.GetMilliCpu() + m.GetMilliCpu())
 			}
 		}
 		if t := used.GetSampleTime(); t != nil {
@@ -110,7 +117,7 @@ func (h tenantCapabilities) CPUPoolUsage(ctx context.Context, req *connect.Reque
 		}
 	}
 	for _, at := range lastOf(slices.SortedFunc(maps.Keys(minutes), time.Time.Compare), cpuPoolMinutes) {
-		res.Minutes = append(res.Minutes, &tenancyv1alpha1.CPUPoolMinute{Time: timestamppb.New(at), Slowed: minutes[at]})
+		res.Minutes = append(res.Minutes, minutes[at])
 	}
 	var named []poolMachine
 	for _, m := range machines {

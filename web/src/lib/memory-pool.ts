@@ -112,14 +112,16 @@ export function outsidePool(m: Pick<MachineView, "machine" | "stopped">): boolea
 }
 
 /**
- * The memory tile's figures for a pooled tenant or project: the memory of
- * its machines asked to run (usage.memory_ceiling) against the plan's memory,
- * and the real cap, the plan's memory times its percent.
+ * The memory tile's figures for a pooled tenant or project: what its
+ * machines asked to run keep reserved (usage.memory) and the memory they may
+ * grow to (usage.memory_ceiling), against the plan's memory, and the real
+ * cap of the latter, the plan's memory times its percent.
  */
 export function poolFigures(limits: Limits | undefined, usage: Usage | undefined, percent: number) {
   const planGi = quantityGiB(limits?.memory);
+  const reservedGi = exactGiB(usage?.memory || "0");
   const ceilingGi = exactGiB(usage?.memoryCeiling || "0");
-  return { planGi, ceilingGi, capGi: (planGi * percent) / 100 };
+  return { planGi, reservedGi, ceilingGi, capGi: (planGi * percent) / 100 };
 }
 
 /** A running machine in its tenant's pool, as its node last read it, in GiB. */
