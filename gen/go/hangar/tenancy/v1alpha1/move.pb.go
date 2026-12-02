@@ -26,8 +26,12 @@ type MoveRequest struct {
 	SourceProject string                 `protobuf:"bytes,1,opt,name=source_project,json=sourceProject,proto3" json:"source_project,omitempty"`
 	// A project of the same tenant as the source.
 	TargetProject string `protobuf:"bytes,2,opt,name=target_project,json=targetProject,proto3" json:"target_project,omitempty"`
-	// What to move: VirtualMachines and Disks. A VM's Machine and the root
-	// disk made for it move with it without being named.
+	// What to move: VirtualMachines, Containers and Disks. A VM's Machine and
+	// the root disk made for it, and a Container's Machine and the
+	// PublicEndpoints of its public ports, move with it without being named.
+	// The Secrets a Container names (image_pull_secrets, tailscale) are
+	// copied to the target, not moved; one the target has of the same name
+	// is used if it has the same type and data, and refuses the move if not.
 	Objects []*MoveObject `protobuf:"bytes,3,rep,name=objects,proto3" json:"objects,omitempty"`
 	// Where each machine interface lands in the target. An interface not
 	// listed lands on the target's network "default", in its default
@@ -118,7 +122,8 @@ func (x *MoveRequest) GetPreview() string {
 // MoveObject names an object of the source project.
 type MoveObject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "VirtualMachine", "Disk", or, in a change, "Machine".
+	// "VirtualMachine", "Container", "Disk", or, in a change, "Machine",
+	// "PublicEndpoint" or "Secret".
 	Kind          string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -171,7 +176,7 @@ func (x *MoveObject) GetName() string {
 
 type MoveInterface struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The VirtualMachine the interface is of.
+	// The VirtualMachine or Container the interface is of.
 	Machine *MoveObject `protobuf:"bytes,1,opt,name=machine,proto3" json:"machine,omitempty"`
 	// Its name, "eth0" for the first, as its Machine names it.
 	Interface string `protobuf:"bytes,2,opt,name=interface,proto3" json:"interface,omitempty"`
