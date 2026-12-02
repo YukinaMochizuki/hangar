@@ -28,6 +28,9 @@
   --pending: oklch(0.72 0.15 85);
   --fail: oklch(0.58 0.22 18);
   --off: oklch(0.68 0.01 286);
+  /* A state's colour where it fills an area, a bar: as the state's here. */
+  --pending-fill: var(--pending);
+  --fail-fill: var(--fail);
 
   /* The illustration's line colour. */
   --art-line: oklch(0.45 0.01 286);
@@ -48,6 +51,9 @@
   --pending: oklch(0.83 0.15 88);
   --fail: oklch(0.66 0.21 18);
   --off: oklch(0.55 0.01 286);
+  /* Toned down from the text's, which glared across a whole bar. */
+  --pending-fill: oklch(0.72 0.13 85);
+  --fail-fill: oklch(0.6 0.19 18);
 
   --art-line: oklch(0.72 0.01 286);
   --art-faint: oklch(0.34 0.008 286);
@@ -135,6 +141,8 @@
   --color-ok: var(--ok);
   --color-pending: var(--pending);
   --color-fail: var(--fail);
+  --color-pending-fill: var(--pending-fill);
+  --color-fail-fill: var(--fail-fill);
   --color-off: var(--off);
 
   --radius-sm: calc(var(--radius) - 2px);

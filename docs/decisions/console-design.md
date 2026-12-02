@@ -49,7 +49,10 @@ the front door (`front-door.md`) from the same release as the binaries.
 - **The accent is aviation orange**, and only buttons, the selection, links
   and LEDs take it. States (ok, pending, failed, off) have colours of their
   own that the accent is never confused with. The accent is one set of
-  variables per theme, so it can change in one place.
+  variables per theme, so it can change in one place. A bar filled with
+  pending or failed takes its own, darker shade in the dark theme
+  (`--pending-fill`, `--fail-fill`): the text's shade, bright enough to
+  read on a dark ground, glared across a whole bar (the owner, 2026-12-02).
 - **A sponsor is badged in the sidebar's foot**: a "Sponsor" pill in an
   amber-to-rose gradient after their name, the console's one gradient,
   shown when `WhoAmI`'s platform roles include `platform.sponsor`. No ring
@@ -766,8 +769,9 @@ language; the plan's percent is never shown.
   Dedicated", shorter when it does not fit, "Size from what it holds" or
   "Size from its reservation" under a segment drawn so,
   and its problem), the other segments dimmed; a click opens the machine.
-  A machine's card opens under the strip, from where its segment is drawn
-  and kept within the strip's width. A tap pins it with the name as the
+  A machine's card opens over the strip, above the legend's line, from
+  where its segment is drawn and kept within the strip's width: under it,
+  it hid the CPU row once that row was always open (the owner, 2026-12-02). A tap pins it with the name as the
   link, and a press anywhere else closes it and still reaches what it
   pressed. On a narrow screen (under 640 px) the card opens wholly above
   the legend and the strip, so a finger's card hides neither, and every
