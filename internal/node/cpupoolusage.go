@@ -16,32 +16,35 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 )
 
-// poolPoint is how many of a CPU pool's limit's periods passed in a
-// minute, and in how many of them the limit held its VMs back.
+// poolPoint is a minute of a CPU pool: its limit's periods, those throttled,
+// and the CPU time its VMs used over span, the time its deltas covered.
 type poolPoint struct {
 	at                 time.Time
 	periods, throttled uint64
+	used, span         time.Duration
 }
 
 // poolUsage is what the node keeps of one CPU pool's slice's cpu.stat
 // (docs/decisions/machine-usage.md, docs/decisions/cpu-pool.md).
 type poolUsage struct {
-	// at, periods and throttled are when the counters were last read and
-	// what they said, for the next sample's deltas.
+	// at, periods, throttled and used are when the counters were last read
+	// and what they said, for the next sample's deltas.
 	at                 time.Time
 	periods, throttled uint64
+	used               time.Duration
 	read               bool
 	// minute is the minute being gathered, and its deltas; measured says
 	// a delta was taken in it.
 	minute         time.Time
 	dPeriods, dThr uint64
+	dUsed, dSpan   time.Duration
 	measured       bool
 	// points are the minutes gathered, oldest first.
 	points []poolPoint
 }
 
 // record takes the pool's counters read at. A sample's deltas count only
-// against one read at most maxSpan before, and only while neither counter
+// against one read at most maxSpan before, and only while no counter
 // went back, as when the slice was made again; so a gap or a reset leaves
 // minutes with no point, as a machine's usage does. A sample in a later
 // minute than the one gathered ends that one.
@@ -53,24 +56,26 @@ func (p *poolUsage) record(at time.Time, st driver.CPUPoolStat, maxSpan time.Dur
 	if p.minute.IsZero() || minute.After(p.minute) {
 		p.minute = minute
 	}
-	if p.read && st.Periods >= p.periods && st.Throttled >= p.throttled && at.After(p.at) && at.Sub(p.at) <= maxSpan {
+	if p.read && st.Periods >= p.periods && st.Throttled >= p.throttled && st.Usage >= p.used && at.After(p.at) && at.Sub(p.at) <= maxSpan {
 		p.dPeriods += st.Periods - p.periods
 		p.dThr += st.Throttled - p.throttled
+		p.dUsed += st.Usage - p.used
+		p.dSpan += at.Sub(p.at)
 		p.measured = true
 	}
-	p.at, p.periods, p.throttled, p.read = at, st.Periods, st.Throttled, true
+	p.at, p.periods, p.throttled, p.used, p.read = at, st.Periods, st.Throttled, st.Usage, true
 }
 
 // endMinute keeps the minute gathered as a point, if a delta was taken in
 // it, the oldest dropped past usagePoints.
 func (p *poolUsage) endMinute() {
 	if p.measured {
-		p.points = append(p.points, poolPoint{at: p.minute, periods: p.dPeriods, throttled: p.dThr})
+		p.points = append(p.points, poolPoint{at: p.minute, periods: p.dPeriods, throttled: p.dThr, used: p.dUsed, span: p.dSpan})
 		if n := len(p.points); n > usagePoints {
 			p.points = slices.Delete(p.points, 0, n-usagePoints)
 		}
 	}
-	p.dPeriods, p.dThr, p.measured = 0, 0, false
+	p.dPeriods, p.dThr, p.dUsed, p.dSpan, p.measured = 0, 0, 0, 0, false
 }
 
 // slowed is the share of the periods in the points kept in which the
@@ -101,8 +106,17 @@ func (u *usages) poolSlowed(pool string) (float64, bool) {
 	return slowed(p.points)
 }
 
-// poolMinutes are the pool's minutes kept in which any period passed,
-// oldest first, each with the share of them the limit cut short.
+// milliCPU is the CPUs, in millicores, the pool's VMs used on average over
+// the point's span, and false when its deltas covered no time.
+func (pt poolPoint) milliCPU() (int64, bool) {
+	if pt.span <= 0 {
+		return 0, false
+	}
+	return int64(math.Round(float64(pt.used) / float64(pt.span) * 1000)), true
+}
+
+// poolMinutes are the minutes kept with any period or measured use, oldest
+// first, with their slowed share (zero with no period) and CPUs used.
 func (u *usages) poolMinutes(pool string) []*nodev1.CPUPoolMinute {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -112,9 +126,16 @@ func (u *usages) poolMinutes(pool string) []*nodev1.CPUPoolMinute {
 	}
 	var out []*nodev1.CPUPoolMinute
 	for _, pt := range p.points {
-		if share, ok := slowed([]poolPoint{pt}); ok {
-			out = append(out, &nodev1.CPUPoolMinute{Time: timestamppb.New(pt.at), Slowed: share})
+		share, hasShare := slowed([]poolPoint{pt})
+		milli, hasUse := pt.milliCPU()
+		if !hasShare && !hasUse {
+			continue
 		}
+		m := &nodev1.CPUPoolMinute{Time: timestamppb.New(pt.at), Slowed: share}
+		if hasUse {
+			m.MilliCpu = proto.Int64(milli)
+		}
+		out = append(out, m)
 	}
 	return out
 }

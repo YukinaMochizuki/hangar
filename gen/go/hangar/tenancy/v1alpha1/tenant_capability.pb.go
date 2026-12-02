@@ -82,9 +82,9 @@ type CPUPoolUsageResponse struct {
 	// machines lately. The nodes only other's machines are on are not
 	// counted.
 	NodesUnread int32 `protobuf:"varint,3,opt,name=nodes_unread,json=nodesUnread,proto3" json:"nodes_unread,omitempty"`
-	// The minutes of the last hour slowed counts, oldest first, at most
-	// 60: for each, the largest share of the nodes read that counted it.
-	// A minute no node read counted, as one with no sample, is not here.
+	// The minutes of the last hour, oldest first, at most 60: those in
+	// which a node read counted a period or measured the CPU used. A minute
+	// no node read counted, as one with no sample, is not here.
 	Minutes []*CPUPoolMinute `protobuf:"bytes,4,rep,name=minutes,proto3" json:"minutes,omitempty"`
 	// Of the nodes the machines in `machines` are on, when the oldest
 	// latest CPU sample of their machines was taken; unset when none has
@@ -197,8 +197,13 @@ type CPUPoolMinute struct {
 	// When the minute began.
 	Time *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
 	// Of the pool's limit's periods in it, the share, from 0 to 1, in which
-	// the limit held its machines back.
-	Slowed        float64 `protobuf:"fixed64,2,opt,name=slowed,proto3" json:"slowed,omitempty"`
+	// the limit held its machines back: the largest of the nodes read; zero
+	// when none counted a period in it.
+	Slowed float64 `protobuf:"fixed64,2,opt,name=slowed,proto3" json:"slowed,omitempty"`
+	// The CPUs, in millicores, the pool's machines used together in it on
+	// average, summed over the nodes that measured it; unset when none did,
+	// as a node from before this was counted.
+	MilliCpu      *int64 `protobuf:"varint,3,opt,name=milli_cpu,json=milliCpu,proto3,oneof" json:"milli_cpu,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -243,6 +248,13 @@ func (x *CPUPoolMinute) GetTime() *timestamppb.Timestamp {
 func (x *CPUPoolMinute) GetSlowed() float64 {
 	if x != nil {
 		return x.Slowed
+	}
+	return 0
+}
+
+func (x *CPUPoolMinute) GetMilliCpu() int64 {
+	if x != nil && x.MilliCpu != nil {
+		return *x.MilliCpu
 	}
 	return 0
 }
@@ -741,10 +753,13 @@ const file_hangar_tenancy_v1alpha1_tenant_capability_proto_rawDesc = "" +
 	"\x06pooled\x18\b \x01(\bR\x06pooledB\t\n" +
 	"\a_slowedB\f\n" +
 	"\n" +
-	"_milli_cpu\"W\n" +
+	"_milli_cpu\"\x87\x01\n" +
 	"\rCPUPoolMinute\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x16\n" +
-	"\x06slowed\x18\x02 \x01(\x01R\x06slowed\"\xe0\x01\n" +
+	"\x06slowed\x18\x02 \x01(\x01R\x06slowed\x12 \n" +
+	"\tmilli_cpu\x18\x03 \x01(\x03H\x00R\bmilliCpu\x88\x01\x01B\f\n" +
+	"\n" +
+	"_milli_cpu\"\xe0\x01\n" +
 	"\x0eCPUPoolMachine\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
@@ -848,6 +863,7 @@ func file_hangar_tenancy_v1alpha1_tenant_capability_proto_init() {
 		return
 	}
 	file_hangar_tenancy_v1alpha1_tenant_capability_proto_msgTypes[1].OneofWrappers = []any{}
+	file_hangar_tenancy_v1alpha1_tenant_capability_proto_msgTypes[2].OneofWrappers = []any{}
 	file_hangar_tenancy_v1alpha1_tenant_capability_proto_msgTypes[3].OneofWrappers = []any{}
 	file_hangar_tenancy_v1alpha1_tenant_capability_proto_msgTypes[6].OneofWrappers = []any{}
 	file_hangar_tenancy_v1alpha1_tenant_capability_proto_msgTypes[7].OneofWrappers = []any{}

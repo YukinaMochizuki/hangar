@@ -22,8 +22,9 @@ each VM's unit, and, for what a guest uses of its memory, the guest itself.
   at most three samples old. Nothing is stored, written to a status, or
   exported to Prometheus: a restart of the agent empties it, and a machine
   that stops or leaves the node is forgotten. On the same tick it reads
-  each CPU pool's slice's `cpu.stat`, `nr_periods` and `nr_throttled`,
-  and keeps per pool a point a minute of both deltas, at most 60, gaps
+  each CPU pool's slice's `cpu.stat`, `nr_periods`, `nr_throttled` and
+  `usage_usec`, and keeps per pool a point a minute of their deltas and the
+  time those covered, at most 60, gaps
   and counters gone back counting nothing, as for a machine; a pool the
   host no longer reports is forgotten (`cpu-pool.md`). An hour of history is what
   the page shows; keeping it where it is measured needs no storage, no

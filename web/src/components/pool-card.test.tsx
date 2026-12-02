@@ -97,24 +97,26 @@ const segments = () => [...document.querySelectorAll("[data-segment]")] as HTMLE
 const segment = (name: string) => segments().find((s) => s.getAttribute("aria-label")?.startsWith(name))!;
 
 describe("the pool card", () => {
-  it("draws the tenant's machines Dedicated first, then Shared ones by what they use, largest first, each as long as that, with a legend and no percent", async () => {
+  it("draws the tenant's machines Dedicated first, then Shared ones by length, largest first, each as long as the most of its reservation and its use, with a legend and no percent", async () => {
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => acme())) });
     await waitFor(() => expect(segments()).toHaveLength(4));
     expect(segments().map((s) => s.getAttribute("data-segment"))).toEqual(["web/Container/db", "web/Container/web", "jobs/Container/batch", "web/Container/worker"]);
-    // 1.4 GiB, as whole MiB.
+    // web uses 1.4 GiB of its 1 GiB reserved, as whole MiB.
     expect(parseFloat(segment("web").style.flex)).toBeCloseTo(1.4, 2);
-    // Up to its reservation solid, above it the lighter fill.
-    const [reservedPart, sharedPart] = [...segment("web").children] as HTMLElement[];
-    expect(parseFloat(reservedPart.style.width)).toBeCloseTo(100 / 1.4, 0);
-    expect(sharedPart).toBeTruthy();
-    // db uses less than its reservation: all of it solid.
-    expect(segment("db").children).toHaveLength(1);
+    const parts = (name: string) => Object.fromEntries([...segment(name).querySelectorAll("[data-part]")].map((p) => [p.getAttribute("data-part"), parseFloat((p as HTMLElement).style.width)]));
+    // In use within its reservation, then what it borrows past it.
+    expect(parts("web").use).toBeCloseTo(100 / 1.4, 0);
+    expect(parts("web").reserved).toBeUndefined();
+    expect(parts("web").borrowed).toBeCloseTo(40 / 1.4, 0);
+    // worker uses 0.4 of its 0.5 GiB: as long as its reservation, the rest of it lighter.
+    expect(parseFloat(segment("worker").style.flex)).toBeCloseTo(0.5, 2);
+    expect(parts("worker")).toEqual({ use: expect.closeTo(80, 0), reserved: expect.closeTo(20, 0) });
     expect(segment("web").getAttribute("href")).toBe("/projects/web/containers/web");
     const card = screen.getByLabelText("Memory pool");
-    for (const word of ["reserved", "shared", "free"]) expect(within(card).getByText(word)).toBeTruthy();
-    // 3.4 of 8 GiB in use, though they hold 5.95: the rest is free. A tenant's
-    // Overview says no more on the scale.
-    expect(within(card).getByText("3.4 GiB")).toBeTruthy();
+    for (const word of ["in use", "borrowed", "reserved", "free"]) expect(within(card).getByText(word)).toBeTruthy();
+    // What they use, keep reserved and may grow to, and what of the 8 GiB
+    // nothing keeps reserved. A tenant's Overview says nothing of other projects.
+    expect(card.textContent).toContain("3.4 GiB in use · 3.5 GiB reserved · up to 9 GiB · 4.5 GiB not reserved");
     expect(card.textContent).not.toContain("other projects");
     expect(within(card).getByText("8 GiB")).toBeTruthy();
     expect(screen.getByTestId("pool-track").hasAttribute("data-full")).toBe(false);
@@ -125,7 +127,7 @@ describe("the pool card", () => {
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => acme())) });
     await waitFor(() => expect(segments()).toHaveLength(4));
     expect(segment("worker").querySelector('[data-mark="killed"]')).toBeTruthy();
-    expect(segment("worker").getAttribute("aria-label")).toBe("worker, stopped for memory, 0.4 GiB in use");
+    expect(segment("worker").getAttribute("aria-label")).toBe("worker, stopped for memory, 0.4 GiB in use, 0.5 GiB reserved");
     expect(segment("batch").querySelector('[data-mark="stuck"]')).toBeTruthy();
     expect(segment("web").querySelector("[data-mark]")).toBeNull();
     cleanup();
@@ -142,14 +144,35 @@ describe("the pool card", () => {
     const other = segments()[3];
     expect(other.getAttribute("data-segment")).toBe("other");
     expect(other.tagName).toBe("BUTTON");
-    // batch's 1 GiB, from what it holds, and the 1.5 GiB in use of projects the caller does not read.
+    // batch's 1 GiB, from what it holds, and the 1.5 GiB in use, of 1 GiB
+    // reserved, of projects the caller does not read.
     expect(other.style.flex).toBe("2.5 1 0px");
     // Shown from 84 px of the piece, by a container query jsdom does not run.
     expect(other.textContent).toBe("Other projects");
-    // The scale: what web uses, and what the others use and reserve, which the tiles count.
-    expect(screen.getByLabelText("Memory pool").textContent).toContain("2.4 GiB this project · other projects 2.5 GiB in use, 2 GiB reserved");
+    // The scale: what web uses, reserves and may grow to, what the others use
+    // and reserve, and what of the pool nothing reserves, as the tiles count.
+    expect(screen.getByLabelText("Memory pool").textContent).toContain(
+      "This project 2.4 GiB in use, 2.5 GiB reserved, up to 7 GiB · other projects 2.5 GiB in use, 2 GiB reserved · 3.5 GiB not reserved",
+    );
     fireEvent.pointerEnter(other, { pointerType: "mouse" });
-    expect(screen.getByRole("tooltip").textContent).toBe("Other projects · 2.5 GiB in use");
+    expect(screen.getByRole("tooltip").textContent).toBe("Other projects · 2.5 GiB in use · 2 GiB reserved");
+  });
+
+  it("draws a summed piece's use within reservations as its use less its borrowing, when one machine borrows and another leaves reservation idle", async () => {
+    // Other projects: batch reserves 1 and uses 0.2; the API's sum reserves 0.5 and uses 1.5, 1 borrowed.
+    const answer = acme({
+      machines: [machine("web", "db", 1, 1, 1, { inUseBytes: gi(0.6) }), machine("jobs", "batch", 2, 1, 1, { inUseBytes: gi(0.2) })],
+      other: { memoryBytes: 2n * GiB, reservedBytes: gi(0.5), currentBytes: gi(1.5), inUseBytes: gi(1.5) },
+    });
+    render(<PoolCard tenant="acme" project="web" />, { wrapper: withApi(api(() => answer)) });
+    await waitFor(() => expect(segments()).toHaveLength(2));
+    const other = segments()[1];
+    expect(parseFloat(other.style.flex)).toBeCloseTo(2.5, 2);
+    const parts = Object.fromEntries([...other.querySelectorAll("[data-part]")].map((p) => [p.getAttribute("data-part"), parseFloat((p as HTMLElement).style.width)]));
+    // 0.7 in use within reservations, 0.8 reserved and idle, 1 borrowed, of 2.5.
+    expect(parts.use).toBeCloseTo(28, 0);
+    expect(parts.reserved).toBeCloseTo(32, 0);
+    expect(parts.borrowed).toBeCloseTo(40, 0);
   });
 
   it("opens a machine's card on hover and on focus, dims the others, and a click goes to the machine", async () => {
@@ -161,7 +184,7 @@ describe("the pool card", () => {
     expect(within(tip).getAllByText("web")).toHaveLength(2);
     expect(within(tip).getByText("Container")).toBeTruthy();
     expect(within(tip).getByText("Running")).toBeTruthy();
-    expect(tip.textContent).toContain("1.4 GiB in use · holds 2.75 GiB · 1–4 GiB");
+    expect(tip.textContent).toContain("1.4 GiB in use · 1 GiB reserved · 0.4 GiB borrowed · up to 4 GiB");
     expect(tip.textContent).not.toContain("Size from");
     expect(segment("db").className).toContain("opacity-35");
     expect(segment("web").className).not.toContain("opacity-35");
@@ -192,7 +215,7 @@ describe("the pool card", () => {
     const tip = screen.getByRole("tooltip");
     expect(tip.textContent).toContain("Not sharing memory");
     // Its guest says nothing of its use: its segment is what it holds, and its card says so.
-    expect(tip.textContent).toContain("holds 1 GiB · 1–2 GiB");
+    expect(tip.textContent).toContain("holds 1 GiB · 1 GiB reserved · up to 2 GiB");
     expect(tip.textContent).toContain("Size from what it holds");
     fireEvent.click(within(tip).getByRole("link"));
     expect(navigated).toEqual(["/projects/jobs/containers/batch"]);
@@ -214,12 +237,12 @@ describe("the pool card", () => {
     expect(navigated).toEqual(["/projects/web/containers/web"]);
   });
 
-  it("inks the track's edge and shows only the pool's size once what is in use fills it, not what is held", async () => {
+  it("inks the track's edge and shows only the pool's size once what is in use or reserved fills it, not what is held", async () => {
     const held = acme({ machines: [machine("web", "big", 8, 2, 7.95, { inUseBytes: gi(3) })] });
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => held)) });
     await waitFor(() => expect(segments()).toHaveLength(1));
     expect(screen.getByTestId("pool-track").hasAttribute("data-full")).toBe(false);
-    expect(screen.getByText("3 GiB")).toBeTruthy();
+    expect(screen.getByLabelText("Memory pool").textContent).toContain("3 GiB in use · 2 GiB reserved");
     cleanup();
     const full = acme({ machines: [machine("web", "big", 8, 2, 7.95, { inUseBytes: gi(7.95) })] });
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => full)) });
@@ -229,6 +252,15 @@ describe("the pool card", () => {
     expect(screen.queryByText("7.95 GiB")).toBeNull();
   });
 
+  it("is not full while part of the pool is neither reserved nor in use, though borrowing draws past it", async () => {
+    // 8 GiB: a reserves 4 and uses 0.5; b reserves 1 and uses 5, 4 borrowed. Drawn, 9.
+    const past = acme({ machines: [machine("web", "a", 4, 4, 4, { inUseBytes: gi(0.5) }), machine("web", "b", 6, 1, 5, { inUseBytes: gi(5) })] });
+    render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => past)) });
+    await waitFor(() => expect(segments()).toHaveLength(2));
+    expect(screen.getByTestId("pool-track").hasAttribute("data-full")).toBe(false);
+    expect(screen.getByLabelText("Memory pool").textContent).toContain("5.5 GiB in use · 5 GiB reserved · up to 10 GiB · 3 GiB not reserved");
+  });
+
   it("draws a machine its node could not tell at its reservation, and its card says so", async () => {
     const unread = acme({ machines: [machine("web", "web", 4, 1)] });
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => unread)) });
@@ -236,7 +268,7 @@ describe("the pool card", () => {
     expect(segment("web").style.flex).toBe("1 1 0px");
     fireEvent.pointerEnter(segment("web"), { pointerType: "mouse" });
     const tip = screen.getByRole("tooltip").textContent;
-    expect(tip).toContain("1–4 GiB");
+    expect(tip).toContain("1 GiB reserved · up to 4 GiB");
     expect(tip).toContain("Size from its reservation");
     expect(tip).not.toMatch(/in use|holds/);
   });

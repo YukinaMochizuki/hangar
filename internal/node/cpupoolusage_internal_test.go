@@ -122,6 +122,73 @@ func TestPoolUsageKeepsAnHour(t *testing.T) {
 	}
 }
 
+// TestPoolUsageSaysTheCPUsUsedEachMinute: a minute's point holds the CPU
+// time its counted deltas used over the time they covered, so its average
+// CPUs leave out what a gap or a reset lost; a pool with no limit's periods
+// has its minutes too, slowed zero, and slowed still has no share of them.
+func TestPoolUsageSaysTheCPUsUsedEachMinute(t *testing.T) {
+	t.Parallel()
+	minute := poolT0.Truncate(time.Minute)
+	use := func(periods uint64, cpu time.Duration) driver.CPUPoolStat {
+		return driver.CPUPoolStat{Periods: periods, Usage: cpu}
+	}
+	var p poolUsage
+	// 12:00: 1.5 CPUs over :05-:25, then a gap past two polls, which
+	// counts nothing however much it used.
+	p.record(minute.Add(5*time.Second), use(0, 0), poolMaxSpan)
+	p.record(minute.Add(15*time.Second), use(500, 15*time.Second), poolMaxSpan)
+	p.record(minute.Add(25*time.Second), use(1000, 30*time.Second), poolMaxSpan)
+	p.record(minute.Add(55*time.Second), use(9000, 900*time.Second), poolMaxSpan)
+	// 12:01: 0.5 CPU, then the usage going back counts nothing.
+	p.record(minute.Add(time.Minute+5*time.Second), use(9500, 905*time.Second), poolMaxSpan)
+	p.record(minute.Add(time.Minute+15*time.Second), use(10000, 910*time.Second), poolMaxSpan)
+	p.record(minute.Add(time.Minute+25*time.Second), use(10500, time.Second), poolMaxSpan)
+	p.record(minute.Add(2*time.Minute+5*time.Second), use(10500, time.Second), poolMaxSpan)
+	if len(p.points) != 2 {
+		t.Fatalf("the points are %v, want 12:00 and 12:01", p.points)
+	}
+	for i, want := range []int64{1500, 500} {
+		if got, ok := p.points[i].milliCPU(); !ok || got != want {
+			t.Errorf("point %d: %d millicores, %v; want %d", i, got, ok, want)
+		}
+	}
+
+	var free poolUsage
+	for i := range 7 {
+		free.record(poolT0.Add(time.Duration(i)*DefaultUsagePoll), use(0, time.Duration(i)*2*DefaultUsagePoll), poolMaxSpan)
+	}
+	if got, ok := free.points[0].milliCPU(); len(free.points) != 1 || !ok || got != 2000 {
+		t.Errorf("a pool with no limit: points %v, want one of 2000 millicores", free.points)
+	}
+	if got, ok := slowed(free.points); ok {
+		t.Errorf("a pool with no limit: slowed %v", got)
+	}
+}
+
+// TestPoolMinutesAnswerTheCPUsUsed: the node answers a minute with periods,
+// or with use measured and no period (slowed zero), each with its CPUs
+// used; a minute with neither is not answered.
+func TestPoolMinutesAnswerTheCPUsUsed(t *testing.T) {
+	t.Parallel()
+	minute := poolT0.Truncate(time.Minute)
+	u := newUsages()
+	u.pools["acme"] = &poolUsage{points: []poolPoint{
+		{at: minute, periods: 100, throttled: 25, used: 30 * time.Second, span: 20 * time.Second},
+		{at: minute.Add(time.Minute), used: 5 * time.Second, span: 10 * time.Second},
+		{at: minute.Add(2 * time.Minute)},
+	}}
+	got := u.poolMinutes("acme")
+	if len(got) != 2 {
+		t.Fatalf("minutes %v, want 12:00 and 12:01", got)
+	}
+	if !got[0].GetTime().AsTime().Equal(minute) || !near(got[0].GetSlowed(), 0.25) || got[0].GetMilliCpu() != 1500 {
+		t.Errorf("12:00: %v, want slowed 0.25, 1500 millicores", got[0])
+	}
+	if got[1].GetSlowed() != 0 || got[1].MilliCpu == nil || got[1].GetMilliCpu() != 500 {
+		t.Errorf("12:01: %v, want slowed 0, 500 millicores", got[1])
+	}
+}
+
 // TestPoolSlowedNeedsPeriods: no points, or points with no period, as of
 // a pool with no CPU limit, have no slowed share.
 func TestPoolSlowedNeedsPeriods(t *testing.T) {

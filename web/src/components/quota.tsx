@@ -73,8 +73,11 @@ export function otherTiles(limits: Limits | undefined, usage: Usage | undefined,
   ];
 }
 
-/** The memory tile's figures for a tenant with a pool (lib/memory-pool.ts poolFigures). */
-export type PoolTile = { planGi: number; ceilingGi: number; capGi: number };
+/**
+ * The memory tile's figures in a pool (lib/memory-pool.ts poolFigures):
+ * the plan's memory, what is reserved, what may be used, and its cap.
+ */
+export type PoolTile = { planGi: number; reservedGi: number; ceilingGi: number; capGi: number };
 
 /**
  * The vCPU tile's figures for a tenant whose machines share its CPUs
@@ -84,89 +87,109 @@ export type PoolTile = { planGi: number; ceilingGi: number; capGi: number };
  */
 export type CpuPoolTile = { planCPU: number; vcpus: number; capCPU: number; slowedPercent?: number };
 
+/** A bar's colour: neutral, then pending from 80% of what holds it, then fail. */
+function barTone(ratio: number): string {
+  return ratio >= 1 ? "bg-fail" : ratio >= 0.8 ? "bg-pending" : "bg-foreground/70";
+}
+
+/** A tile's note: beside its number from 640 px, under its bar below. */
+function TileNote({ notes, className, under }: { notes: string[]; className: string; under?: boolean }) {
+  if (notes.length === 0) return null;
+  return under ? (
+    <div className="mt-1.5 flex min-w-0 sm:hidden">
+      <FittingText texts={notes} className={cn("min-w-0 truncate whitespace-nowrap text-[11.5px]", className)} />
+    </div>
+  ) : (
+    <FittingText texts={notes} className={cn("ml-1 min-w-0 truncate whitespace-nowrap text-[11.5px] max-sm:hidden", className)} />
+  );
+}
+
 /**
- * The memory tile of a tenant whose machines share its memory as a pool
- * (docs/decisions/memory-pool.md): the memory of its machines asked to run
- * against the plan's memory, as the other tiles count, which it may pass.
- * Past it, the bar is full and a note beside the number says by how much,
- * in the shortest words that fit; the bar's colour follows the real cap, the
- * plan's memory times its percent, which no figure here names. Within it,
- * on a project's Overview, the note says what the project may still add
- * (left).
+ * A pooled tenant's Memory tile, "24 reserved · 36 up to / 40 GiB", or in a
+ * narrow tile "24 / 40 GiB" with a note (docs/decisions/console-design.md).
  */
 function MemoryPoolTile({ pool, left }: { pool: PoolTile; left?: number }) {
-  const over = pool.ceilingGi - pool.planGi;
-  const ratio = pool.capGi > 0 ? pool.ceilingGi / pool.capGi : 0;
-  const tone = ratio >= 1 ? "bg-fail" : ratio >= 0.8 ? "bg-pending" : "bg-foreground/70";
-  const o = formatNumber(over);
-  const notes = over > 0 ? [`${o} GiB over plan · shared`, `+${o} GiB shared`, `+${o} GiB`] : poolLeftNotes(left, "GiB");
+  const ratio = Math.max(pool.planGi > 0 ? pool.reservedGi / pool.planGi : 0, pool.capGi > 0 ? pool.ceilingGi / pool.capGi : 0);
+  const part = (v: number) => (pool.planGi > 0 ? Math.min(Math.max(v, 0) / pool.planGi, 1) : 0);
+  const reserved = part(pool.reservedGi);
+  const upTo = Math.min(part(pool.ceilingGi), 1) - reserved;
+  const r = formatNumber(pool.reservedGi);
+  const u = formatNumber(pool.ceilingGi);
+  const plan = formatNumber(pool.planGi);
+  const l = left === undefined ? undefined : formatNumber(left);
+  const title =
+    `Your running machines have ${r} GiB of your plan's ${plan} GiB reserved, and can use up to ${u} GiB together.` +
+    (l === undefined ? "" : ` This project may reserve ${l} GiB more.`);
+  const notes = l === undefined ? [`up to ${u} GiB`, `up to ${u}`, ""] : [`up to ${u} · ${l} left`, `up to ${u}`, `${l} left`, ""];
+  const noteTone = left !== undefined && left <= 0 ? "text-fail" : "text-muted";
   return (
-    <Card className="px-4 py-3.5" title={over <= 0 && left !== undefined ? `This project may add ${formatNumber(left)} GiB more.` : undefined}>
-      <div className="text-[12px] text-muted">Memory</div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="font-mono text-[22px] font-medium tabular tracking-tight">{formatNumber(pool.ceilingGi)}</span>
-        <span className="whitespace-nowrap font-mono text-[13px] text-subtle tabular">/ {formatNumber(pool.planGi)} GiB</span>
-        {notes.length > 0 && (
-          <FittingText texts={notes} className={cn("ml-1 min-w-0 truncate whitespace-nowrap text-[11.5px]", over > 0 ? "text-pending" : left !== undefined && left <= 0 ? "text-fail" : "text-muted")} />
-        )}
+    <Card className="@container px-4 py-3.5" title={title}>
+      <div className="text-[12px] text-muted">
+        Memory<span className="@min-[15rem]:hidden"> reserved</span>
       </div>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-2">
-        <div className={cn("h-full rounded-full", tone)} style={{ width: `${pool.planGi > 0 ? Math.min(pool.ceilingGi / pool.planGi, 1) * 100 : 0}%` }} />
+      <div className="mt-1 hidden items-baseline gap-1.5 whitespace-nowrap @min-[15rem]:flex">
+        <span className="font-mono text-[22px] font-medium tabular tracking-tight">{r}</span>
+        <span className="text-[11.5px] text-muted">reserved</span>
+        <span className="text-subtle">·</span>
+        <span className="font-mono text-[15px] font-medium tabular text-muted">{u}</span>
+        <span className="text-[11.5px] text-muted">up to</span>
+        <span className="font-mono text-[13px] text-subtle tabular">/ {plan} GiB</span>
+      </div>
+      <div className="mt-1 flex items-baseline gap-1.5 @min-[15rem]:hidden">
+        <span className="font-mono text-[22px] font-medium tabular tracking-tight">{r}</span>
+        <span className="whitespace-nowrap font-mono text-[13px] text-subtle tabular">/ {plan} GiB</span>
+        <TileNote notes={notes} className={noteTone} />
+      </div>
+      <div className="mt-3 flex h-1 overflow-hidden rounded-full bg-surface-2">
+        <div className={cn("h-full", upTo > 0 ? "rounded-l-full" : "rounded-full", barTone(ratio))} style={{ width: `${reserved * 100}%` }} />
+        {upTo > 0 && <div data-testid="memory-up-to" className="h-full bg-foreground/25" style={{ width: `${upTo * 100}%` }} />}
+      </div>
+      <div className="@min-[15rem]:hidden">
+        <TileNote notes={notes} className={noteTone} under />
       </div>
     </Card>
   );
 }
 
 /**
- * The vCPU tile of a tenant whose machines share its CPUs as a pool
- * (docs/decisions/cpu-pool.md): its machines' vCPUs against the plan's CPUs,
- * which they may pass. A note beside the number says by how much, and how
- * often the pool slowed them in the last hour, in the shortest words that
- * fit, so the tile is no taller than its neighbours; the whole sentence is
- * its title. The bar's colour follows the real cap, as the memory tile's.
+ * A CPU-pooled tenant's vCPU tile: its vCPUs against the plan's CPUs, with
+ * how far past, how often slowed, or what may be added ("can add 62").
  */
 function CpuPoolQuotaTile({ pool, left }: { pool: CpuPoolTile; left?: number }) {
   const over = pool.vcpus - pool.planCPU;
   const ratio = pool.capCPU > 0 ? pool.vcpus / pool.capCPU : 0;
-  const tone = ratio >= 1 ? "bg-fail" : ratio >= 0.8 ? "bg-pending" : "bg-foreground/70";
   const o = formatNumber(over);
   const slowed = pool.slowedPercent !== undefined && pool.slowedPercent >= 1 ? `slowed ${Math.round(pool.slowedPercent)}%` : undefined;
-  // Calm and within the plan, what a project may still add (poolLeftNotes).
+  const add = left === undefined ? [] : [`can add ${formatNumber(left)}`, ""];
   const notes = over > 0
     ? slowed
       ? [`${o} over plan · shared · ${slowed}`, `${o} over plan · ${slowed}`, `+${o} · ${slowed}`, slowed]
       : [`${o} over plan · shared`, `+${o} shared`, `+${o}`]
-    : slowed ? [slowed] : poolLeftNotes(left);
+    : slowed ? [slowed] : add;
   const calm = over <= 0 && !slowed;
   const cpus = formatNumber(pool.planCPU);
   const title = slowed
     ? `Your machines used all ${cpus} CPUs of your plan for ${Math.round(pool.slowedPercent ?? 0)}% of the last hour, so they ran slower.`
-    : over > 0 ? `Your machines share the ${cpus} CPUs of your plan.` : left !== undefined ? `This project may add ${formatNumber(left)} vCPUs more.` : undefined;
+    : over > 0
+      ? `Your machines share the ${cpus} CPUs of your plan.`
+      : left !== undefined
+        ? `Your machines share the ${cpus} CPUs of your plan. This project may add ${formatNumber(left)} vCPUs more.`
+        : undefined;
+  const tone = !calm ? "text-pending" : left !== undefined && left <= 0 ? "text-fail" : "text-muted";
   return (
     <Card className="px-4 py-3.5" title={title}>
       <div className="text-[12px] text-muted">vCPU</div>
       <div className="mt-1 flex items-baseline gap-1.5">
         <span className="font-mono text-[22px] font-medium tabular tracking-tight">{formatNumber(pool.vcpus)}</span>
         <span className="whitespace-nowrap font-mono text-[13px] text-subtle tabular">/ {cpus}</span>
-        {notes.length > 0 && (
-          <FittingText texts={notes} className={cn("ml-1 min-w-0 truncate whitespace-nowrap text-[11.5px]", !calm ? "text-pending" : left !== undefined && left <= 0 ? "text-fail" : "text-muted")} />
-        )}
+        <TileNote notes={notes} className={tone} />
       </div>
       <div className="mt-3 h-1 overflow-hidden rounded-full bg-surface-2">
-        <div className={cn("h-full rounded-full", tone)} style={{ width: `${pool.planCPU > 0 ? Math.min(pool.vcpus / pool.planCPU, 1) * 100 : 0}%` }} />
+        <div className={cn("h-full rounded-full", barTone(ratio))} style={{ width: `${pool.planCPU > 0 ? Math.min(pool.vcpus / pool.planCPU, 1) * 100 : 0}%` }} />
       </div>
+      <TileNote notes={notes} className={tone} under />
     </Card>
   );
-}
-
-/**
- * A pool tile's note of what a project may still add, while it is within its
- * plan: the pool's bar counts something else, so it is not hatched.
- */
-function poolLeftNotes(left: number | undefined, unit?: string): string[] {
-  if (left === undefined) return [];
-  const l = formatNumber(left);
-  return unit ? [`${l} ${unit} left`, `${l} left`, ""] : [`${l} left`, ""];
 }
 
 export function QuotaTiles({ tiles, loading, pool, cpuPool }: { tiles: Tile[]; loading: boolean; pool?: PoolTile; cpuPool?: CpuPoolTile }) {
@@ -188,10 +211,11 @@ export function QuotaTiles({ tiles, loading, pool, cpuPool }: { tiles: Tile[]; l
                   {q.limit === undefined ? "no limit" : `/ ${formatNumber(q.limit)}`}
                   {q.limit !== undefined && q.unit && ` ${q.unit}`}
                 </span>
-                {left && <FittingText texts={left.notes} className={cn("ml-1 min-w-0 truncate whitespace-nowrap text-[11.5px]", leftTone(q))} />}
+                {left && <TileNote notes={left.notes} className={leftTone(q)} />}
               </div>
             )}
             <Meter used={q.used} limit={q.limit ?? 0} taken={loading ? 0 : left?.taken} className="mt-3" />
+            {left && !loading && <TileNote notes={left.notes} className={leftTone(q)} under />}
           </Card>
         );
       })}

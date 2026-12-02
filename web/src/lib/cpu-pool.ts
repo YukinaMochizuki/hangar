@@ -89,7 +89,9 @@ export const throttledForMs = 5 * 60_000;
  * What the pool card shows of a tenant's CPU pool: the machines the caller
  * reads, by what they use now; what the rest use, summed; the hour's slowed
  * share by minute, slots oldest first, the last the minute before now's,
- * undefined where no node counted one; the hour's share; and when the pool
+ * undefined where no node counted one; the CPUs its machines used in each
+ * of those minutes, undefined where no node measured it, as a node from
+ * before nodes did; the hour's share; and when the pool
  * last slowed its machines, the end of the last minute with a share. current
  * as for the memory pool: the nodes' samples are of now, every node was
  * read, and the last ask did not fail.
@@ -98,6 +100,7 @@ export type CpuOccupancy = {
   entries: CpuEntry[];
   otherCPU?: number;
   minutes: (number | undefined)[];
+  usedCPU: (number | undefined)[];
   slowed?: number;
   lastSlowedAt?: number;
   current: boolean;
@@ -118,18 +121,23 @@ export function cpuOccupancy(r: CPUPoolUsageResponse, now = Date.now()): CpuOccu
   // once it is over.
   const first = Math.floor(now / minuteMs) * minuteMs - slowedMinutes * minuteMs;
   const minutes: (number | undefined)[] = Array.from({ length: slowedMinutes }, () => undefined);
+  const usedCPU: (number | undefined)[] = Array.from({ length: slowedMinutes }, () => undefined);
   let lastSlowedAt: number | undefined;
   for (const m of r.minutes) {
     if (!m.time) continue;
     const at = timestampDate(m.time).getTime();
     const i = Math.floor((at - first) / minuteMs);
-    if (i >= 0 && i < slowedMinutes) minutes[i] = m.slowed;
+    if (i >= 0 && i < slowedMinutes) {
+      minutes[i] = m.slowed;
+      if (m.milliCpu !== undefined) usedCPU[i] = Number(m.milliCpu) / 1000;
+    }
     if (m.slowed > 0) lastSlowedAt = Math.max(lastSlowedAt ?? 0, at + minuteMs);
   }
   return {
     entries,
     otherCPU: r.other ? Number(r.other.cpuNowMilli) / 1000 : undefined,
     minutes,
+    usedCPU,
     slowed: r.slowed,
     lastSlowedAt,
     current: read && r.nodesUnread === 0,

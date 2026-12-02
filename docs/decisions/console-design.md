@@ -151,13 +151,26 @@ the front door (`front-door.md`) from the same release as the binaries.
   other projects hold part of the limit), muted, amber from a fifth of the
   limit left and red at none. Its bar hatches what other projects hold of
   the limit after the project's own use, and its colour counts both; the
-  whole sentence is the tile's title. A tile in a memory or CPU pool keeps
-  its own notes and only says what is left while within its plan (and, for
-  CPU, while the pool has not slowed its machines), unhatched, as its bar
-  counts something else. A tenant whose Plan is missing reads "0 left"
-  everywhere, as admission refuses every create. The tenant's Overview is as before.
-  Settled with the owner on mock screens (2026-11-29), over making what is
-  left the headline, or a limit that moved with other projects' use.
+  whole sentence is the tile's title. In a memory pool the Memory tile says
+  what is left only in its title and, on a narrow tile, under its bar; the
+  vCPU tile of a CPU pool says "can add 62", vCPUs sharing the plan's
+  CPUs, while within its plan and the pool has not slowed its machines;
+  neither is hatched ("Memory pools"). A tenant whose Plan is missing
+  reads "0 left" everywhere, as admission refuses every create. The
+  tenant's Overview is as before. Settled with the owner on mock screens
+  (2026-11-29), over making what is left the headline, or a limit that
+  moved with other projects' use.
+- **On a phone a tile's note goes under its bar.** Under 640 px two tiles
+  share a row and the note beside the number had room for little or
+  nothing, so there it is its own line under the bar, measured as before,
+  and the tiles are a line taller than on a wider screen (the owner's call
+  on mock screens, 2026-12-02). A note is the longest of its words that
+  fits, measured rather than set by width
+  (`web/src/components/fitting-text.tsx`), and measured again whenever its
+  row's width differs from the one it measured at, and once fonts finish
+  loading: measured only on a width change, it kept a longer note cut
+  short ("…· sh…") where the row had settled before its observer started,
+  or the web font came in wider.
 
 ### Pages and gating
 
@@ -669,34 +682,42 @@ language; the plan's percent is never shown.
   whether a running machine has joined its pool's slice, and that is the
   case it can tell. An edit writes the reservation shown whenever it
   differs from the stored one, so a resize never keeps a stale one.
-- **The Overview's Memory tile counts the memory of machines asked to run**
-  (`usage.memory_ceiling`) against the plan's memory, as every tile counts
-  against its limit, so it can read "11 / 8 GiB": the bar is then full and
-  a note in amber beside the number says by how much, in the longest of "3
-  GiB over plan · shared", "+3 GiB shared" or "+3 GiB" that fits, measured
-  rather than set by width (`web/src/components/fitting-text.tsx`). It is
-  measured again whenever its row's width differs from the one it measured
-  at, and once fonts finish loading: measured only on a width change, it
-  kept a longer note cut short ("…· sh…") where the row had settled
-  before its observer started, or the web font came in wider. The bar's
-  colour follows the real cap, the plan's memory times its percent, from 80% of it, so 7 of 8 with a 16 GiB
-  cap is not amber. The tile keeps its neighbours' height: settled with the
-  owner on screenshots, after a taller tile with two bars, and then a note
-  under the number, left space under the others. A tenant's Projects table
-  heads its memory column "Memory (reserved)", which is what it counts.
+- **The Overview's Memory tile of a pooled tenant says what is reserved and
+  what may be used**: "24 reserved · 36 up to / 40 GiB", the reservations
+  of machines asked to run (`usage.memory`), which the plan's memory holds,
+  then the memory those machines may grow to together
+  (`usage.memory_ceiling`), which may pass it. Its bar is solid for what
+  is reserved and light up to what they may grow to, full past the plan;
+  its colour follows the plan for what is reserved and the real cap, the
+  plan's memory times its percent, for what they may grow to, from 80% of
+  either, so 7 up to of 8 with a 16 GiB cap is not amber. What the project
+  may still reserve is in the title. In a tile too narrow for that line (a
+  container query, as it depends on the tile's width, not the screen's),
+  "Memory reserved" heads "24 / 40 GiB" with a note, "up to 36 · 16 left",
+  shorter where it does not fit, beside it or, on a phone, under the bar,
+  as every tile's note. Chosen by the owner from
+  three mock screens (2026-12-02) after the tile read "36 / 40 GiB · 16
+  GiB left", the headline of what machines may grow to and the note of
+  what is left to reserve, which did not add up; over making what they
+  may grow to the headline against the cap, which would show the percent.
+  "Up to" over "limit", which read as the plan's limit. A tenant's Projects
+  table heads its memory column "Memory (reserved)", which is what it
+  counts.
 - **The vCPU tile of a tenant in a CPU pool** (`cpu-pool.md`) counts the
-  vCPUs of machines asked to run against the plan's CPUs, as the Memory
-  tile does: past them, "2 over plan · shared", and how often the pool held
-  its machines back in the last hour, "slowed 12%", from the nodes
+  vCPUs of machines asked to run against the plan's CPUs: past them, "2
+  over plan · shared", and how often the pool held its machines back in
+  the last hour, "slowed 12%", from the nodes
   (`TenantCapabilityService.CPUPoolUsage`), shown from 1%. Both go in one
-  note on the number's line, the longest of "2 over plan · shared · slowed
-  12%", "2 over plan · slowed 12%", "+2 · slowed 12%" or "slowed 12%" that
-  fits, never a line of their own, so the tile keeps its neighbours'
-  height (settled with the owner on screenshots). The whole sentence is the
-  tile's title. No percent is shown. A pooled machine's Usage card says
-  under its CPU plot "Shares your plan's 4 CPUs with your other machines",
-  with "· slowed 12% in the last hour" from 1%. The create and edit forms
-  hold vCPUs to the plan's CPUs times its percent in a CPU pool.
+  note, the longest of "2 over plan · shared · slowed 12%", "2 over plan ·
+  slowed 12%", "+2 · slowed 12%" or "slowed 12%" that fits. Within its plan
+  and calm, a project's says "can add 62": vCPUs share the plan's CPUs, so
+  what may be added can be more than the plan's CPUs, which "62 left"
+  beside "/ 48" read as a mistake (the owner, 2026-12-02). The whole
+  sentence is the tile's title. No percent is shown. A pooled machine's
+  Usage card says under its CPU plot "Shares your plan's 4 CPUs with your
+  other machines", with "· slowed 12% in the last hour" from 1%. The
+  create and edit forms hold vCPUs to the plan's CPUs times its percent in
+  a CPU pool.
 - **The Overviews' pool card shows who uses the pool now**
   (`web/src/components/pool-card.tsx`), right under the tiles, on the
   tenant's Overview and a project's, for a pooled tenant only, from
@@ -709,32 +730,41 @@ language; the plan's percent is never shown.
   the last ask failed, dims the strip and adds "not current" after
   "Memory"; asks failing for two minutes past the last answer take the
   card away. One strip scaled to the pool's size: the Dedicated machines,
-  then the Shared ones by what they use, largest first, each as long as what its
-  guest uses (what it holds when the guest does not say, its reservation
-  when its node cannot tell either), up to its reservation solid and above
-  it a lighter plain fill, then the bare track: memory no guest needs now.
-  Drawn first by what each guest held, the strip read full whenever the
-  machines' limits added up past the pool, since the squeeze hands spare
-  room out; the owner chose what they use instead (2026-11-27). On a
-  project's Overview the other projects' machines, with what the API
-  summed of those the caller may not read, are one muted piece, named
-  "Other projects" where it is 84 px wide or more; the scale's left end
-  then says what the project uses and what the other projects' running
-  machines in the pool use and reserve, "2.4 GiB this project · other
-  projects 9.61 GiB in use, 10 GiB reserved", shorter where that does not
-  fit, so the strip's figure is not read as what the tiles count, which is
-  reservations, and of every machine asked to run, a starting one too (the
-  owner's choice on mock screens, 2026-11-29). When what is in use nearly fills the pool (under 1/8 GiB free), the
-  track's edge turns ink and the scale says only the pool's size, in bold.
-  The legend reads "reserved · shared · free"; no percent. A machine
+  then the Shared ones, largest first, each as long as the more of its
+  reservation and what its guest uses (what it holds when the guest does
+  not say, its reservation when its node cannot tell either). Within it,
+  what the guest uses of its reservation is dark, the rest of its
+  reservation light, and what it uses past its reservation, borrowed from
+  the tenant's other machines' unused memory, striped; then the bare
+  track: memory nothing reserves and no guest uses. Drawn first by what
+  each guest held, the strip read full whenever the machines' limits added
+  up past the pool; then by what each guest uses (2026-11-27), which hid
+  the reservations the tiles count; the owner chose this, with the word
+  "borrowed", on mock screens (2026-12-02). The scale's left end says
+  "7.3 GiB in use · 24 GiB reserved · up to 36 GiB · 16 GiB not
+  reserved", shorter where that does not fit. On a project's Overview the
+  other projects' machines, with what the API summed of those the caller
+  may not read, are one muted piece, drawn the same way, its borrowing
+  what its use passes its reservations by, named "Other projects" where
+  it is 84 px wide or more; the scale then reads "This project 2.4 GiB in
+  use, 2.5 GiB reserved, up to 7 GiB · other projects 2.5 GiB in use, 2
+  GiB reserved · 3.5 GiB not reserved", shorter where it does not fit. When
+  what is reserved, or what is in use, nearly fills the pool (under 1/8
+  GiB left of it), the track's edge turns ink and the scale says only the pool's size, in
+  bold. As borrowing uses other machines' idle reservations, what is
+  drawn can pass the pool's size; the segments then share the track in
+  proportion, and the strip is not full for it (the owner, 2026-12-02,
+  after a review). The legend reads "in use · borrowed · reserved · free"; no
+  percent. A machine
   stopped for memory within the day has a faint red tint and a stop glyph
   before its name, one whose balloon does not follow a faint amber tint
   and a warning glyph (the owner's choice of three markings on mock
   screens); too narrow for its name, a segment shows the glyph alone,
   centred, and the same glyphs lead the list rows' state lines. Hover or
   focus opens a machine's card (name, kind, project, state, "1.4 GiB in use
-  · holds 2.75 GiB · 1–4 GiB", shorter when it does not fit, "Size from
-  what it holds" or "Size from its reservation" under a segment drawn so,
+  · 1 GiB reserved · 0.4 GiB borrowed · up to 4 GiB", or "4 GiB
+  Dedicated", shorter when it does not fit, "Size from what it holds" or
+  "Size from its reservation" under a segment drawn so,
   and its problem), the other segments dimmed; a click opens the machine.
   A machine's card opens under the strip, from where its segment is drawn
   and kept within the strip's width. A tap pins it with the name as the
@@ -744,39 +774,43 @@ language; the plan's percent is never shown.
   segment is at least 26 px wide: past as many as fit, the smallest of the
   caller's own become one "+N" piece, whose card names them, before the
   other projects'.
-- **The pool card shows a CPU pool under the memory strip, collapsed while
-  calm** (`web/src/components/cpu-pool-row.tsx`), for a tenant in a CPU
+- **The pool card shows a CPU pool under the memory strip, its live strip
+  always** (`web/src/components/cpu-pool-row.tsx`), for a tenant in a CPU
   pool (`cpu-pool.md`), from `TenantCapabilityService.CPUPoolUsage` every
-  10 s; the owner chose this from three mock screens (2026-11-27): a live
-  strip always, a slowed line alone, or the line opening into the strip.
-  Calm, it is one row under a rule: "CPU", then a sparkline of the hour's
-  slowed share by minute, 60 bars on a grey baseline, amber where the pool
-  slowed its machines, then "slowed 12%" for the hour from 1%. Once the
-  pool has slowed its machines in a minute ending within the last 5
-  minutes, the row opens into a live strip, the sparkline and the share
-  staying in its head, amber: scaled to the plan's CPUs, each running
-  machine as long as the CPU it used over its latest 10 s sample, largest
-  first, in one mid-grey tone (CPU keeps nothing reserved), idle CPUs the
-  bare track; under 1/8 CPU idle the edge turns ink and the scale says
-  only the plan's CPUs, bold, as memory's. It stays open until 5 minutes
-  after the last slowed minute any answer showed, so an answer missing it,
-  or each poll, does not close and open it; the nodes keep a minute once
-  it is over, so it opens a minute or two after the pool begins to slow
-  its machines. Opening is the one change of the card's height after its
-  first answer. Hover, focus, click and tap are as on the memory strip,
-  on a narrow screen the card opening above the row's head and strip; a
-  machine's card reads "1.6 CPUs now · 2 vCPU", and the machine open in
-  either strip lights in the other. On a project's Overview the other
-  projects' machines are one muted piece; a machine with no sample lately
-  has no piece. Only a machine is lit across the strips: the "other
-  projects" and "+N" pieces hold different machines in each. A stale
-  answer (as memory's) dims the row and adds "not current" after "CPU".
-  Until its first answer the row is held as a blank calm row; it goes if
-  that fails, or when the answer says the tenant is not pooled (its
-  `pooled`), as for a viewer of a tenant paying as it goes who may not
-  read its BillingAccount. A tenant in a CPU pool and no memory pool has
-  the card with the CPU row only (the owner's decision, 2026-11-27). The
-  vCPU tile keeps its "slowed" note.
+  10 s. Under a rule, its head: "CPU", then a sparkline of the hour by
+  minute, 60 bars on a grey baseline, each as tall as the CPUs the pool's
+  machines used in that minute against the hour's busiest (one CPU at
+  least), grey, amber where the pool slowed its machines, then "last hour
+  avg 3.7 · peak 12.4 CPUs", shorter where it does not fit, then "slowed
+  12%" for the hour from 1%. Minutes from nodes that do not measure their
+  use draw their slowed share, amber, against the hour's most slowed of
+  them. Under the head, a
+  live strip scaled to the plan's CPUs, each running machine as long as
+  the CPU it used over its latest 10 s sample, largest first, in one
+  mid-grey tone (CPU keeps nothing reserved), idle CPUs the bare track,
+  its scale "3.3 CPUs in use now"; under 1/8 CPU idle the edge turns ink
+  and the scale says only the plan's CPUs, bold, as memory's. Collapsed
+  until the pool slowed its machines, as first chosen (2026-11-27), the
+  row never opened for a pool held to more CPUs than its node has, whose
+  limit never slows it, so it said nothing of how busy the machines were;
+  the owner chose the strip always, and the hour's use, on mock screens
+  (2026-12-02). The head is amber while the pool has slowed its machines
+  in a minute ending within the last 5 minutes, and stays so until 5
+  minutes after the last slowed minute any answer showed, so an answer
+  missing it does not turn it back and forth. Hover, focus, click and tap
+  are as on the memory strip, on a narrow screen the card opening above
+  the row's head and strip; a machine's card reads "1.6 CPUs now · 2
+  vCPU", and the machine open in either strip lights in the other. On a
+  project's Overview the other projects' machines are one muted piece; a
+  machine with no sample lately has no piece. Only a machine is lit across
+  the strips: the "other projects" and "+N" pieces hold different
+  machines in each. A stale answer (as memory's) dims the row and adds
+  "not current" after "CPU". Until its first answer the row holds its
+  place, blank and as tall; it goes if that fails, or when the answer says
+  the tenant is not pooled (its `pooled`), as for a viewer of a tenant
+  paying as it goes who may not read its BillingAccount. A tenant in a CPU
+  pool and no memory pool has the card with the CPU row only (the owner's
+  decision, 2026-11-27). The vCPU tile keeps its "slowed" note.
 - **A Shared machine's memory reads "1–4 GiB" in lists**, its reservation
   to its limit, "–4 GiB" in the lighter grey, in the container and VM lists
   and the project Overview's table, where a "Shared" badge stood before

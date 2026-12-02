@@ -623,8 +623,9 @@ type CPUPoolUsageResponse struct {
 	// The CPUs, in millicores, the node holds the pool to now; unset when
 	// it holds it to none.
 	MilliCpu *int64 `protobuf:"varint,2,opt,name=milli_cpu,json=milliCpu,proto3,oneof" json:"milli_cpu,omitempty"`
-	// The minutes slowed counts, oldest first: those in which any period
-	// passed.
+	// The minutes kept, oldest first: those in which any period passed,
+	// which slowed counts, or whose samples measured the CPU the pool's VMs
+	// used.
 	Minutes []*CPUPoolMinute `protobuf:"bytes,3,rep,name=minutes,proto3" json:"minutes,omitempty"`
 	// Of the members with a CPU sample, when the oldest latest one was
 	// taken; unset when none has one lately.
@@ -707,8 +708,12 @@ type CPUPoolMinute struct {
 	// When the minute began.
 	Time *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
 	// Of the limit's periods in it, the share, from 0 to 1, in which the
-	// limit held the pool's VMs back.
-	Slowed        float64 `protobuf:"fixed64,2,opt,name=slowed,proto3" json:"slowed,omitempty"`
+	// limit held the pool's VMs back; zero when no period passed in it.
+	Slowed float64 `protobuf:"fixed64,2,opt,name=slowed,proto3" json:"slowed,omitempty"`
+	// The CPUs, in millicores, the pool's VMs used together on average over
+	// the time its samples covered in the minute; unset when they covered
+	// none.
+	MilliCpu      *int64 `protobuf:"varint,3,opt,name=milli_cpu,json=milliCpu,proto3,oneof" json:"milli_cpu,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -753,6 +758,13 @@ func (x *CPUPoolMinute) GetTime() *timestamppb.Timestamp {
 func (x *CPUPoolMinute) GetSlowed() float64 {
 	if x != nil {
 		return x.Slowed
+	}
+	return 0
+}
+
+func (x *CPUPoolMinute) GetMilliCpu() int64 {
+	if x != nil && x.MilliCpu != nil {
+		return *x.MilliCpu
 	}
 	return 0
 }
@@ -2816,10 +2828,13 @@ const file_hangar_node_v1_node_proto_rawDesc = "" +
 	"\amembers\x18\x05 \x03(\v2\x1d.hangar.node.v1.CPUPoolMemberR\amembersB\t\n" +
 	"\a_slowedB\f\n" +
 	"\n" +
-	"_milli_cpu\"W\n" +
+	"_milli_cpu\"\x87\x01\n" +
 	"\rCPUPoolMinute\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x16\n" +
-	"\x06slowed\x18\x02 \x01(\x01R\x06slowed\"`\n" +
+	"\x06slowed\x18\x02 \x01(\x01R\x06slowed\x12 \n" +
+	"\tmilli_cpu\x18\x03 \x01(\x03H\x00R\bmilliCpu\x88\x01\x01B\f\n" +
+	"\n" +
+	"_milli_cpu\"`\n" +
 	"\rCPUPoolMember\x12\x1f\n" +
 	"\vmachine_uid\x18\x01 \x01(\tR\n" +
 	"machineUid\x12 \n" +
@@ -3108,6 +3123,7 @@ func file_hangar_node_v1_node_proto_init() {
 	}
 	file_hangar_node_v1_node_proto_msgTypes[4].OneofWrappers = []any{}
 	file_hangar_node_v1_node_proto_msgTypes[6].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[7].OneofWrappers = []any{}
 	file_hangar_node_v1_node_proto_msgTypes[8].OneofWrappers = []any{}
 	file_hangar_node_v1_node_proto_msgTypes[11].OneofWrappers = []any{}
 	file_hangar_node_v1_node_proto_msgTypes[12].OneofWrappers = []any{}

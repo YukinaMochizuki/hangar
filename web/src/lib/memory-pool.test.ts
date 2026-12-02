@@ -85,7 +85,7 @@ describe("a machine's memory", () => {
 });
 
 describe("poolFigures", () => {
-  it("counts the memory of machines asked to run against the plan's memory, and the cap at its percent", () => {
-    expect(poolFigures(limits("8Gi", 200), { memoryCeiling: "11Gi" } as never, 200)).toEqual({ planGi: 8, ceilingGi: 11, capGi: 16 });
+  it("counts what machines asked to run reserve and the memory they may grow to against the plan's memory, and the cap at its percent", () => {
+    expect(poolFigures(limits("8Gi", 200), { memory: "5.5Gi", memoryCeiling: "11Gi" } as never, 200)).toEqual({ planGi: 8, reservedGi: 5.5, ceilingGi: 11, capGi: 16 });
   });
 });

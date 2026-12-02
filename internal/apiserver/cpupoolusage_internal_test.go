@@ -184,6 +184,40 @@ func TestCPUPoolUsageNamesAllToTheTenantsOwner(t *testing.T) {
 	}
 }
 
+// TestCPUPoolUsageSumsEachMinutesCPUOverItsNodes: a minute's CPUs used are
+// what the pool's machines used on every node that measured it; a minute
+// no node measured, as from a node from before they were, has none.
+func TestCPUPoolUsageSumsEachMinutesCPUOverItsNodes(t *testing.T) {
+	t.Parallel()
+	w := newCPUPoolWorld(t)
+	used := func(i int, share float64, milli int64) *nodev1.CPUPoolMinute {
+		m := minute(i, share)
+		m.MilliCpu = proto.Int64(milli)
+		return m
+	}
+	w.connectNodeAs(t, "n1", cpuPoolNode{milliCPU: 4000, sampled: cpuSampled,
+		minutes: []*nodev1.CPUPoolMinute{minute(-3, 0), used(-2, 0.1, 1200), used(-1, 0, 300)}})
+	w.connectNodeAs(t, "n2", cpuPoolNode{milliCPU: 4000, sampled: cpuSampled,
+		minutes: []*nodev1.CPUPoolMinute{minute(-3, 0.2), used(-2, 0.3, 800)}})
+	res, err := w.cpuPoolUsage(t, "alice@example.com", "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		slowed float64
+		milli  *int64
+	}{{0.2, nil}, {0.3, proto.Int64(2000)}, {0, proto.Int64(300)}}
+	got := res.GetMinutes()
+	if len(got) != len(want) {
+		t.Fatalf("minutes %v, want %d", got, len(want))
+	}
+	for i, m := range want {
+		if got[i].GetSlowed() != m.slowed || (got[i].MilliCpu == nil) != (m.milli == nil) || (m.milli != nil && got[i].GetMilliCpu() != *m.milli) {
+			t.Errorf("minute %d: %v, want slowed %v, %v millicores", i, got[i], m.slowed, m.milli)
+		}
+	}
+}
+
 // TestCPUPoolUsageFoldsWhatTheCallerMayNotRead: one who views a single
 // project sees its machines by name and the rest of the pool's summed into
 // other, and the pool's share and minutes whole; its sample time and nodes

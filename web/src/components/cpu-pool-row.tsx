@@ -1,11 +1,12 @@
-// The CPU pool's part of the Overviews' pool card: one row with how often
-// the pool slowed its machines this hour, opened into a live strip of what
-// each machine uses now while the pool holds them back, as
+// The CPU pool's part of the Overviews' pool card: a head with the CPUs the
+// pool's machines used each minute of the hour and how often the pool slowed
+// them, over a live strip of what each machine uses now, as
 // docs/decisions/console-design.md ("Memory pools") says.
 
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FittingText } from "@/components/fitting-text";
 import { StatusDot, phaseLabel } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { CpuEntry, CpuOccupancy } from "@/lib/cpu-pool";
@@ -52,37 +53,60 @@ export function fitCpuSegments(segments: Segment[], trackPx: number): Segment[] 
   return [...own.slice(0, keep), { key: "more", group: grouped.map((x) => x.e!), cpu: grouped.reduce((sum, x) => sum + x.cpu, 0) }, ...other];
 }
 
-/** The hour's slowed share by minute as bars, oldest first: a grey baseline, amber bars for the minutes the pool slowed its machines. */
-export function Sparkline({ minutes }: { minutes: (number | undefined)[] }) {
-  const max = Math.max(0.25, ...minutes.map((v) => v ?? 0));
+/**
+ * The hour by minute as bars: CPUs used against the busiest minute, amber
+ * where slowed; a minute with no use measured draws its slowed share.
+ */
+export function Sparkline({ minutes, used }: { minutes: (number | undefined)[]; used: (number | undefined)[] }) {
   const w = minutes.length * 3;
+  const usedMax = Math.max(1, ...used.map((v) => v ?? 0));
+  const slowedMax = Math.max(0.25, ...minutes.map((v, i) => (used[i] === undefined ? (v ?? 0) : 0)));
   return (
     <svg data-testid="cpu-sparkline" viewBox={`0 0 ${w} 14`} preserveAspectRatio="none" className="h-3.5 w-[150px] max-sm:w-[96px]" aria-hidden>
       <line x1={0} x2={w} y1={13.5} y2={13.5} className="stroke-border-strong" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-      {minutes.map((v, i) => {
-        if (!v) return null;
-        const h = Math.max(1.5, (v / max) * 13);
-        return <rect key={i} data-minute={i} x={i * 3} y={14 - h} width={2.2} height={h} className="fill-pending" />;
+      {minutes.map((slowed, i) => {
+        const u = used[i];
+        const part = u !== undefined ? u / usedMax : (slowed ?? 0) / slowedMax;
+        if (!part) return null;
+        const h = Math.max(1.5, part * 13);
+        const amber = !!slowed && slowed > 0;
+        return <rect key={i} data-minute={i} data-slowed={amber || undefined} x={i * 3} y={14 - h} width={2.2} height={h} className={amber ? "fill-pending" : "fill-foreground/35"} />;
       })}
     </svg>
   );
 }
 
-/** The row's head: "CPU", "not current" when the answer is not of now, the sparkline and the hour's share, amber while the pool slows its machines. */
+/** The hour's average and busiest minute, in CPUs, of the minutes measured; undefined with none. */
+export function hourOf(used: (number | undefined)[]): { avg: number; peak: number } | undefined {
+  const vs = used.filter((v): v is number => v !== undefined);
+  if (vs.length === 0) return undefined;
+  return { avg: vs.reduce((s, v) => s + v, 0) / vs.length, peak: Math.max(...vs) };
+}
+
+/** The row's head: "CPU", the sparkline, the hour's avg and peak, and slowed share. */
 function Head({ o, throttled }: { o: CpuOccupancy; throttled: boolean }) {
   const pct = o.slowed === undefined ? 0 : Math.round(o.slowed * 100);
+  const hour = hourOf(o.usedCPU);
+  const n = (v: number) => formatNumber(+v.toFixed(1));
+  const texts = hour ? [`last hour avg ${n(hour.avg)} · peak ${cpus(hour.peak)}`, `avg ${n(hour.avg)} · peak ${n(hour.peak)}`, `avg ${n(hour.avg)}`] : [];
+  const title = [
+    hour && `Your machines used ${cpus(hour.avg)} on average in the last hour, ${cpus(hour.peak)} in the busiest minute.`,
+    pct >= 1 && `They used all your plan's CPUs for ${pct}% of the last hour, so they ran slower.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <span className="text-[12px] text-muted">
+    <div className="flex items-center justify-between gap-x-4">
+      <span className="shrink-0 text-[12px] text-muted">
         CPU
         {!o.current && <span className="text-pending"> · not current</span>}
       </span>
-      <span
-        className={cn("flex items-center gap-2 text-[11px]", throttled ? "text-pending" : "text-subtle")}
-        title={pct >= 1 ? `Your machines used all your plan's CPUs for ${pct}% of the last hour, so they ran slower.` : undefined}
-      >
-        <Sparkline minutes={o.minutes} />
-        {pct >= 1 && <span className="tabular">slowed {pct}%</span>}
+      <span className={cn("flex min-w-0 items-center gap-2 text-[11px]", throttled ? "text-pending" : "text-subtle")} title={title || undefined}>
+        <span className="shrink-0">
+          <Sparkline minutes={o.minutes} used={o.usedCPU} />
+        </span>
+        {texts.length > 0 && <FittingText texts={texts} className="min-w-0 truncate whitespace-nowrap font-mono tabular" />}
+        {pct >= 1 && <span className="shrink-0 tabular">slowed {pct}%</span>}
       </span>
     </div>
   );
@@ -290,7 +314,7 @@ function CpuStrip({
         </div>
         <div className="mt-1 flex justify-between font-mono text-[10.5px] text-subtle tabular">
           {/* What is in use, until it is all of it: then only the pool's CPUs, in ink. */}
-          <span>{!full && cpus(used)}</span>
+          <span>{!full && `${cpus(used)} in use now`}</span>
           <span className={cn(full && "font-medium text-foreground")}>{cpus(planCPU)}</span>
         </div>
       </div>
@@ -309,10 +333,7 @@ function CpuStrip({
   );
 }
 
-/**
- * The pool card's CPU row: calm, the head alone; throttled, the head over
- * the live strip. Not current, the row is dimmed and its head says so.
- */
+/** The pool card's CPU row: its head, amber while throttled, over the live strip. */
 export function CpuPoolRow({
   o,
   throttled,
@@ -339,19 +360,21 @@ export function CpuPoolRow({
   );
   return (
     // Alone on its card, the card is labelled "CPU pool" already.
-    <section aria-label={divided ? "CPU pool" : undefined} data-throttled={throttled || undefined} className={cn(divided && (throttled ? "mt-4" : "mt-3 border-t pt-2.5"))}>
-      {throttled ? <CpuStrip o={o} head={head} planCPU={planCPU} project={project} linked={linked} onOpen={onOpen} /> : head}
+    <section aria-label={divided ? "CPU pool" : undefined} data-throttled={throttled || undefined} className={cn(divided && "mt-3 border-t pt-2.5")}>
+      <CpuStrip o={o} head={head} planCPU={planCPU} project={project} linked={linked} onOpen={onOpen} />
     </section>
   );
 }
 
-/** The calm row's shape, unseen, holding its place while the first answer is pending. */
+/** The row's shape, its head unseen and its track blank, holding its place while the first answer is pending. */
 export function CpuPoolRowPlaceholder({ divided }: { divided?: boolean }) {
   return (
     <div aria-hidden data-testid="cpu-row-placeholder" className={cn(divided && "mt-3 border-t pt-2.5")}>
       <div className="invisible">
-        <Head o={{ entries: [], minutes: [], current: true }} throttled={false} />
+        <Head o={{ entries: [], minutes: [], usedCPU: [], current: true }} throttled={false} />
       </div>
+      <div className="mt-2 h-6 animate-pulse rounded-[3px] bg-surface-2 ring-1 ring-border-strong" />
+      <div className="invisible mt-1 font-mono text-[10.5px] tabular">0 CPUs</div>
     </div>
   );
 }

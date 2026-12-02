@@ -161,8 +161,9 @@ message CPUPoolUsageResponse {
   // The CPUs, in millicores, the node holds the pool to now; unset when
   // it holds it to none.
   optional int64 milli_cpu = 2;
-  // The minutes slowed counts, oldest first: those in which any period
-  // passed.
+  // The minutes kept, oldest first: those in which any period passed,
+  // which slowed counts, or whose samples measured the CPU the pool's VMs
+  // used.
   repeated CPUPoolMinute minutes = 3;
   // Of the members with a CPU sample, when the oldest latest one was
   // taken; unset when none has one lately.
@@ -177,8 +178,12 @@ message CPUPoolMinute {
   // When the minute began.
   google.protobuf.Timestamp time = 1;
   // Of the limit's periods in it, the share, from 0 to 1, in which the
-  // limit held the pool's VMs back.
+  // limit held the pool's VMs back; zero when no period passed in it.
   double slowed = 2;
+  // The CPUs, in millicores, the pool's VMs used together on average over
+  // the time its samples covered in the minute; unset when they covered
+  // none.
+  optional int64 milli_cpu = 3;
 }
 
 // CPUPoolMember is a VM running in a CPU pool's slice, as the usage

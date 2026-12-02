@@ -230,7 +230,8 @@ describe("TenantOverview's vCPU with a CPU pool", () => {
 
   it("counts the vCPUs against the plan's CPUs, says by how much and how often the pool slowed them, on the number's line", async () => {
     show({ cpuPool: { percent: 200, vcpus: "6", slowed: 0.12 } });
-    await waitFor(() => expect(within(tile()).getByText("2 over plan · shared · slowed 12%")).toBeTruthy());
+    // Beside the number, and under the bar on a narrow screen.
+    await waitFor(() => expect(within(tile()).getAllByText("2 over plan · shared · slowed 12%")).toHaveLength(2));
     expect(within(tile()).getByText("/ 4")).toBeTruthy();
     expect(tile().getAttribute("title")).toBe("Your machines used all 4 CPUs of your plan for 12% of the last hour, so they ran slower.");
     // No percent of the plan is shown anywhere.
@@ -242,11 +243,11 @@ describe("TenantOverview's vCPU with a CPU pool", () => {
     const a = show({ cpuPool: { percent: 200, vcpus: "6", slowed: 0.004 } });
     await waitFor(() => expect(a.calls).toContain("CPUPoolUsage"));
     await act(async () => {});
-    expect(within(tile()).getByText("2 over plan · shared")).toBeTruthy();
+    expect(within(tile()).getAllByText("2 over plan · shared")).toHaveLength(2);
     expect(within(tile()).queryByText(/slowed/)).toBeNull();
     cleanup();
     show({ cpuPool: { percent: 200, vcpus: "3", slowed: 0.4 } });
-    await waitFor(() => expect(within(tile()).getByText("slowed 40%")).toBeTruthy());
+    await waitFor(() => expect(within(tile()).getAllByText("slowed 40%")).toHaveLength(2));
     expect(within(tile()).queryByText(/over plan/)).toBeNull();
   });
 
@@ -261,34 +262,39 @@ describe("TenantOverview's memory with a pool", () => {
   function show(s: Setup) {
     render(<TenantOverview />, { wrapper: withApi(api(s), { kind: "tenant", name: "acme" }) });
   }
-  /** The Memory tile, by its label, and its bar's fill. */
+  /** The pooled Memory tile, by its title; its bar's reserved part, and what they may grow to. */
+  const pooled = () => screen.getByTitle(/^Your running machines have/);
+  const fill = () => pooled().querySelector(".h-1")!.firstElementChild as HTMLElement;
+  const upTo = () => within(pooled()).queryByTestId("memory-up-to");
+  /** The plain Memory tile, by its label. */
   const tile = () => screen.getAllByText("Memory")[0].parentElement!;
-  const fill = () => tile().querySelector(".rounded-full > .rounded-full")!;
 
-  it("counts the memory of machines asked to run against the plan's, says by how much it is past, and colours the bar by the real cap", async () => {
+  it("counts what machines asked to run reserve against the plan's memory, and what they may grow to past it, coloured by the real cap", async () => {
     show({ pool: { percent: 200, ceiling: "11Gi" } });
-    await waitFor(() => expect(within(tile()).getByText("11")).toBeTruthy());
-    expect(within(tile()).getByText("/ 8 GiB")).toBeTruthy();
-    expect(within(tile()).getByText("3 GiB over plan · shared")).toBeTruthy();
-    // Full on the plan's scale, and 11 of the 16 GiB cap is not near it.
-    expect((fill() as HTMLElement).style.width).toBe("100%");
+    await waitFor(() => expect(pooled().textContent).toContain("5reserved·11up to/ 8 GiB"));
+    expect(pooled().getAttribute("title")).toBe("Your running machines have 5 GiB of your plan's 8 GiB reserved, and can use up to 11 GiB together.");
+    // 5 of 8 reserved, the rest of the bar what they may grow to; 11 of the 16 GiB cap is not near it.
+    expect(fill().style.width).toBe("62.5%");
+    expect(upTo()!.style.width).toBe("37.5%");
     expect(fill().className).toContain("bg-foreground/70");
+    // A tenant's tile says nothing of what is left, and nothing of over plan.
+    expect(pooled().textContent).not.toMatch(/left|over plan/);
     // No percent is shown anywhere.
     expect(screen.queryByText(/200/)).toBeNull();
     expect(within(screen.getByRole("table")).getByText("Memory (reserved)")).toBeTruthy();
   });
 
-  it("looks as any limit's does while within the plan, its colour still by the cap", async () => {
+  it("colours the bar by the plan for what is reserved and by the cap for what they may grow to", async () => {
     show({ pool: { percent: 200, ceiling: "7Gi" } });
-    await waitFor(() => expect(within(tile()).getByText("7")).toBeTruthy());
-    expect(within(tile()).queryByText(/over plan|shared/)).toBeNull();
-    // 7 of 8 would be near a limit; it is 7 of a 16 GiB cap.
+    await waitFor(() => expect(pooled().textContent).toContain("7up to"));
+    // 7 of 8 would be near a limit; it is 7 of a 16 GiB cap, with 5 of 8 reserved.
     expect(fill().className).toContain("bg-foreground/70");
+    expect(upTo()!.style.width).toBe("25%");
   });
 
   it("turns the bar amber from 80% of the cap", async () => {
     show({ pool: { percent: 200, ceiling: "13Gi" } });
-    expect(await screen.findByText("5 GiB over plan · shared")).toBeTruthy();
+    await waitFor(() => expect(pooled().textContent).toContain("13up to"));
     expect(fill().className).toContain("bg-pending");
   });
 

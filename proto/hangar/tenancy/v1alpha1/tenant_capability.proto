@@ -53,9 +53,9 @@ message CPUPoolUsageResponse {
   // machines lately. The nodes only other's machines are on are not
   // counted.
   int32 nodes_unread = 3;
-  // The minutes of the last hour slowed counts, oldest first, at most
-  // 60: for each, the largest share of the nodes read that counted it.
-  // A minute no node read counted, as one with no sample, is not here.
+  // The minutes of the last hour, oldest first, at most 60: those in
+  // which a node read counted a period or measured the CPU used. A minute
+  // no node read counted, as one with no sample, is not here.
   repeated CPUPoolMinute minutes = 4;
   // Of the nodes the machines in `machines` are on, when the oldest
   // latest CPU sample of their machines was taken; unset when none has
@@ -79,8 +79,13 @@ message CPUPoolMinute {
   // When the minute began.
   google.protobuf.Timestamp time = 1;
   // Of the pool's limit's periods in it, the share, from 0 to 1, in which
-  // the limit held its machines back.
+  // the limit held its machines back: the largest of the nodes read; zero
+  // when none counted a period in it.
   double slowed = 2;
+  // The CPUs, in millicores, the pool's machines used together in it on
+  // average, summed over the nodes that measured it; unset when none did,
+  // as a node from before this was counted.
+  optional int64 milli_cpu = 3;
 }
 
 // CPUPoolMachine is a running machine in a CPU pool.
