@@ -116,8 +116,9 @@ message WatchEndpointServicesRequest {
   string project = 1;
   string label_selector = 2;
   int64 since_revision = 3;
-  // Asks for EVENT_TYPE_MOVED when an object moves to another project;
-  // without it a move is sent as DELETED and ADDED.
+  // Asks for EVENT_TYPE_MOVED when an object moves to another project and
+  // the caller may read it in both; otherwise a move is sent as DELETED and
+  // ADDED, each only for a side the caller may read.
   bool moves = 4;
 }
 

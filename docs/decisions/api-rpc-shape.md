@@ -24,8 +24,12 @@ exceptions:
   "from now". Every watch opens with a `BOOKMARK` at the revision it starts
   after, which also makes the response begin before the first change.
 - A watch of a project-scoped kind that sets `moves` is sent `MOVED`, with
-  `previous_project`, for an object that moved to another project; one that
-  does not is sent `DELETED` and `ADDED`, both at the move's revision
+  `previous_project`, for an object that moved to another project, when
+  either project is the one it watches (or it watches every project) and
+  the caller may read the object on both sides. A watch that does not set
+  `moves`, or whose caller may read one side alone, is sent `DELETED` for
+  the old side and `ADDED` for the new, each only if that side is in its
+  project and the caller may read it, both at the move's revision
   (`docs/decisions/project-move.md`).
 - Asking for a revision that compaction removed fails with `OUT_OF_RANGE`; the
   client lists again and watches from the new revision.

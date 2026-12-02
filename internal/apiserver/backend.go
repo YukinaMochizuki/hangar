@@ -424,8 +424,11 @@ func (b *backend) Watch(ctx context.Context, opts resource.WatchOptions, send fu
 	err = b.s.store.Watch(ctx, store.WatchOptions{
 		Kind: b.r.Kind, Project: opts.Project, SinceRevision: since, Progress: progress,
 	}, func(ev store.Event) error {
-		if ev.Type == store.EventProgress {
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventProgress:
 			return send(resource.Event{Type: metav1.EventType_EVENT_TYPE_BOOKMARK, Revision: ev.Revision})
+		case store.EventCreated, store.EventUpdated, store.EventDeleted, store.EventMoved:
 		}
 		obj, err := b.decode(ev.Object)
 		if err != nil {
@@ -437,12 +440,10 @@ func (b *backend) Watch(ctx context.Context, opts resource.WatchOptions, send fu
 		if err := b.s.authz.WaitFor(ctx, ev.Revision); err != nil {
 			return err
 		}
-		// shown says whether the watch shows obj, as it is in its project.
-		shown := func(obj proto.Message) (bool, error) {
+		// readable says whether the caller may read obj, as it is in its
+		// project, by its grants and the selector, wherever the watch looks.
+		readable := func(obj proto.Message) (bool, error) {
 			meta := object.Meta(obj)
-			if opts.Project != "" && meta.GetProject() != opts.Project {
-				return false, nil
-			}
 			key := resource.Key{Project: meta.GetProject(), Name: meta.GetName()}
 			allowed, ok := b.mayReadAt(p, authz.Watch, key, obj, ev.Revision)
 			if !ok {
@@ -452,14 +453,22 @@ func (b *backend) Watch(ctx context.Context, opts resource.WatchOptions, send fu
 			}
 			return allowed && sel.Matches(meta.GetLabels()), nil
 		}
-		if ev.Type == store.EventMoved {
-			return b.sendMove(p, ev, obj, opts.Moves, shown, send)
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventMoved:
+			return b.sendMove(p, ev, obj, opts, readable, send)
+		case store.EventCreated, store.EventUpdated, store.EventDeleted:
+			if !inProject(opts.Project, obj) {
+				return nil
+			}
+			if ok, err := readable(obj); !ok || err != nil {
+				return err
+			}
+			b.answer(p, obj)
+			return send(resource.Event{Type: eventType(ev.Type), Object: obj, Revision: ev.Revision})
+		case store.EventProgress:
 		}
-		if ok, err := shown(obj); !ok || err != nil {
-			return err
-		}
-		b.answer(p, obj)
-		return send(resource.Event{Type: eventType(ev.Type), Object: obj, Revision: ev.Revision})
+		return nil
 	})
 	// The caller's deadline reaches the server a little before the caller,
 	// so say it ran out rather than end the stream as if it were complete.
@@ -481,24 +490,30 @@ func (b *backend) mayWatch(p auth.Principal, project string) error {
 	return b.authorize(p, authz.Watch, authz.Target{Project: project}, b.askedIn(project))
 }
 
-// sendMove sends each side of a move the watch may see, judged on its own
-// data: one MOVED if it sees both and asked for moves, else DELETED with
-// the old data and ADDED (docs/decisions/project-move.md).
-func (b *backend) sendMove(p auth.Principal, ev store.Event, moved proto.Message, moves bool,
-	shown func(proto.Message) (bool, error), send func(resource.Event) error) error {
+// inProject says whether obj is in the project a watch looks at, which is
+// every project when it is empty.
+func inProject(project string, obj proto.Message) bool {
+	return project == "" || object.Meta(obj).GetProject() == project
+}
+
+// sendMove sends a move as the watch may see it (docs/decisions/project-move.md).
+func (b *backend) sendMove(p auth.Principal, ev store.Event, moved proto.Message, opts resource.WatchOptions,
+	readable func(proto.Message) (bool, error), send func(resource.Event) error) error {
 	left, err := b.decode(store.Object{Key: ev.From, Data: ev.FromData, Revision: ev.Revision})
 	if err != nil {
 		return err
 	}
-	seesOld, err := shown(left)
+	readsOld, err := readable(left)
 	if err != nil {
 		return err
 	}
-	seesNew, err := shown(moved)
+	readsNew, err := readable(moved)
 	if err != nil {
 		return err
 	}
-	if seesOld && seesNew && moves {
+	seesOld := readsOld && inProject(opts.Project, left)
+	seesNew := readsNew && inProject(opts.Project, moved)
+	if readsOld && readsNew && (seesOld || seesNew) && opts.Moves {
 		b.answer(p, moved)
 		return send(resource.Event{
 			Type: metav1.EventType_EVENT_TYPE_MOVED, Object: moved, Revision: ev.Revision, PreviousProject: ev.From.Project,

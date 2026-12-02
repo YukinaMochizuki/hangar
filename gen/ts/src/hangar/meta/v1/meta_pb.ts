@@ -277,8 +277,9 @@ export enum EventType {
   /**
    * The object moved to another project of its tenant, keeping its uid; the
    * event carries it as it is there, and previous_project names the project
-   * it left. Sent only to a watch that asks for moves; any other sees DELETED
-   * in the old project and ADDED in the new one
+   * it left. Sent only to a watch that asks for moves and whose caller may
+   * read the object in both projects; any other sees DELETED in the old
+   * project and ADDED in the new one, each only if it may read that side
    * (docs/decisions/project-move.md).
    *
    * @generated from enum value: EVENT_TYPE_MOVED = 5;
