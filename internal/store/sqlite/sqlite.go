@@ -607,8 +607,16 @@ func matches(opts store.WatchOptions, ev store.Event) bool {
 	if opts.Kind != "" && opts.Kind != key.Kind {
 		return false
 	}
-	return opts.Project == "" || opts.Project == key.Project ||
-		(ev.Type == store.EventMoved && opts.Project == ev.From.Project)
+	if opts.Project == "" || opts.Project == key.Project {
+		return true
+	}
+	//exhaustive:enforce
+	switch ev.Type {
+	case store.EventMoved:
+		return opts.Project == ev.From.Project
+	case store.EventCreated, store.EventUpdated, store.EventDeleted, store.EventProgress:
+	}
+	return false
 }
 
 // nonNil turns nil into an empty slice: the driver stores nil as NULL, an
@@ -635,9 +643,12 @@ func eventFromRow(r db.Event) store.Event {
 		Object:   store.Object{Key: store.Key{Kind: r.Kind, Project: r.Project, Name: r.Name}, Data: r.Data, Revision: r.Revision},
 		Revision: r.Revision,
 	}
-	if ev.Type == store.EventMoved {
+	//exhaustive:enforce
+	switch ev.Type {
+	case store.EventMoved:
 		ev.From = store.Key{Kind: r.Kind, Project: r.FromProject, Name: r.Name}
 		ev.FromData = nonNil(r.FromData)
+	case store.EventCreated, store.EventUpdated, store.EventDeleted, store.EventProgress:
 	}
 	return ev
 }

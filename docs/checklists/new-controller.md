@@ -26,6 +26,10 @@ apply to it.
       one revision is. Code that follows the store or a watch itself, rather
       than through `controller.Controller`, handles `EventMoved`, and a
       switch over an event type is marked `//exhaustive:enforce`.
+- [ ] How does it handle a MOVED of each kind it watches? Say what a move
+      does to it: what it keeps by key (and so carries to the new key), what
+      it keeps by uid, and why reconciling the old key, now gone, undoes
+      nothing of the object that moved.
 - [ ] Nothing slow (a download, a large copy) runs in `Reconcile`: it holds up
       every other key. Start it elsewhere and return `ErrWaiting` until it is
       done, as the node agent's puller does.

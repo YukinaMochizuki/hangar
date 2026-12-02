@@ -272,8 +272,11 @@ func (a *Authorizer) syncSource(ctx context.Context) error {
 	a.changed()
 	kinds := []string{registry.RoleBinding.Kind, registry.Project.Kind, registry.User.Kind}
 	return a.source.Watch(ctx, kinds, min(brev, prev, urev), func(ev store.Event) error {
-		if ev.Type == store.EventProgress {
+		//exhaustive:enforce
+		switch ev.Type {
+		case store.EventProgress:
 			return nil
+		case store.EventCreated, store.EventUpdated, store.EventDeleted, store.EventMoved:
 		}
 		a.mu.Lock()
 		a.apply(ev)
@@ -285,28 +288,43 @@ func (a *Authorizer) syncSource(ctx context.Context) error {
 	})
 }
 
-// apply changes the view by one event. Callers hold a.mu.
+// apply changes the view by one event. The kinds it reads are global, so
+// none of them moves; a move would leave the object as it now is, keyed by
+// its name alone. Callers hold a.mu.
 func (a *Authorizer) apply(ev store.Event) {
 	rev := ev.Revision
-	switch ev.Object.Kind {
+	//exhaustive:enforce
+	switch ev.Type {
+	case store.EventDeleted:
+		a.drop(ev.Object, rev)
+	case store.EventCreated, store.EventUpdated, store.EventMoved:
+		a.put(ev.Object, rev)
+	case store.EventProgress:
+	}
+}
+
+// put makes o, a binding, project or user, part of the view from rev on.
+// Callers hold a.mu.
+func (a *Authorizer) put(o store.Object, rev int64) {
+	switch o.Kind {
 	case registry.RoleBinding.Kind:
-		if ev.Type == store.EventDeleted {
-			a.dropBinding(ev.Object.Name, rev)
-		} else {
-			a.putBinding(ev.Object, rev)
-		}
+		a.putBinding(o, rev)
 	case registry.Project.Kind:
-		if ev.Type == store.EventDeleted {
-			a.unset(a.tenantOf, ev.Object.Name, rev)
-		} else {
-			a.putProject(ev.Object, rev)
-		}
+		a.putProject(o, rev)
 	case registry.User.Kind:
-		if ev.Type == store.EventDeleted {
-			a.dropUser(ev.Object.Name, rev)
-		} else {
-			a.putUser(ev.Object, rev)
-		}
+		a.putUser(o, rev)
+	}
+}
+
+// drop ends o, a binding, project or user, at rev. Callers hold a.mu.
+func (a *Authorizer) drop(o store.Object, rev int64) {
+	switch o.Kind {
+	case registry.RoleBinding.Kind:
+		a.dropBinding(o.Name, rev)
+	case registry.Project.Kind:
+		a.unset(a.tenantOf, o.Name, rev)
+	case registry.User.Kind:
+		a.dropUser(o.Name, rev)
 	}
 }
 
