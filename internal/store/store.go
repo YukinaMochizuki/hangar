@@ -113,6 +113,12 @@ type Tx interface {
 	Revision(ctx context.Context) (int64, error)
 }
 
+// Reader is what a snapshot (Store.Snapshot) reads through: every List
+// sees the store at the snapshot's revision.
+type Reader interface {
+	List(ctx context.Context, opts ListOptions) ([]Object, error)
+}
+
 // Store is implemented by each storage backend; storetest holds the contract
 // every implementation must pass.
 //
@@ -147,6 +153,10 @@ type Store interface {
 	// never the Store; reads through the Store do not wait, and do not see
 	// the transaction's writes until it commits.
 	Txn(ctx context.Context, fn func(tx Tx) error) error
+	// Snapshot runs fn with reads that all see the store at one revision,
+	// and returns that revision: a write committed while fn runs is not
+	// seen, and writes do not wait for it.
+	Snapshot(ctx context.Context, fn func(r Reader) error) (int64, error)
 	// Compact discards events at and below the revision, so a watch can no
 	// longer start below it.
 	Compact(ctx context.Context, revision int64) error

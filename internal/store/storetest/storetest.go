@@ -30,6 +30,7 @@ func Run(t *testing.T, open func(t *testing.T) store.Store) {
 		{"RevisionIsGlobal", testRevisionIsGlobal},
 		{"List", testList},
 		{"ListSnapshot", testListSnapshot},
+		{"Snapshot", testSnapshot},
 		{"WatchReplayThenLive", testWatchReplayThenLive},
 		{"WatchFromZero", testWatchFromZero},
 		{"WatchFilters", testWatchFilters},
@@ -895,6 +896,71 @@ func testListSnapshot(t *testing.T, s store.Store) {
 				t.Fatalf("List at revision %d returned an object written at %d", rev, o.Revision)
 			}
 		}
+	}
+}
+
+// testSnapshot checks that every list of a snapshot sees the store at the
+// revision it returns, whatever is written while it runs, and that those
+// writes do not wait for it.
+func testSnapshot(t *testing.T, s store.Store) {
+	ctx := t.Context()
+	must[int64](t)(s.Create(ctx, key("Container", "p", "a"), []byte("a1")))
+	must[int64](t)(s.Create(ctx, key("Container", "p", "b"), []byte("b1")))
+	base := must[int64](t)(s.Revision(ctx))
+	names := func(objs []store.Object) []string {
+		var out []string
+		for _, o := range objs {
+			out = append(out, o.Project+"/"+o.Name+"="+string(o.Data))
+		}
+		return out
+	}
+	want := []string{"p/a=a1", "p/b=b1"}
+	rev, err := s.Snapshot(ctx, func(r store.Reader) error {
+		objs, err := r.List(ctx, store.ListOptions{Kind: "Container"})
+		if err != nil {
+			return err
+		}
+		if got := names(objs); !slices.Equal(got, want) {
+			t.Errorf("the snapshot's first list: %v, want %v", got, want)
+		}
+		must[int64](t)(s.Update(ctx, key("Container", "p", "a"), []byte("a2"), 0))
+		if _, _, err := s.Delete(ctx, key("Container", "p", "b"), 0); err != nil {
+			t.Fatal(err)
+		}
+		must[int64](t)(s.Create(ctx, key("Container", "a", "c"), []byte("c1")))
+		must[int64](t)(s.Create(ctx, key("Disk", "p", "d"), []byte("d1")))
+		if err := s.Txn(ctx, func(tx store.Tx) error {
+			_, err := tx.Move(ctx, key("Container", "p", "a"), key("Container", "a", "a"), []byte("a3"), 0)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if objs, err = r.List(ctx, store.ListOptions{Kind: "Container"}); err != nil {
+			return err
+		}
+		if got := names(objs); !slices.Equal(got, want) {
+			t.Errorf("the snapshot's list after five writes: %v, want %v as at its revision", got, want)
+		}
+		if objs, err = r.List(ctx, store.ListOptions{Kind: "Disk"}); err != nil {
+			return err
+		}
+		if len(objs) != 0 {
+			t.Errorf("the snapshot lists a disk created after its revision: %v", names(objs))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rev != base {
+		t.Errorf("the snapshot says it read at revision %d, want %d", rev, base)
+	}
+	if now := must[int64](t)(s.Revision(ctx)); now != base+5 {
+		t.Errorf("after the snapshot the store is at revision %d, want %d", now, base+5)
+	}
+	wantErr := errors.New("fn failed")
+	if _, err := s.Snapshot(ctx, func(store.Reader) error { return wantErr }); !errors.Is(err, wantErr) {
+		t.Errorf("a snapshot whose fn failed: %v, want its error", err)
 	}
 }
 
