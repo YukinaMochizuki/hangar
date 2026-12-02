@@ -26,9 +26,11 @@ type MoveRequest struct {
 	SourceProject string                 `protobuf:"bytes,1,opt,name=source_project,json=sourceProject,proto3" json:"source_project,omitempty"`
 	// A project of the same tenant as the source.
 	TargetProject string `protobuf:"bytes,2,opt,name=target_project,json=targetProject,proto3" json:"target_project,omitempty"`
-	// What to move: VirtualMachines, Containers and Disks. A VM's Machine and
-	// the root disk made for it, and a Container's Machine and the
-	// PublicEndpoints of its public ports, move with it without being named.
+	// What to move: VirtualMachines, Containers, Disks and FileShares. A VM's
+	// Machine and the root disk made for it, a Container's Machine and the
+	// PublicEndpoints of its public ports, and a FileShare's server Machine
+	// move with it without being named. A FileShare moves with every machine
+	// that declares it, and a machine with every FileShare it declares.
 	// The Secrets a Container names (image_pull_secrets, tailscale) are
 	// copied to the target, not moved; one the target has of the same name
 	// is used if it has the same type and data, and refuses the move if not.
@@ -42,9 +44,15 @@ type MoveRequest struct {
 	// The preview a validate_only call answered. A move naming one is refused
 	// (ABORTED) if anything it reads has changed since, so it does what that
 	// preview said; preview again. Empty moves whatever the store holds now.
-	Preview       string `protobuf:"bytes,6,opt,name=preview,proto3" json:"preview,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Preview string `protobuf:"bytes,6,opt,name=preview,proto3" json:"preview,omitempty"`
+	// Where each network of a moved FileShare lands in the target: its server
+	// gets an address there. A network not listed lands on the target's
+	// network "default". Each machine that mounts the share mounts it from
+	// the network its own interface lands on, which must be one the share
+	// lands on.
+	FileShareNetworks []*MoveFileShareNetwork `protobuf:"bytes,7,rep,name=file_share_networks,json=fileShareNetworks,proto3" json:"file_share_networks,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *MoveRequest) Reset() {
@@ -119,11 +127,18 @@ func (x *MoveRequest) GetPreview() string {
 	return ""
 }
 
+func (x *MoveRequest) GetFileShareNetworks() []*MoveFileShareNetwork {
+	if x != nil {
+		return x.FileShareNetworks
+	}
+	return nil
+}
+
 // MoveObject names an object of the source project.
 type MoveObject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// "VirtualMachine", "Container", "Disk", or, in a change, "Machine",
-	// "PublicEndpoint" or "Secret".
+	// "VirtualMachine", "Container", "Disk", "FileShare", or, in a change,
+	// "Machine", "PublicEndpoint" or "Secret".
 	Kind          string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -246,6 +261,69 @@ func (x *MoveInterface) GetSecurityGroups() []string {
 	return nil
 }
 
+type MoveFileShareNetwork struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A FileShare this move names.
+	FileShare string `protobuf:"bytes,1,opt,name=file_share,json=fileShare,proto3" json:"file_share,omitempty"`
+	// A network the share is on in the source project.
+	Network string `protobuf:"bytes,2,opt,name=network,proto3" json:"network,omitempty"`
+	// A network of the target project; "default" when empty.
+	TargetNetwork string `protobuf:"bytes,3,opt,name=target_network,json=targetNetwork,proto3" json:"target_network,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveFileShareNetwork) Reset() {
+	*x = MoveFileShareNetwork{}
+	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveFileShareNetwork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveFileShareNetwork) ProtoMessage() {}
+
+func (x *MoveFileShareNetwork) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveFileShareNetwork.ProtoReflect.Descriptor instead.
+func (*MoveFileShareNetwork) Descriptor() ([]byte, []int) {
+	return file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MoveFileShareNetwork) GetFileShare() string {
+	if x != nil {
+		return x.FileShare
+	}
+	return ""
+}
+
+func (x *MoveFileShareNetwork) GetNetwork() string {
+	if x != nil {
+		return x.Network
+	}
+	return ""
+}
+
+func (x *MoveFileShareNetwork) GetTargetNetwork() string {
+	if x != nil {
+		return x.TargetNetwork
+	}
+	return ""
+}
+
 type MoveResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What was moved, or would be: what was named and what it owns.
@@ -266,7 +344,7 @@ type MoveResponse struct {
 
 func (x *MoveResponse) Reset() {
 	*x = MoveResponse{}
-	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[3]
+	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -278,7 +356,7 @@ func (x *MoveResponse) String() string {
 func (*MoveResponse) ProtoMessage() {}
 
 func (x *MoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[3]
+	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -291,7 +369,7 @@ func (x *MoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveResponse.ProtoReflect.Descriptor instead.
 func (*MoveResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP(), []int{3}
+	return file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MoveResponse) GetObjects() []*MoveObject {
@@ -339,7 +417,7 @@ type MoveChange struct {
 
 func (x *MoveChange) Reset() {
 	*x = MoveChange{}
-	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[4]
+	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -351,7 +429,7 @@ func (x *MoveChange) String() string {
 func (*MoveChange) ProtoMessage() {}
 
 func (x *MoveChange) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[4]
+	mi := &file_hangar_tenancy_v1alpha1_move_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,7 +442,7 @@ func (x *MoveChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveChange.ProtoReflect.Descriptor instead.
 func (*MoveChange) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP(), []int{4}
+	return file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *MoveChange) GetObject() *MoveObject {
@@ -406,7 +484,7 @@ var File_hangar_tenancy_v1alpha1_move_proto protoreflect.FileDescriptor
 
 const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
 	"\n" +
-	"\"hangar/tenancy/v1alpha1/move.proto\x12\x17hangar.tenancy.v1alpha1\"\xa1\x02\n" +
+	"\"hangar/tenancy/v1alpha1/move.proto\x12\x17hangar.tenancy.v1alpha1\"\x80\x03\n" +
 	"\vMoveRequest\x12%\n" +
 	"\x0esource_project\x18\x01 \x01(\tR\rsourceProject\x12%\n" +
 	"\x0etarget_project\x18\x02 \x01(\tR\rtargetProject\x12=\n" +
@@ -415,7 +493,8 @@ const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
 	"interfaces\x18\x04 \x03(\v2&.hangar.tenancy.v1alpha1.MoveInterfaceR\n" +
 	"interfaces\x12#\n" +
 	"\rvalidate_only\x18\x05 \x01(\bR\fvalidateOnly\x12\x18\n" +
-	"\apreview\x18\x06 \x01(\tR\apreview\"4\n" +
+	"\apreview\x18\x06 \x01(\tR\apreview\x12]\n" +
+	"\x13file_share_networks\x18\a \x03(\v2-.hangar.tenancy.v1alpha1.MoveFileShareNetworkR\x11fileShareNetworks\"4\n" +
 	"\n" +
 	"MoveObject\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
@@ -424,7 +503,12 @@ const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
 	"\amachine\x18\x01 \x01(\v2#.hangar.tenancy.v1alpha1.MoveObjectR\amachine\x12\x1c\n" +
 	"\tinterface\x18\x02 \x01(\tR\tinterface\x12\x18\n" +
 	"\anetwork\x18\x03 \x01(\tR\anetwork\x12'\n" +
-	"\x0fsecurity_groups\x18\x04 \x03(\tR\x0esecurityGroups\"\xc2\x01\n" +
+	"\x0fsecurity_groups\x18\x04 \x03(\tR\x0esecurityGroups\"v\n" +
+	"\x14MoveFileShareNetwork\x12\x1d\n" +
+	"\n" +
+	"file_share\x18\x01 \x01(\tR\tfileShare\x12\x18\n" +
+	"\anetwork\x18\x02 \x01(\tR\anetwork\x12%\n" +
+	"\x0etarget_network\x18\x03 \x01(\tR\rtargetNetwork\"\xc2\x01\n" +
 	"\fMoveResponse\x12=\n" +
 	"\aobjects\x18\x01 \x03(\v2#.hangar.tenancy.v1alpha1.MoveObjectR\aobjects\x12=\n" +
 	"\achanges\x18\x02 \x03(\v2#.hangar.tenancy.v1alpha1.MoveChangeR\achanges\x12\x1a\n" +
@@ -453,28 +537,30 @@ func file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP() []byte {
 	return file_hangar_tenancy_v1alpha1_move_proto_rawDescData
 }
 
-var file_hangar_tenancy_v1alpha1_move_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_hangar_tenancy_v1alpha1_move_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_hangar_tenancy_v1alpha1_move_proto_goTypes = []any{
-	(*MoveRequest)(nil),   // 0: hangar.tenancy.v1alpha1.MoveRequest
-	(*MoveObject)(nil),    // 1: hangar.tenancy.v1alpha1.MoveObject
-	(*MoveInterface)(nil), // 2: hangar.tenancy.v1alpha1.MoveInterface
-	(*MoveResponse)(nil),  // 3: hangar.tenancy.v1alpha1.MoveResponse
-	(*MoveChange)(nil),    // 4: hangar.tenancy.v1alpha1.MoveChange
+	(*MoveRequest)(nil),          // 0: hangar.tenancy.v1alpha1.MoveRequest
+	(*MoveObject)(nil),           // 1: hangar.tenancy.v1alpha1.MoveObject
+	(*MoveInterface)(nil),        // 2: hangar.tenancy.v1alpha1.MoveInterface
+	(*MoveFileShareNetwork)(nil), // 3: hangar.tenancy.v1alpha1.MoveFileShareNetwork
+	(*MoveResponse)(nil),         // 4: hangar.tenancy.v1alpha1.MoveResponse
+	(*MoveChange)(nil),           // 5: hangar.tenancy.v1alpha1.MoveChange
 }
 var file_hangar_tenancy_v1alpha1_move_proto_depIdxs = []int32{
 	1, // 0: hangar.tenancy.v1alpha1.MoveRequest.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
 	2, // 1: hangar.tenancy.v1alpha1.MoveRequest.interfaces:type_name -> hangar.tenancy.v1alpha1.MoveInterface
-	1, // 2: hangar.tenancy.v1alpha1.MoveInterface.machine:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	1, // 3: hangar.tenancy.v1alpha1.MoveResponse.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	4, // 4: hangar.tenancy.v1alpha1.MoveResponse.changes:type_name -> hangar.tenancy.v1alpha1.MoveChange
-	1, // 5: hangar.tenancy.v1alpha1.MoveChange.object:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	0, // 6: hangar.tenancy.v1alpha1.MoveService.Move:input_type -> hangar.tenancy.v1alpha1.MoveRequest
-	3, // 7: hangar.tenancy.v1alpha1.MoveService.Move:output_type -> hangar.tenancy.v1alpha1.MoveResponse
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	3, // 2: hangar.tenancy.v1alpha1.MoveRequest.file_share_networks:type_name -> hangar.tenancy.v1alpha1.MoveFileShareNetwork
+	1, // 3: hangar.tenancy.v1alpha1.MoveInterface.machine:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	1, // 4: hangar.tenancy.v1alpha1.MoveResponse.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	5, // 5: hangar.tenancy.v1alpha1.MoveResponse.changes:type_name -> hangar.tenancy.v1alpha1.MoveChange
+	1, // 6: hangar.tenancy.v1alpha1.MoveChange.object:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	0, // 7: hangar.tenancy.v1alpha1.MoveService.Move:input_type -> hangar.tenancy.v1alpha1.MoveRequest
+	4, // 8: hangar.tenancy.v1alpha1.MoveService.Move:output_type -> hangar.tenancy.v1alpha1.MoveResponse
+	8, // [8:9] is the sub-list for method output_type
+	7, // [7:8] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_hangar_tenancy_v1alpha1_move_proto_init() }
@@ -488,7 +574,7 @@ func file_hangar_tenancy_v1alpha1_move_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_tenancy_v1alpha1_move_proto_rawDesc), len(file_hangar_tenancy_v1alpha1_move_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

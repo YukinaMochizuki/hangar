@@ -21,9 +21,11 @@ message MoveRequest {
   string source_project = 1;
   // A project of the same tenant as the source.
   string target_project = 2;
-  // What to move: VirtualMachines, Containers and Disks. A VM's Machine and
-  // the root disk made for it, and a Container's Machine and the
-  // PublicEndpoints of its public ports, move with it without being named.
+  // What to move: VirtualMachines, Containers, Disks and FileShares. A VM's
+  // Machine and the root disk made for it, a Container's Machine and the
+  // PublicEndpoints of its public ports, and a FileShare's server Machine
+  // move with it without being named. A FileShare moves with every machine
+  // that declares it, and a machine with every FileShare it declares.
   // The Secrets a Container names (image_pull_secrets, tailscale) are
   // copied to the target, not moved; one the target has of the same name
   // is used if it has the same type and data, and refuses the move if not.
@@ -38,12 +40,18 @@ message MoveRequest {
   // (ABORTED) if anything it reads has changed since, so it does what that
   // preview said; preview again. Empty moves whatever the store holds now.
   string preview = 6;
+  // Where each network of a moved FileShare lands in the target: its server
+  // gets an address there. A network not listed lands on the target's
+  // network "default". Each machine that mounts the share mounts it from
+  // the network its own interface lands on, which must be one the share
+  // lands on.
+  repeated MoveFileShareNetwork file_share_networks = 7;
 }
 
 // MoveObject names an object of the source project.
 message MoveObject {
-  // "VirtualMachine", "Container", "Disk", or, in a change, "Machine",
-  // "PublicEndpoint" or "Secret".
+  // "VirtualMachine", "Container", "Disk", "FileShare", or, in a change,
+  // "Machine", "PublicEndpoint" or "Secret".
   string kind = 1;
   string name = 2;
 }
@@ -57,6 +65,15 @@ message MoveInterface {
   string network = 3;
   // Security groups of that network; its default group when empty.
   repeated string security_groups = 4;
+}
+
+message MoveFileShareNetwork {
+  // A FileShare this move names.
+  string file_share = 1;
+  // A network the share is on in the source project.
+  string network = 2;
+  // A network of the target project; "default" when empty.
+  string target_network = 3;
 }
 
 message MoveResponse {
