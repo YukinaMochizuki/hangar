@@ -177,6 +177,40 @@ func (s *Store) list(ctx context.Context, opts store.ListOptions) ([]store.Objec
 	return objs, rev, err
 }
 
+// Snapshot runs fn in one read transaction, whose reads all see the
+// database as it was at the first of them, the revision's.
+func (s *Store) Snapshot(ctx context.Context, fn func(r store.Reader) error) (int64, error) {
+	if s.closing.Load() {
+		return 0, store.ErrClosed
+	}
+	rev, err := s.snapshot(ctx, fn)
+	return rev, s.closedOr(err)
+}
+
+func (s *Store) snapshot(ctx context.Context, fn func(r store.Reader) error) (int64, error) {
+	tx, err := s.rdb.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.q.WithTx(tx)
+	rev, err := q.GetMeta(ctx, "revision")
+	if err != nil {
+		return 0, err
+	}
+	if err := fn(reader{q}); err != nil {
+		return 0, err
+	}
+	return rev, nil
+}
+
+// reader reads in a Snapshot's transaction.
+type reader struct{ q *db.Queries }
+
+func (r reader) List(ctx context.Context, opts store.ListOptions) ([]store.Object, error) {
+	return listObjects(ctx, r.q, opts)
+}
+
 func listObjects(ctx context.Context, q *db.Queries, opts store.ListOptions) ([]store.Object, error) {
 	limit := int64(opts.Limit)
 	if limit <= 0 {

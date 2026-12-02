@@ -21,7 +21,14 @@ with the host after any of these, and nothing would notice.
   Disks and FileShares that are not bound to it any more, then networks
   nothing on the host uses, disk images' bases nothing uses or is being
   built from, unless an Image names them (`docs/decisions/vm-images.md`),
-  and container images past the image cache's bounds (below). It runs at
+  and container images past the image cache's bounds (below). Which
+  machines, disks and file shares are this node's, and which disks may
+  still be made here from an image, it reads from the apiserver's
+  `NodeInventoryService`, after listing the images, all at one store
+  revision: a list
+  read in pages reads each page at its own, and misses an object that
+  moves to another project between two of them
+  (`docs/decisions/project-move.md`). It runs at
   start and
   every minute, under the same lock as the reconciles. A list it
   could not read, from the API or from a driver, stops whatever depends on

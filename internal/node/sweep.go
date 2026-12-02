@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
+	"connectrpc.com/connect"
+
+	nodev1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/node/v1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/internal/client"
@@ -13,27 +15,68 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 )
 
+// bound is what the store binds to this node at one revision
+// (GetNodeInventory): its machines, disks and shares by uid, and the disks
+// that may be still to be made here, with what they are made from.
+type bound struct {
+	machines, disks, shares map[string]bool
+	imageDisks              []*nodev1.NodeInventoryDisk
+}
+
+// readBound reads what is bound to this node at one revision, which alone
+// says an object is gone (docs/decisions/project-move.md).
+func (a *Agent) readBound(ctx context.Context) (bound, error) {
+	res, err := a.inventory.GetNodeInventory(ctx, connect.NewRequest(&nodev1.GetNodeInventoryRequest{}))
+	if err != nil {
+		return bound{}, err
+	}
+	set := func(uids []string) map[string]bool {
+		m := make(map[string]bool, len(uids))
+		for _, uid := range uids {
+			m[uid] = true
+		}
+		return m
+	}
+	return bound{
+		machines:   set(res.Msg.GetMachineUids()),
+		disks:      set(res.Msg.GetDiskUids()),
+		shares:     set(res.Msg.GetFileShareUids()),
+		imageDisks: res.Msg.GetImageDisks(),
+	}, nil
+}
+
 // sweep removes what no machine on this node accounts for, and volumes no
 // Disk or FileShare bound to it does, then networks nothing uses, and the
 // container images nothing uses past the image cache's bounds
-// (docs/decisions/node-agent.md). A list it could not read stops whatever
-// depends on it: a failed list is never an empty one.
+// (docs/decisions/node-agent.md). What is bound to the node is read once,
+// at one revision (readBound), and is all it removes by. A list it could
+// not read stops whatever depends on it: a failed list is never an empty
+// one.
 // A VM is stopped off the host lock, and what its machine has left goes at
 // the first sweep after its stop.
 func (a *Agent) sweep(ctx context.Context) error {
 	a.host.Lock()
 	defer a.host.Unlock()
-	objs, _, err := a.api.ListAll(ctx, registry.Machine, client.ListOptions{})
+	// The uploads are read before the custom images are listed: the node
+	// takes an upload only of an image it has read, so an upload read here
+	// whose image the list does not show is of an image gone.
+	var expecting, staged []string
+	var serr error
+	if a.stager != nil {
+		expecting = a.stager.expecting()
+		staged, serr = a.stager.staged()
+	}
+	// The images are listed before what is bound is read: a disk is
+	// admitted only from an image not being deleted, so a disk of an image
+	// these lists no longer show was stored before them, and the read has
+	// it, bound here, or nowhere yet and so to be bound after it.
+	images, _, ierr := a.api.ListAll(ctx, registry.Image, client.ListOptions{})
+	customImages, _, cerr := a.api.ListAll(ctx, registry.CustomImage, client.ListOptions{})
+	b, err := a.readBound(ctx)
 	if err != nil {
-		return fmt.Errorf("listing machines: %w", err)
+		return fmt.Errorf("reading what is bound to the node: %w", err)
 	}
-	mine := map[string]bool{}
-	for _, o := range objs {
-		m := o.(*computev1alpha1.Machine)
-		if m.GetSpec().GetNode() == a.cfg.Name {
-			mine[m.GetMetadata().GetUid()] = true
-		}
-	}
+	mine := b.machines
 	pulling := a.puller.keep(mine)
 	for uid := range a.netChecked {
 		if !mine[uid] {
@@ -55,6 +98,10 @@ func (a *Agent) sweep(ctx context.Context) error {
 			a.trackMemory(uid, nil)
 		}
 	}
+	// A ledger its machine's reconcile kept, as the machine had moved, and
+	// that no reconcile at the machine's new key took on, as it was gone by
+	// then.
+	a.credits.keep(mine)
 	// A machine being stopped is passed by: its VM still uses its disk and
 	// interfaces, and its stop must be the only one.
 	gone := func(uid string) bool { return !mine[uid] && !a.stops.running[uid] }
@@ -121,16 +168,6 @@ func (a *Agent) sweep(ctx context.Context) error {
 		}
 	}
 
-	// The uploads are read before the custom images are listed: the node
-	// takes an upload only of an image it has read, so an upload read here
-	// whose image the list does not show is of an image gone.
-	var expecting, staged []string
-	var serr error
-	if a.stager != nil {
-		expecting = a.stager.expecting()
-		staged, serr = a.stager.staged()
-	}
-
 	// A volume is a Disk's, not a machine's: it goes once its Disk is gone.
 	// The disk controller removes a deleted Disk's own. A disk image's base
 	// goes once no volume is cloned from it, no disk still to be made here
@@ -140,112 +177,92 @@ func (a *Agent) sweep(ctx context.Context) error {
 	// admitted from it, and the image is gone; its capture
 	// ends with it, and the snapshot it was captured from goes once the
 	// capture no longer needs it.
-	// The images are listed before the disks: a disk is admitted only from
-	// an image not being deleted, so a disk of an image these lists no
-	// longer show was stored before them, and the disk list has it.
-	images, _, ierr := a.api.ListAll(ctx, registry.Image, client.ListOptions{})
-	customImages, _, cerr := a.api.ListAll(ctx, registry.CustomImage, client.ListOptions{})
-	disks, _, err := a.api.ListAll(ctx, registry.Disk, client.ListOptions{})
-	if keep(err) {
-		bound := map[string]*storagev1alpha1.Disk{}
-		for _, o := range disks {
-			if disk := o.(*storagev1alpha1.Disk); disk.GetStatus().GetNode() == a.cfg.Name {
-				bound[disk.GetMetadata().GetUid()] = disk
+	if vols, err := d.Storage.Volumes(ctx); keep(err) {
+		used := map[string]bool{}
+		for _, v := range vols {
+			if !b.disks[v.DiskUID] {
+				a.cfg.Log.Info("removing a volume no disk accounts for", "disk_uid", v.DiskUID)
+				keep(d.Storage.DeleteVolume(ctx, v.DiskUID))
 			}
 		}
-		if vols, err := d.Storage.Volumes(ctx); keep(err) {
-			used := map[string]bool{}
+		// Read again: a volume that would not go still holds its base.
+		if vols, err := d.Storage.Volumes(ctx); keep(err) && keep(ierr) && keep(cerr) {
+			made := map[string]bool{}
 			for _, v := range vols {
-				if bound[v.DiskUID] == nil {
-					a.cfg.Log.Info("removing a volume no disk accounts for", "disk_uid", v.DiskUID)
-					keep(d.Storage.DeleteVolume(ctx, v.DiskUID))
-				}
+				made[v.DiskUID] = true
+				used[v.Digest] = true
 			}
-			// Read again: a volume that would not go still holds its base.
-			if vols, err := d.Storage.Volumes(ctx); keep(err) && keep(ierr) && keep(cerr) {
-				made := map[string]bool{}
-				for _, v := range vols {
-					made[v.DiskUID] = true
-					used[v.Digest] = true
-				}
-				digests := map[string]string{}
-				for _, o := range images {
-					img := o.(*storagev1alpha1.Image)
-					digest := "sha256:" + img.GetSpec().GetSha256()
-					digests[img.GetMetadata().GetName()] = digest
-					if img.GetMetadata().GetDeleteTime() == nil {
-						used[digest] = true
-					}
-				}
-				for uid, disk := range bound {
-					src := disk.GetSpec().GetSource().GetImage()
-					if src.GetName() == "" || made[uid] || disk.GetMetadata().GetDeleteTime() != nil {
-						continue
-					}
-					if src.GetProject() == "" {
-						used[digests[src.GetName()]] = true
-					}
-				}
-				// A custom image's base is kept, after the image is gone, for
-				// a disk admitted from it that is still to be made: bound here,
-				// or bound nowhere yet, as a disk of it can be made only on
-				// the node it lives on.
-				for _, o := range disks {
-					disk := o.(*storagev1alpha1.Disk)
-					image := disk.GetMetadata().GetAnnotations()[computeapi.CustomImageOf]
-					if node := disk.GetStatus().GetNode(); image != "" && (node == "" || node == a.cfg.Name) &&
-						!made[disk.GetMetadata().GetUid()] && disk.GetMetadata().GetDeleteTime() == nil {
-						used[driver.CustomImageBase(image)] = true
-					}
-				}
-				for digest := range a.images.keep(used) {
+			digests := map[string]string{}
+			for _, o := range images {
+				img := o.(*storagev1alpha1.Image)
+				digest := "sha256:" + img.GetSpec().GetSha256()
+				digests[img.GetMetadata().GetName()] = digest
+				if img.GetMetadata().GetDeleteTime() == nil {
 					used[digest] = true
 				}
-				live, captured := map[string]bool{}, map[string]bool{}
-				for _, o := range customImages {
-					ci := o.(*storagev1alpha1.CustomImage)
-					if ci.GetMetadata().GetDeleteTime() != nil {
-						continue
+			}
+			// A disk still to be made, bound here or nowhere yet, keeps the
+			// base of what it is made from, a custom image's after the image
+			// is gone: a disk of a custom image can be made only on the node
+			// the image lives on.
+			for _, disk := range b.imageDisks {
+				if made[disk.GetUid()] {
+					continue
+				}
+				if image := disk.GetImage(); image != "" {
+					used[digests[image]] = true
+				}
+				if ci := disk.GetCustomImageUid(); ci != "" {
+					used[driver.CustomImageBase(ci)] = true
+				}
+			}
+			for digest := range a.images.keep(used) {
+				used[digest] = true
+			}
+			live, captured := map[string]bool{}, map[string]bool{}
+			for _, o := range customImages {
+				ci := o.(*storagev1alpha1.CustomImage)
+				if ci.GetMetadata().GetDeleteTime() != nil {
+					continue
+				}
+				uid := ci.GetMetadata().GetUid()
+				live[uid], used[driver.CustomImageBase(uid)] = true, true
+				captured[uid] = computeapi.CustomImageReadyNow(ci) || computeapi.CustomImageFailed(ci)
+			}
+			if a.converts != nil {
+				a.inspects.keep(live)
+				a.converts.keep(live)
+			}
+			// A deleted image's upload goes, with any chunk being
+			// written; its conversion has ended above.
+			if a.stager != nil {
+				for _, uid := range expecting {
+					if !live[uid] {
+						a.stager.stop(uid)
 					}
-					uid := ci.GetMetadata().GetUid()
-					live[uid], used[driver.CustomImageBase(uid)] = true, true
-					captured[uid] = computeapi.CustomImageReadyNow(ci) || computeapi.CustomImageFailed(ci)
 				}
-				if a.converts != nil {
-					a.inspects.keep(live)
-					a.converts.keep(live)
-				}
-				// A deleted image's upload goes, with any chunk being
-				// written; its conversion has ended above.
-				if a.stager != nil {
-					for _, uid := range expecting {
+				if keep(serr) {
+					for _, uid := range staged {
 						if !live[uid] {
-							a.stager.stop(uid)
-						}
-					}
-					if keep(serr) {
-						for _, uid := range staged {
-							if !live[uid] {
-								a.cfg.Log.Info("removing an upload no custom image accounts for", "image_uid", uid)
-								keep(a.stager.remove(uid))
-							}
+							a.cfg.Log.Info("removing an upload no custom image accounts for", "image_uid", uid)
+							keep(a.stager.remove(uid))
 						}
 					}
 				}
-				capturing := a.captures.keep(live)
-				if captures, err := d.Storage.Captures(ctx); keep(err) {
-					for _, c := range captures {
-						if (!live[c.ImageUID] || captured[c.ImageUID]) && !capturing[c.ImageUID] {
-							a.cfg.Log.Info("removing a snapshot no custom image needs", "image_uid", c.ImageUID, "disk_uid", c.DiskUID)
-							keep(d.Storage.DeleteCapture(ctx, c.ImageUID))
-						}
+			}
+			capturing := a.captures.keep(live)
+			if captures, err := d.Storage.Captures(ctx); keep(err) {
+				for _, c := range captures {
+					if (!live[c.ImageUID] || captured[c.ImageUID]) && !capturing[c.ImageUID] {
+						a.cfg.Log.Info("removing a snapshot no custom image needs", "image_uid", c.ImageUID, "disk_uid", c.DiskUID)
+						keep(d.Storage.DeleteCapture(ctx, c.ImageUID))
 					}
 				}
-				if bases, err := d.Storage.ImageBases(ctx); keep(err) {
-					for _, b := range bases {
-						if !used[b] && keep(d.Storage.DeleteImageBase(ctx, b)) {
-							a.images.forget(b)
-						}
+			}
+			if bases, err := d.Storage.ImageBases(ctx); keep(err) {
+				for _, b := range bases {
+					if !used[b] && keep(d.Storage.DeleteImageBase(ctx, b)) {
+						a.images.forget(b)
 					}
 				}
 			}
@@ -255,19 +272,11 @@ func (a *Agent) sweep(ctx context.Context) error {
 	// A share's volume goes once no share bound to this node is its: a
 	// share outlives its server, which holds it. The share controller
 	// removes a deleted share's own.
-	if shares, _, err := a.api.ListAll(ctx, registry.FileShare, client.ListOptions{}); keep(err) {
-		bound := map[string]bool{}
-		for _, o := range shares {
-			if fs := o.(*storagev1alpha1.FileShare); fs.GetStatus().GetNode() == a.cfg.Name {
-				bound[fs.GetMetadata().GetUid()] = true
-			}
-		}
-		if vols, err := d.Storage.ShareVolumes(ctx); keep(err) {
-			for _, v := range vols {
-				if !bound[v.ShareUID] {
-					a.cfg.Log.Info("removing a volume no file share accounts for", "share_uid", v.ShareUID)
-					keep(d.Storage.DeleteShareVolume(ctx, v.ShareUID))
-				}
+	if vols, err := d.Storage.ShareVolumes(ctx); keep(err) {
+		for _, v := range vols {
+			if !b.shares[v.ShareUID] {
+				a.cfg.Log.Info("removing a volume no file share accounts for", "share_uid", v.ShareUID)
+				keep(d.Storage.DeleteShareVolume(ctx, v.ShareUID))
 			}
 		}
 	}

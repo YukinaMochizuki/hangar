@@ -63,13 +63,17 @@ func (a *Agent) reconcileMachine(ctx context.Context, k controller.Key) (err err
 				a.trackMemory(uid, nil)
 			}
 		}
-		a.credits.forget(k)
-		return nil
+		return a.forgetCredits(ctx, k)
 	}
 	// Before anything starts its VM, which starts held to its baseline
 	// while its credits say so.
 	a.credits.track(m, a.cfg.Clock.Now())
 	uid := m.GetMetadata().GetUid()
+	if m.GetSpec().GetFileShareServer() != nil {
+		// Moved, it is in its new project's networks before anything is
+		// cut, as on its release.
+		a.revoking.follow(uid, serverNets(m))
+	}
 	share := wantedShare(m)
 	was, tracked := a.memoryShares[uid]
 	cpuPooled := (tracked && was.cpuPool != nil) || (share != nil && share.cpuPool != nil)

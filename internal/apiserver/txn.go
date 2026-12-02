@@ -73,6 +73,27 @@ func (s txStore) Txn(ctx context.Context, fn func(tx store.Tx) error) error {
 	return s.Store.Txn(ctx, fn)
 }
 
+// Snapshot inside a transaction reads through it, at its revision.
+func (s txStore) Snapshot(ctx context.Context, fn func(r store.Reader) error) (int64, error) {
+	tx := txOf(ctx)
+	if tx == nil {
+		return s.Store.Snapshot(ctx, fn)
+	}
+	rev, err := tx.Revision(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return rev, fn(txReader{tx})
+}
+
+// txReader is a transaction read as a snapshot.
+type txReader struct{ tx store.Tx }
+
+func (r txReader) List(ctx context.Context, opts store.ListOptions) ([]store.Object, error) {
+	objs, _, err := r.tx.List(ctx, opts)
+	return objs, err
+}
+
 // atomically runs fn in one store transaction, which every other write waits
 // for: fn writes only as the system, which waits for neither the authorization
 // view nor the quota lock, and the caller holds its writes' locks (holding).
