@@ -11,9 +11,11 @@ controllers, the node and `hangar wait`.
 ## Decision
 
 - **SQLite** through modernc (pure Go, no cgo), behind an `internal/store`
-  interface that leaks no SQLite semantics (in particular, no multi-object
-  transactions), so a Postgres implementation can replace it when the control
-  plane needs high availability.
+  interface that leaks no SQLite semantics, so a Postgres implementation can
+  replace it when the control plane needs high availability. Its
+  transactions (`Store.Txn`) are only what any such store can give: several
+  writes at consecutive revisions that commit together or not at all, with
+  every other write waiting for them.
 - **A global, monotonically increasing revision**, as in etcd. Every write bumps
   it, and an object's `resource_version` is the revision of its last write.
 - **An events table** records every write. `Watch(since)` replays from it and

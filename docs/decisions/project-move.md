@@ -74,7 +74,12 @@ data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
   (a FileShare's `status.users`, the machines listing a Disk) is in the
   set. An object a moved object owns (a VM's Machine, its `<vm>-root`
   Disk, a container's port endpoints) is in the set without being named.
-  A CustomImage is not moved and does not need to be: see "Open questions".
+  A CustomImage is not moved and does not need to be. A Disk made from one
+  moves, and keeps naming the image in the project it was made in:
+  admission holds `spec.source.image.project` to the disk's own project
+  only on create or when the source changes, so the moved disk is applied
+  as any other. Its volume needs neither: once made, it is the disk's, and
+  the node finds the image's base by the uid it was stamped with.
 - **Names in the target must be free.** An object of the same kind and name
   in the target project refuses the move, naming it. Renaming on the way is
   not offered: every reference among the moved objects is by name, and a
@@ -140,16 +145,17 @@ a moved object's data without anything telling its author to check.
 - **Interfaces land on networks of the target.** For each interface the
   request names a network of the target project (`default` when unnamed)
   and its security groups (that network's `default` when unnamed). The
-  machine gets an IPv4 address from the target network's IPAM and a public
-  IPv6 /128 of it, as a new machine would. `aliases` are kept, and must be
+  machine gets an IPv4 address from the target network's IPAM. It keeps its
+  public IPv6 /128, which is of its node's prefix and of no network or
+  project (`docs/decisions/networking.md`). `aliases` are kept, and must be
   free in the target network as on any apply. The machine's network
   namespace and taps are the target network's: the node makes them at its
   next start, and the sweep removes the source network's namespace once
   nothing uses it.
 - **A VM's TPM key is sealed again for its new key** in the same write. The
   apiserver opens it with the old object's associated data and seals it with
-  the new one's. `Keyring.Rewrap` changes the KEK and keeps the object, so
-  this needs a step of its own that keeps the KEK and changes the object.
+  the new one's, under the current KEK. `Keyring.Rewrap` cannot: the data,
+  not only its data key, is sealed for the object.
 - **Secrets a container names are copied, not moved.** A container's
   `image_pull_secrets` and `tailscale` auth key name Secrets of its project,
   which other containers there may name too. Each is made in the target
@@ -190,7 +196,7 @@ a moved object's data without anything telling its author to check.
   target project's own `spec.limits`, if any, are checked as for an apply,
   counting what arrives; the source's go down by as much.
 - **It is one write.** The checks, the IPAM allocations and every object
-  written run under the apiserver's `attach` and quota locks, in one
+  written run under the apiserver's `ipam`, `attach` and quota locks, in one
   `store.Txn`. A move either happens whole or not at all, and the objects
   that moved say so in their events.
 - **Billing follows the project at the minute.** The meter reads each
@@ -210,12 +216,17 @@ a moved object's data without anything telling its author to check.
   - each Secret copied, and whether an existing one is used;
   - each sealed key sealed again;
   - each dependent recreated, and each refusal, with what to do about it.
-- **What the preview shows is what the move does.** The preview returns
-  the store revision it read, and a move may name it: one that does is
-  refused if any object it reads changed since, and the client previews
-  again. `hangar move` previews first and asks before it moves; the console
-  shows the same list. How clearly the list says what changes is part of
-  what makes this done, not a polish to come later.
+- **What the preview shows is what the move does.** A preview runs the
+  move's own transaction to the end, writes included, and ends it without
+  them, so it cannot say anything the move would not do. It returns a
+  digest of every object the move reads, in both projects, each by key and
+  revision, and a move may name it: one that does is refused if the digest
+  differs, and the client previews again. A store revision would not do:
+  an object deleted since, which can free the address the preview drew,
+  leaves no revision behind. `hangar move` previews first and asks before
+  it moves; the console shows the same list. How clearly the list says
+  what changes is part of what makes this done, not a polish to come
+  later.
 
 ## Consequences
 
@@ -237,13 +248,8 @@ a moved object's data without anything telling its author to check.
   that moves and boots with its data; Containers and Secrets; FileShares;
   dependents; and `hangar move` with the console.
 
-## Open questions
+## Rollout
 
-- **A Disk made from a CustomImage.** Its `spec.source.image.project` names
-  the image's project, and admission accepts only the disk's own. After a
-  move the disk would name a project it is not in, so any later apply of it
-  would be refused. Either a move refuses such a disk unless its image
-  moves too (and CustomImage joins the kinds that move), or admission
-  accepts an unchanged `source` on an update. The disk's volume needs
-  neither: once made, it is the disk's, and the node finds the image's base
-  by the uid it was stamped with.
+- **MoveService is served only with `--enable-project-move`** until the
+  garbage collector and the node agent handle MOVED: before then, a move
+  can delete what it moved, as "Context" says. The flag goes once they do.

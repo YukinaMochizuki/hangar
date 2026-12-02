@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package hangar.tenancy.v1alpha1;
+
+// MoveService moves objects from one project to another of the same tenant,
+// keeping their uids, so nothing on the node is copied. It is not a
+// resource's service, so it is written by hand rather than generated. See
+// docs/decisions/project-move.md.
+service MoveService {
+  // Move moves the objects named, with what they own, in one write, or
+  // nothing. With validate_only it writes nothing and says what a move would
+  // change, or why it would be refused. The caller needs delete on each
+  // object's kind in the source project and apply on it in the target.
+  rpc Move(MoveRequest) returns (MoveResponse);
+}
+
+message MoveRequest {
+  string source_project = 1;
+  // A project of the same tenant as the source.
+  string target_project = 2;
+  // What to move: VirtualMachines and Disks. A VM's Machine and the root
+  // disk made for it move with it without being named.
+  repeated MoveObject objects = 3;
+  // Where each machine interface lands in the target. An interface not
+  // listed lands on the target's network "default", in its default
+  // security group.
+  repeated MoveInterface interfaces = 4;
+  // Check and answer what would change, writing nothing.
+  bool validate_only = 5;
+  // The preview a validate_only call answered. A move naming one is refused
+  // (ABORTED) if anything it reads has changed since, so it does what that
+  // preview said; preview again. Empty moves whatever the store holds now.
+  string preview = 6;
+}
+
+// MoveObject names an object of the source project.
+message MoveObject {
+  // "VirtualMachine", "Disk", or, in a change, "Machine".
+  string kind = 1;
+  string name = 2;
+}
+
+message MoveInterface {
+  // The VirtualMachine the interface is of.
+  MoveObject machine = 1;
+  // Its name, "eth0" for the first, as its Machine names it.
+  string interface = 2;
+  // A network of the target project; "default" when empty.
+  string network = 3;
+  // Security groups of that network; its default group when empty.
+  repeated string security_groups = 4;
+}
+
+message MoveResponse {
+  // What was moved, or would be: what was named and what it owns.
+  repeated MoveObject objects = 1;
+  // Each thing a user sees that the move changes, or keeps where they may
+  // expect it to change.
+  repeated MoveChange changes = 2;
+  // Why the move is refused, each with what to do about it. A validate_only
+  // call answers them here; a move is refused (FAILED_PRECONDITION) with
+  // them in its error.
+  repeated string refusals = 3;
+  // For validate_only, the preview a move names to be held to it (an opaque
+  // digest of everything this call read); empty when refused.
+  string preview = 4;
+}
+
+message MoveChange {
+  // The object it is of, in the source project.
+  MoveObject object = 1;
+  // What changes, in words: "IPv4 address of eth0", "DNS name".
+  string what = 2;
+  string old_value = 3;
+  // Equal to old_value for something kept.
+  string new_value = 4;
+  // What the user has to do or know, if anything.
+  string note = 5;
+}

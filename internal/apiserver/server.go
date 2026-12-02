@@ -111,6 +111,11 @@ type Config struct {
 	// boot a machine of a pool with no size. Turned on, each such machine
 	// running then starts again once, joining the pool.
 	HostMemoryPool bool
+	// ProjectMove serves MoveService. Until the garbage collector and the
+	// node agent take a moved object for what it is, a move can lose a
+	// moved machine and its disks (docs/decisions/project-move.md), so it
+	// is off but in tests.
+	ProjectMove bool
 	// DefaultMaxOwnedTenants is how many tenants someone may own whose User
 	// sets no limit of its own; zero means DefaultMaxOwnedTenants.
 	DefaultMaxOwnedTenants int
@@ -171,9 +176,10 @@ type Server struct {
 	// checks to the write, so a disk is attached to one machine at a time
 	// and never to one being deleted, and a share never leaves a network
 	// what declares it mounts it from nor stays on one deleted. The backend
-	// takes it under ipam and capacity; onboarding, whose transaction writes
-	// a network, takes it after users and plans and before the transaction,
-	// which every other write waits for.
+	// takes it under ipam and capacity. Onboarding, whose transaction writes
+	// a network, takes it after users and plans, and a move, which writes
+	// machines and disks, after ipam and before quota; both before the
+	// transaction, which every other write waits for.
 	attach sync.Mutex
 	// customDomains serializes every apply and delete of a CustomDomain and
 	// every apply of a PublicEndpoint with spec.hostnames, so no two
@@ -362,6 +368,9 @@ func (s *Server) mux(chain auth.Chain) *http.ServeMux {
 	mux.Handle(nodev1connect.NewTailscaleAuthKeyServiceHandler(tailscaleAuthKeys{s}, s.interceptors(chain)))
 	mux.HandleFunc(tunnel.Path, s.openTunnel(chain))
 	mux.Handle(tenancyv1alpha1connect.NewNameServiceHandler(names{s}, s.interceptors(chain)))
+	if s.cfg.ProjectMove {
+		mux.Handle(tenancyv1alpha1connect.NewMoveServiceHandler(moves{s}, s.interceptors(chain)))
+	}
 	mux.Handle(tenancyv1alpha1connect.NewTenantCapabilityServiceHandler(tenantCapabilities{s}, s.interceptors(chain)))
 	mux.Handle(discoveryv1alpha1connect.NewDiscoveryServiceHandler(newDiscovery(s), s.interceptors(chain)))
 	mux.Handle(iamv1alpha1connect.NewAccountServiceHandler(account{s}, s.interceptors(chain)))
