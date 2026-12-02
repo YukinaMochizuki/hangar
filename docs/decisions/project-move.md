@@ -6,8 +6,9 @@ Status: accepted, 2026-12. Built: VirtualMachines and Disks move (#296,
 the endpoints of their public ports, and the Secrets they name are copied
 (#307); FileShares move, with their servers: containers mounting them get
 the new address at their next start, and the preview says what to change
-in a VM's guest. Dependents and `hangar move` with the
-console are not built yet.
+in a VM's guest; the Addresses, PortForwards and PublicEndpoints pointing
+at a moved machine move with it when the request sets
+`recreate_dependents`. `hangar move` and the console are not built yet.
 
 ## Context
 
@@ -202,7 +203,8 @@ a moved object's data without anything telling its author to check.
   write: the node serves a server only for a share of its own project that
   owns it.
 - **Things that point at a moved machine** are refused unless the request
-  asks to recreate them (`--recreate-dependents`), and then:
+  asks to recreate them (`recreate_dependents`, `--recreate-dependents` in
+  the CLI), and then:
   - An Address moves with its machine and keeps its /128.
   - A PortForward moves with its machine and keeps its port.
   - A PublicEndpoint is made again in the target, which gives it a new
@@ -214,6 +216,10 @@ a moved object's data without anything telling its author to check.
   - An EndpointService or NetworkEndpoint refuses the move whatever the
     request asks: each joins networks of its project by a label selector,
     and what that selects in the target is a question for the user.
+  - One being deleted refuses the move until it is gone, and so does one
+    being rebound across it: its status names a machine on one side of the
+    move while it points at something on the other, and the node finds
+    each by its project.
 
 ### Who may move, and what it counts against
 
@@ -229,9 +235,12 @@ a moved object's data without anything telling its author to check.
   target project's own `spec.limits`, if any, are checked as for an apply,
   counting what arrives; the source's go down by as much.
 - **It is one write.** The checks, the IPAM allocations and every object
-  written run under the apiserver's `ipam`, `attach` and quota locks, in one
-  `store.Txn`. A move either happens whole or not at all, and the objects
-  that moved say so in their events.
+  written run under the apiserver's `ipam`, `attach`, `addressBinding`,
+  `portForwardPorts`, `customDomains` and quota locks, in that order, in one
+  `store.Txn`: no Address, PortForward or endpoint with custom hostnames
+  is made pointing at a machine between the check and the write. A move
+  either happens whole or not at all, and the objects that moved say so in
+  their events.
 - **Billing follows the project at the minute.** The meter reads each
   project's objects every minute, so a moved object's minutes count toward
   its new project from the move on (`docs/decisions/billing.md`).
@@ -306,3 +315,8 @@ a moved object's data without anything telling its author to check.
   keeps its zvol over the sweeps, is served in its new project at the
   address the preview said, and a container and a VM moved with it read
   its file there, the VM by the new address alone.
+  `TestAVMMovesWithItsDependents` moves a stopped VM with an Address, a
+  PortForward and a PublicEndpoint: started in its new project, it is
+  reached from outside the host at the Address's IPv6 address, at the
+  same forwarded port, and at the endpoint's new URL, and the old URL is
+  no longer served.

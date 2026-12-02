@@ -390,7 +390,7 @@ func TestAFileShareMoveIsRefusedSayingWhy(t *testing.T) {
 			fs := fileShare("files", "1Gi")
 			fs.Metadata.Project = "ops"
 			apply(t, s, user, registry.FileShare, fs)
-		}, want: "project ops already has a fileshare named files"},
+		}, want: "project ops already has a file share named files"},
 		{name: "the target holds a machine of the server's name", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			m := machine(shareServerName("files"), "n1")
 			m.Metadata.Project = "ops"
