@@ -406,6 +406,33 @@ spec:
 	}
 	t.Logf("after the sweeps: volumes and TPM state kept; taps %v", tapsOf(t, uid))
 
+	// The moved VM, still stopped, holds nothing on its old project's
+	// network: a new machine there takes the address it left, is resolved to
+	// it and reaches a neighbour, and is reached.
+	within(t, time.Minute, "the moved VM's tap gone from "+moveFrom+"'s network while it is stopped", func() (bool, string) {
+		st := stale()
+		return len(st) == 0, fmt.Sprint(st)
+	})
+	c.applyYAML(idlerIn("a-new", moveFrom))
+	if _, err := c.tryCLI(nil, "-p", moveFrom, "wait", "container", "a-new", "--for=condition=Ready", "--timeout=3m"); err != nil {
+		t.Fatalf("container a-new never Ready: %v", err)
+	}
+	aNew, _ := getIn(c, moveFrom, "machine", "ct-a-new", &computev1alpha1.Machine{})
+	aPeer, _ := getIn(c, moveFrom, "machine", "ct-a-peer", &computev1alpha1.Machine{})
+	newAddr, peerAddr := aNew.GetSpec().GetInterfaces()[0].GetIpv4(), addr4(aPeer.GetSpec().GetInterfaces()[0].GetIpv4())
+	t.Logf("a-new in %s at %s, a-peer at %s; the moved VM's taps in %s: %v", moveFrom, newAddr, peerAddr, ns, stale())
+	if newAddr != ipv4Before {
+		t.Fatalf("a-new holds %s, not %s, the address the VM left", newAddr, ipv4Before)
+	}
+	within(t, time.Minute, "a-new reaching a-peer", func() (bool, string) { return pings(t, moveFrom, "a-new", peerAddr) })
+	within(t, time.Minute, "a-peer reaching a-new", func() (bool, string) { return pings(t, moveFrom, "a-peer", addr4(newAddr)) })
+	within(t, 30*time.Second, "a-peer resolving a-new."+moveFrom+".hangar.internal", func() (bool, string) {
+		got := resolveIn(t, moveFrom, "a-peer", "a-new."+moveFrom+".hangar.internal")
+		return got == addr4(newAddr), got
+	})
+	c.cli("-p", moveFrom, "delete", "container", "a-new")
+	c.cli("-p", moveFrom, "wait", "container", "a-new", "--for=delete", "--timeout=3m")
+
 	// Started in its new project.
 	c.cli("-p", moveTo, "start", "vm", moveVM, "--wait", "--timeout=15m")
 	ready(moveTo)
@@ -467,6 +494,24 @@ spec:
 		return !exists("/run/netns/" + ns), fmt.Sprint(namespaces(t))
 	})
 	t.Logf("done %s after the start", since())
+}
+
+// within is eventually failing the test at the end rather than at once,
+// so what follows is checked too.
+func within(t *testing.T, timeout time.Duration, what string, cond func() (bool, string)) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		ok, last := cond()
+		if ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("never happened in %s: %s; last: %s", timeout, what, last)
+			return
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 // idlerIn is an idling busybox container named name in project p.

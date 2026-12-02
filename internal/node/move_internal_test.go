@@ -1,12 +1,14 @@
 package node
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +21,8 @@ import (
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1/computev1alpha1connect"
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
+	networkv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1"
+	"github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1/networkv1alpha1connect"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/node/v1/nodev1connect"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
@@ -37,13 +41,21 @@ import (
 
 // afterAnswers runs, once each, the action for a procedure after its
 // first answer, before the answer is read.
+// A procedure in fail is not sent: its call fails as the connection would.
 type afterAnswers struct {
 	next connect.HTTPClient
 	mu   sync.Mutex
 	then map[string]func()
+	fail map[string]bool
 }
 
 func (a *afterAnswers) Do(r *http.Request) (*http.Response, error) {
+	a.mu.Lock()
+	fail := a.fail[r.URL.Path]
+	a.mu.Unlock()
+	if fail {
+		return nil, fmt.Errorf("%s: the apiserver is unreachable", r.URL.Path)
+	}
 	resp, err := a.next.Do(r)
 	a.mu.Lock()
 	then := a.then[r.URL.Path]
@@ -79,7 +91,7 @@ func newMoveWorld(t *testing.T, clock clockwork.Clock) *moveWorld {
 		}
 	}
 	host := fake.New()
-	hooks := &afterAnswers{next: client.UnixSocket(env.Socket), then: map[string]func(){}}
+	hooks := &afterAnswers{next: client.UnixSocket(env.Socket), then: map[string]func(){}, fail: map[string]bool{}}
 	a, err := New(Config{
 		Name: apiservertest.Node, HTTP: hooks, BaseURL: client.UnixSocketURL, Clock: clock,
 		UsagePoll: creditPoll, CreditCheckpoint: time.Hour,
@@ -465,6 +477,169 @@ func TestACreditLedgerGoesWithItsMachine(t *testing.T) {
 			}
 		})
 	}
+}
+
+// flakyNetwork fails the next fails EnsureInterface calls.
+type flakyNetwork struct {
+	driver.Network
+	fails int
+}
+
+func (f *flakyNetwork) EnsureInterface(ctx context.Context, i driver.Interface) (driver.Interface, error) {
+	if f.fails > 0 {
+		f.fails--
+		return driver.Interface{}, fmt.Errorf("machine %s's %s: the tap could not be made", i.MachineUID, i.Name)
+	}
+	return f.Network.EnsureInterface(ctx, i)
+}
+
+// TestAStoppedMachineLeavesNetworksItLeft: a stopped machine gives up each
+// interface on a network its spec no longer puts it on: moved to another
+// project, once its new key is reconciled; with an interface moved to
+// another network; with a network that no longer exists. What it keeps it
+// keeps as it was, MAC, IPv6 and all, and one on its own networks keeps
+// everything, as a stop does. The API failing to say which network is which
+// leaves its interfaces alone, and a tap it keeps that could not be made
+// again is made by the next reconcile.
+func TestAStoppedMachineLeavesNetworksItLeft(t *testing.T) {
+	w := newMoveWorld(t, clockwork.NewRealClock())
+	ctx := t.Context()
+	prefix := netip.MustParsePrefix("2001:db8:0:1::/64")
+	w.host.SetIPv6Prefix(prefix)
+	w.a.cfg.IPv6Prefix = prefix
+	nets := map[string]string{"zz/default": "net-zz", "aa/default": "net-aa", "aa/lan": "net-aa-lan"}
+	for key, uid := range nets {
+		project, name, _ := strings.Cut(key, "/")
+		w.put(registry.Network, project, name, &networkv1alpha1.Network{
+			Metadata: &metav1.ObjectMeta{Project: project, Name: name, Uid: uid},
+			Spec:     &networkv1alpha1.NetworkSpec{Ipv4Cidr: "10.0.0.0/24"},
+		})
+		if err := w.host.Network().EnsureNetwork(ctx, driver.NetworkSpec{UID: uid, CIDR: netip.MustParsePrefix("10.0.0.0/24"),
+			Transit: netip.MustParsePrefix("100.64.0.0/31")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stopped := func(project, name string, nics ...*computev1alpha1.MachineInterface) {
+		w.put(registry.Machine, project, name, &computev1alpha1.Machine{
+			Metadata: &metav1.ObjectMeta{Project: project, Name: name, Uid: name},
+			Spec: &computev1alpha1.MachineSpec{
+				Node:       apiservertest.Node,
+				RunState:   computev1alpha1.MachineRunState_MACHINE_RUN_STATE_STOPPED,
+				Interfaces: nics,
+			},
+		})
+	}
+	nic := func(name, network, addr, v6 string) *computev1alpha1.MachineInterface {
+		n := &computev1alpha1.MachineInterface{Name: name, Network: network, Ipv4: addr}
+		if v6 != "" {
+			n.Ipv6 = v6 + "/128"
+		}
+		return n
+	}
+	// held puts an interface of machine uid on the host, as its last run
+	// left it, and returns it as the agent asked for it.
+	held := func(uid, name, network, addr, v6 string, server bool) driver.Interface {
+		t.Helper()
+		i := driver.Interface{
+			MachineUID: uid, Name: name, NetworkUID: network, MAC: mac(uid, name),
+			Address: netip.MustParsePrefix(addr), Gateway: netip.MustParseAddr("10.0.0.1"), FileShareServer: server,
+		}
+		if v6 != "" {
+			i.IPv6 = netip.MustParseAddr(v6)
+		}
+		if _, err := w.host.Network().EnsureInterface(ctx, i); err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+	reconcile := func(project, name string) error {
+		return w.a.reconcileMachine(ctx, controller.Key{Project: project, Name: name})
+	}
+	// onHost checks the host holds exactly want, every field but the
+	// driver's device as asked.
+	onHost := func(when string, want ...driver.Interface) {
+		t.Helper()
+		ifaces, err := w.host.Network().Interfaces(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := func(i driver.Interface) string { return i.MachineUID + "/" + i.Name }
+		got := map[string]driver.Interface{}
+		for _, i := range ifaces {
+			i.Device = ""
+			got[key(i)] = i
+		}
+		ok := len(got) == len(want)
+		for _, i := range want {
+			ok = ok && got[key(i)] == i
+		}
+		if !ok {
+			t.Errorf("%s, the host holds %+v, want %+v", when, got, want)
+		}
+	}
+
+	stopped("zz", "moved", nic("eth0", "default", "10.0.0.2/24", "2001:db8:0:1::2"))
+	held("moved", "eth0", "net-zz", "10.0.0.2/24", "2001:db8:0:1::2", false)
+	stopped("aa", "rewired", nic("eth0", "lan", "10.0.0.4/24", "2001:db8:0:1::4"), nic("eth1", "default", "10.0.0.5/24", ""))
+	rewired := held("rewired", "eth0", "net-aa-lan", "10.0.0.4/24", "2001:db8:0:1::4", true)
+	held("rewired", "eth1", "net-zz", "10.0.0.5/24", "", false)
+	stopped("zz", "stays", nic("eth0", "default", "10.0.0.6/24", "2001:db8:0:1::6"))
+	stays := held("stays", "eth0", "net-zz", "10.0.0.6/24", "2001:db8:0:1::6", false)
+	stopped("aa", "orphan", nic("eth0", "nowhere", "10.0.0.7/24", ""))
+	held("orphan", "eth0", "net-aa", "10.0.0.7/24", "", false)
+
+	// The move, as MoveService writes it: its interface on the target's
+	// default network, at an address of it, its IPv6 kept.
+	w.move(registry.Machine, "zz", "aa", "moved")
+	w.update(registry.Machine, "aa", "moved", func(m proto.Message) {
+		m.(*computev1alpha1.Machine).Spec.Interfaces = []*computev1alpha1.MachineInterface{nic("eth0", "default", "10.0.0.3/24", "2001:db8:0:1::2")}
+	})
+	for _, k := range []string{"zz/moved", "aa/moved", "aa/rewired", "zz/stays", "aa/orphan"} {
+		project, name, _ := strings.Cut(k, "/")
+		if err := reconcile(project, name); err != nil {
+			t.Fatalf("reconciling %s: %v", k, err)
+		}
+	}
+	onHost("after the reconciles", rewired, stays)
+	if m := w.machine("aa", "moved"); m.GetStatus().GetPhase() != computev1alpha1.MachinePhase_MACHINE_PHASE_STOPPED {
+		t.Errorf("the moved machine is %v, want it stopped", m.GetStatus().GetPhase())
+	}
+
+	// The API not answering which network is which: nothing goes.
+	stopped("aa", "unanswered", nic("eth0", "default", "10.0.0.8/24", ""))
+	unanswered := held("unanswered", "eth0", "net-zz", "10.0.0.8/24", "", false)
+	getNetwork := networkv1alpha1connect.NetworkServiceGetNetworkProcedure
+	w.hooks.mu.Lock()
+	w.hooks.fail[getNetwork] = true
+	w.hooks.mu.Unlock()
+	if err := reconcile("aa", "unanswered"); err == nil {
+		t.Error("a reconcile that could not read the machine's networks succeeded")
+	}
+	onHost("with the API not answering", rewired, stays, unanswered)
+	w.hooks.mu.Lock()
+	delete(w.hooks.fail, getNetwork)
+	w.hooks.mu.Unlock()
+	if err := reconcile("aa", "unanswered"); err != nil {
+		t.Fatal(err)
+	}
+	onHost("with the API back", rewired, stays)
+
+	// A tap it keeps that could not be made again after the removal is
+	// made by the next reconcile.
+	stopped("aa", "retried", nic("eth0", "lan", "10.0.0.9/24", "2001:db8:0:1::9"), nic("eth1", "default", "10.0.0.10/24", ""))
+	retried := held("retried", "eth0", "net-aa-lan", "10.0.0.9/24", "2001:db8:0:1::9", false)
+	held("retried", "eth1", "net-zz", "10.0.0.10/24", "", false)
+	real := w.a.cfg.Drivers.Network
+	w.a.cfg.Drivers.Network = &flakyNetwork{Network: real, fails: 1}
+	if err := reconcile("aa", "retried"); err == nil {
+		t.Error("a reconcile whose tap could not be made succeeded")
+	}
+	w.a.cfg.Drivers.Network = real
+	onHost("with the kept tap not made again", rewired, stays)
+	if err := reconcile("aa", "retried"); err != nil {
+		t.Fatal(err)
+	}
+	onHost("after the retry", rewired, stays, retried)
 }
 
 // TestAMovedServersNetworksAreFollowed: a file share's server, moved to

@@ -102,9 +102,13 @@ func (a *Agent) reconcileMachine(ctx context.Context, k controller.Key) (err err
 	letGo := a.letGoOfIPv6(ctx, m)
 	switch {
 	case m.GetSpec().GetRunState() == computev1alpha1.MachineRunState_MACHINE_RUN_STATE_STOPPED:
-		// Stopping needs neither the image nor the network; letting go of
-		// an address is tried again, the machine stopped all the same.
+		// Stopping needs no image; of the network, it only gives up the
+		// interfaces on networks the machine left. That and letting go of
+		// an address are tried again, the machine stopped all the same.
 		report, err = a.stop(ctx, uid, vm)
+		if err == nil {
+			err = a.leaveOldNetworks(ctx, m)
+		}
 		err = cmp.Or(err, letGo)
 		delete(a.growWatches, uid)
 		delete(a.tailnets, uid)
@@ -112,6 +116,8 @@ func (a *Agent) reconcileMachine(ctx context.Context, k controller.Key) (err err
 		// Stuck, as a step of converging is.
 		err = blocked(computeapi.ReasonNetworkFailed, letGo)
 	default:
+		// Converging makes every interface the machine has.
+		delete(a.rejoining, uid)
 		report, err = a.converge(ctx, m, vm, epoch)
 		if err == nil && share != nil && report != nil && report.phase == computev1alpha1.MachinePhase_MACHINE_PHASE_RUNNING {
 			a.applyMemoryShare(ctx, uid, *share)
@@ -239,6 +245,69 @@ func (a *Agent) stop(ctx context.Context, uid string, vm *driver.VM) (*observati
 	obs := notReady(computev1alpha1.MachinePhase_MACHINE_PHASE_STOPPED, computeapi.ReasonStopped, "the machine is stopped")
 	obs.applied = true
 	return obs, nil
+}
+
+// leaveOldNetworks removes stopped machine m's interfaces that are on a
+// network its spec no longer puts them on, and keeps the others
+// (docs/decisions/project-move.md).
+func (a *Agent) leaveOldNetworks(ctx context.Context, m *computev1alpha1.Machine) error {
+	uid := m.GetMetadata().GetUid()
+	d := a.cfg.Drivers
+	all, err := d.Network.Interfaces(ctx)
+	if err != nil {
+		return err
+	}
+	var have []driver.Interface
+	for _, i := range all {
+		if i.MachineUID == uid {
+			have = append(have, i)
+		}
+	}
+	pending := a.rejoining[uid]
+	if len(have) == 0 && len(pending) == 0 {
+		return nil
+	}
+	// The network uid each interface of the spec is on.
+	on := map[string]string{}
+	for _, nic := range m.GetSpec().GetInterfaces() {
+		n, err := a.getNetwork(ctx, m.GetMetadata().GetProject(), nic.GetNetwork())
+		var s *stuck
+		if errors.As(err, &s) {
+			// It does not exist: no interface is on it.
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		on[nic.GetName()] = n.GetMetadata().GetUid()
+	}
+	stays := func(i driver.Interface) bool { return on[i.Name] == i.NetworkUID }
+	left := slices.ContainsFunc(have, func(i driver.Interface) bool { return !stays(i) })
+	if !left && len(pending) == 0 {
+		return nil
+	}
+	// What it keeps, as the host held it: what it has, and what an earlier
+	// reconcile removed with the rest and could not make again.
+	var keep []driver.Interface
+	for _, i := range append(slices.Clone(have), pending...) {
+		if stays(i) && !slices.ContainsFunc(keep, func(k driver.Interface) bool { return k.Name == i.Name }) {
+			keep = append(keep, i)
+		}
+	}
+	a.rejoining[uid] = keep
+	if left {
+		// The driver removes a machine's interfaces only all at once.
+		if err := d.Network.DeleteInterfaces(ctx, uid); err != nil {
+			return err
+		}
+	}
+	for _, k := range keep {
+		if _, err := d.Network.EnsureInterface(ctx, k); err != nil {
+			return err
+		}
+	}
+	delete(a.rejoining, uid)
+	return nil
 }
 
 // converge makes the host run m as specified and says what it then runs.
@@ -702,6 +771,7 @@ func (a *Agent) release(ctx context.Context, m *computev1alpha1.Machine) error {
 	}
 	uid := m.GetMetadata().GetUid()
 	d := a.cfg.Drivers
+	delete(a.rejoining, uid)
 	vm, err := a.vmOf(ctx, uid)
 	if err != nil {
 		return err
