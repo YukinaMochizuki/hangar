@@ -71,17 +71,9 @@ func TestAStoppedVMMovesToAnotherProject(t *testing.T) {
 	fw, certs := diskimgtest.Firmware(t), srv.CertFile(t)
 	// With an IPv6 prefix, so the VM has an IPv6 address the move keeps.
 	c := startIPv6Cluster(t, func(c *cluster) {
-		kek := filepath.Join(apiDir, "secrets-kek")
-		if err := os.WriteFile(kek, []byte(secrets.NewKEK("flow").String()), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		nobody := lookupUID(t, "nobody")
-		if err := os.Chown(kek, nobody, nobody); err != nil {
-			t.Fatal(err)
-		}
 		ca := filepath.Join(apiDir, "ssh-ca")
 		writeCAKey(t, ca)
-		c.apiArgs = append(c.apiArgs, "--secrets-kek", kek, "--ssh-ca-key", ca)
+		c.apiArgs = append(c.apiArgs, "--secrets-kek", writeKEK(t), "--ssh-ca-key", ca)
 		c.nodeArgs = append(c.nodeArgs, "--vm-firmware", fw, "--vm-swtpm", bundle, "--vm-tpm-keys", flowTPMKeys)
 		c.nodeEnv = []string{"SSL_CERT_FILE=" + certs}
 	})
@@ -241,16 +233,11 @@ spec:
 	volumes := []string{dataset + "/disks/" + root.GetMetadata().GetUid(), dataset + "/disks/" + data.GetMetadata().GetUid()}
 	tpmState := filepath.Join(vmDir, uid, "tpm", "tpm2-00.permall")
 	onHost := func() string {
-		var missing []string
-		for _, v := range volumes {
-			if exec.Command("zfs", "list", "-H", "-o", "name", v).Run() != nil {
-				missing = append(missing, v)
-			}
-		}
+		missing := zvolsMissing(volumes)
 		if !exists(tpmState) {
-			missing = append(missing, tpmState)
+			missing = strings.TrimPrefix(missing+", "+tpmState, ", ")
 		}
-		return strings.Join(missing, ", ")
+		return missing
 	}
 	if missing := onHost(); missing != "" {
 		t.Fatalf("the stopped VM has no %s", missing)
@@ -328,24 +315,8 @@ spec:
 	if r := preview.Msg.GetRefusals(); len(r) > 0 || preview.Msg.GetPreview() == "" {
 		t.Fatalf("the move's preview refuses it: %q (preview %q)", r, preview.Msg.GetPreview())
 	}
-	changes := map[string]*tenancyv1alpha1.MoveChange{}
-	for _, ch := range preview.Msg.GetChanges() {
-		t.Logf("preview: %s %s: %s: %q -> %q (%s)", ch.GetObject().GetKind(), ch.GetObject().GetName(), ch.GetWhat(), ch.GetOldValue(), ch.GetNewValue(), ch.GetNote())
-		if ch.GetObject().GetKind() == "VirtualMachine" && ch.GetObject().GetName() == moveVM {
-			changes[ch.GetWhat()] = ch
-		}
-	}
-	change := func(what, old string) *tenancyv1alpha1.MoveChange {
-		t.Helper()
-		ch := changes[what]
-		if ch == nil {
-			t.Fatalf("the preview says nothing of the %s", what)
-		}
-		if old != "" && ch.GetOldValue() != old {
-			t.Errorf("the preview's %s was %q, not %q", what, ch.GetOldValue(), old)
-		}
-		return ch
-	}
+	logPreview(t, preview.Msg)
+	change := previewChanges(t, preview.Msg, "VirtualMachine", moveVM)
 	ipv4After := change("IPv4 address of eth0", ipv4Before).GetNewValue()
 	if ipv4After == "" || ipv4After == ipv4Before {
 		t.Errorf("the preview's new IPv4 %q; want one other than %s", ipv4After, ipv4Before)
@@ -399,11 +370,7 @@ spec:
 
 	// More than two of the agent's minute-long sweeps with the VM stopped:
 	// nothing of it goes.
-	for deadline := time.Now().Add(150 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Second) {
-		if missing := onHost(); missing != "" {
-			t.Fatalf("the agent removed %s of the moved VM while it was stopped", missing)
-		}
-	}
+	keptOverSweeps(t, "VM", onHost)
 	t.Logf("after the sweeps: volumes and TPM state kept; taps %v", tapsOf(t, uid))
 
 	// The moved VM, still stopped, holds nothing on its old project's
@@ -494,6 +461,77 @@ spec:
 		return !exists("/run/netns/" + ns), fmt.Sprint(namespaces(t))
 	})
 	t.Logf("done %s after the start", since())
+}
+
+// writeKEK writes a key-encryption key for the apiserver, which runs as
+// nobody, and is its file.
+func writeKEK(t *testing.T) string {
+	t.Helper()
+	kek := filepath.Join(apiDir, "secrets-kek")
+	if err := os.WriteFile(kek, []byte(secrets.NewKEK("flow").String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	nobody := lookupUID(t, "nobody")
+	if err := os.Chown(kek, nobody, nobody); err != nil {
+		t.Fatal(err)
+	}
+	return kek
+}
+
+// logPreview logs a move preview's changes.
+func logPreview(t *testing.T, preview *tenancyv1alpha1.MoveResponse) {
+	t.Helper()
+	for _, ch := range preview.GetChanges() {
+		t.Logf("preview: %s %s: %s: %q -> %q (%s)", ch.GetObject().GetKind(), ch.GetObject().GetName(), ch.GetWhat(), ch.GetOldValue(), ch.GetNewValue(), ch.GetNote())
+	}
+}
+
+// previewChanges is how to look up a move preview's changes of object
+// kind/name by what changes: it fails the test if the preview says nothing
+// of it, and fails it later if it says it was other than old, when old is
+// given.
+func previewChanges(t *testing.T, preview *tenancyv1alpha1.MoveResponse, kind, name string) func(what, old string) *tenancyv1alpha1.MoveChange {
+	t.Helper()
+	changes := map[string]*tenancyv1alpha1.MoveChange{}
+	for _, ch := range preview.GetChanges() {
+		if ch.GetObject().GetKind() == kind && ch.GetObject().GetName() == name {
+			changes[ch.GetWhat()] = ch
+		}
+	}
+	return func(what, old string) *tenancyv1alpha1.MoveChange {
+		t.Helper()
+		ch := changes[what]
+		if ch == nil {
+			t.Fatalf("the preview says nothing of the %s of %s %s", what, kind, name)
+		}
+		if old != "" && ch.GetOldValue() != old {
+			t.Errorf("the preview's %s of %s %s was %q, not %q", what, kind, name, ch.GetOldValue(), old)
+		}
+		return ch
+	}
+}
+
+// keptOverSweeps watches, over more than two of the agent's minute-long
+// sweeps, that nothing of a moved machine of kind goes while it is
+// stopped: missing says what is gone, "" for nothing.
+func keptOverSweeps(t *testing.T, kind string, missing func() string) {
+	t.Helper()
+	for deadline := time.Now().Add(150 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Second) {
+		if gone := missing(); gone != "" {
+			t.Fatalf("the agent removed %s of the moved %s while it was stopped", gone, kind)
+		}
+	}
+}
+
+// zvolsMissing is those of vols zfs does not list, comma-separated.
+func zvolsMissing(vols []string) string {
+	var missing []string
+	for _, v := range vols {
+		if exec.Command("zfs", "list", "-H", "-o", "name", v).Run() != nil {
+			missing = append(missing, v)
+		}
+	}
+	return strings.Join(missing, ", ")
 }
 
 // within is eventually failing the test at the end rather than at once,
