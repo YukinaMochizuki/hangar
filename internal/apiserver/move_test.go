@@ -17,6 +17,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
+	"github.com/YukinaMochizuki/hangar/internal/apimachinery/object"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/resource"
 	"github.com/YukinaMochizuki/hangar/internal/auth"
 	"github.com/YukinaMochizuki/hangar/internal/computeapi"
@@ -33,7 +34,18 @@ const (
 // 10.0.0.2.
 func moving(t *testing.T) (s *Server, system, user context.Context) {
 	t.Helper()
-	s, system, user = runningWith(t, withSecrets(keyring(t, secrets.NewKEK("k1")), nil))
+	return movingWith(t, withSecrets(keyring(t, secrets.NewKEK("k1")), nil))
+}
+
+// movingWith is moving with a config adjusted by each of configure, which
+// gives it its keyring.
+func movingWith(t *testing.T, configure ...func(*Config)) (s *Server, system, user context.Context) {
+	t.Helper()
+	s, system, user = runningWith(t, func(c *Config) {
+		for _, f := range configure {
+			f(c)
+		}
+	})
 	project(t, s, user, "ops")
 	if _, err := s.backend(registry.Network).Apply(system, &networkv1alpha1.Network{
 		Metadata: &metav1.ObjectMeta{Project: "ops", Name: computeapi.DefaultNetwork},
@@ -232,17 +244,7 @@ func TestAMoveKeepsUidsAndDataAndChangesAddresses(t *testing.T) {
 	}
 }
 
-func objectUID(m proto.Message) string {
-	switch o := m.(type) {
-	case *computev1alpha1.VirtualMachine:
-		return o.GetMetadata().GetUid()
-	case *computev1alpha1.Machine:
-		return o.GetMetadata().GetUid()
-	case *storagev1alpha1.Disk:
-		return o.GetMetadata().GetUid()
-	}
-	return ""
-}
+func objectUID(m proto.Message) string { return object.Meta(m).GetUid() }
 
 // TestAMoveHeldToAStalePreviewIsRefused: anything the move reads that
 // changes after the preview refuses a move naming it, a delete too.
@@ -467,7 +469,7 @@ func TestAMoveNeedsGrantsInBothProjectsOfOneTenant(t *testing.T) {
 	}
 
 	_, err = callMove(s, user, &tenancyv1alpha1.MoveRequest{SourceProject: "web", TargetProject: "ops",
-		Objects: []*tenancyv1alpha1.MoveObject{{Kind: "Container", Name: "api"}}})
+		Objects: []*tenancyv1alpha1.MoveObject{{Kind: "FileShare", Name: "files"}}})
 	wantCodeOf(t, err, connect.CodeInvalidArgument, "a move of a kind that does not move")
 	req = moveReq(true, objs...)
 	req.Interfaces = []*tenancyv1alpha1.MoveInterface{{Machine: &tenancyv1alpha1.MoveObject{Kind: "VirtualMachine", Name: "db"}, Interface: "eth3"}}
