@@ -28,7 +28,7 @@ the change.
 | `sqlite-store.md` | SQLite with a global revision and a replayable event log |
 | `buf-breaking-wire-json.md` | WIRE_JSON breaking checks are enforced even in alpha |
 | `tenancy-and-iam.md` | Tenant and Project; permissions, roles and bindings |
-| `project-move.md` | Proposed: stopped VMs and Containers, Disks and FileShares move to another project of the tenant in one write, keeping their uids; the store and the watch say MOVED, never a delete and a create; addresses, DNS names and public hostnames change, sealed data is sealed again, and a preview says all of it first |
+| `project-move.md` | Stopped VMs and Containers, Disks and FileShares move to another project of the tenant in one write, keeping their uids; the store and the watch say MOVED, never a delete and a create; addresses, DNS names and public hostnames change, sealed data is sealed again, and a preview says all of it first |
 | `billing.md` | A tenant's `BillingAccount` is fixed or pay-as-you-go; the apiserver meters what it holds each minute into a table of its own, a `PriceList` rates it, and a `Statement` is made per period of whole months; payment is recorded by root, not collected |
 | `authentication.md` | Sign-in through Google and Hangar's own sessions and tokens for people and agents; peer credentials for the node, the edge and root on the host |
 | `cloudflare-setup.md` | Cloudflare is DNS alone: DNS-only records at the host, converged by `hangar-cloudflare`, which changes only what its state file records |

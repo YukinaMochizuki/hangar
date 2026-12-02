@@ -81,7 +81,7 @@ func TestAStoppedVMMovesToAnotherProject(t *testing.T) {
 		}
 		ca := filepath.Join(apiDir, "ssh-ca")
 		writeCAKey(t, ca)
-		c.apiArgs = append(c.apiArgs, "--secrets-kek", kek, "--ssh-ca-key", ca, "--enable-project-move")
+		c.apiArgs = append(c.apiArgs, "--secrets-kek", kek, "--ssh-ca-key", ca)
 		c.nodeArgs = append(c.nodeArgs, "--vm-firmware", fw, "--vm-swtpm", bundle, "--vm-tpm-keys", flowTPMKeys)
 		c.nodeEnv = []string{"SSL_CERT_FILE=" + certs}
 	})

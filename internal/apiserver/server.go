@@ -111,11 +111,6 @@ type Config struct {
 	// boot a machine of a pool with no size. Turned on, each such machine
 	// running then starts again once, joining the pool.
 	HostMemoryPool bool
-	// ProjectMove serves MoveService. Until the garbage collector and the
-	// node agent take a moved object for what it is, a move can lose a
-	// moved machine and its disks (docs/decisions/project-move.md), so it
-	// is off but in tests.
-	ProjectMove bool
 	// DefaultMaxOwnedTenants is how many tenants someone may own whose User
 	// sets no limit of its own; zero means DefaultMaxOwnedTenants.
 	DefaultMaxOwnedTenants int
@@ -369,9 +364,7 @@ func (s *Server) mux(chain auth.Chain) *http.ServeMux {
 	mux.Handle(nodev1connect.NewNodeInventoryServiceHandler(nodeInventory{s}, s.interceptors(chain)))
 	mux.HandleFunc(tunnel.Path, s.openTunnel(chain))
 	mux.Handle(tenancyv1alpha1connect.NewNameServiceHandler(names{s}, s.interceptors(chain)))
-	if s.cfg.ProjectMove {
-		mux.Handle(tenancyv1alpha1connect.NewMoveServiceHandler(moves{s}, s.interceptors(chain)))
-	}
+	mux.Handle(tenancyv1alpha1connect.NewMoveServiceHandler(moves{s}, s.interceptors(chain)))
 	mux.Handle(tenancyv1alpha1connect.NewTenantCapabilityServiceHandler(tenantCapabilities{s}, s.interceptors(chain)))
 	mux.Handle(discoveryv1alpha1connect.NewDiscoveryServiceHandler(newDiscovery(s), s.interceptors(chain)))
 	mux.Handle(iamv1alpha1connect.NewAccountServiceHandler(account{s}, s.interceptors(chain)))

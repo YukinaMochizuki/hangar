@@ -73,8 +73,6 @@ type flags struct {
 	maxUploadSize string
 	// hostMemoryPool puts burstable machines in their nodes' host pools.
 	hostMemoryPool bool
-	// projectMove serves MoveService.
-	projectMove bool
 }
 
 func main() {
@@ -114,8 +112,6 @@ func main() {
 		"the largest file a CustomImage may be uploaded from, as a quantity such as 16Gi")
 	flag.BoolVar(&f.hostMemoryPool, "host-memory-pool", false,
 		"put burstable machines of tenants paying as they go in their node's host memory pool, half their memory reserved (docs/decisions/memory-pool.md); every node's agent must know the host pool. Turning it on starts every such machine running then again, once: count them first")
-	flag.BoolVar(&f.projectMove, "enable-project-move", false,
-		"serve MoveService, which moves virtual machines and disks between projects of a tenant; not on a host whose garbage collector and node agents do not yet handle a moved object, as they would delete it (docs/decisions/project-move.md)")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -258,7 +254,6 @@ func serveAll(ctx context.Context, f flags, log *slog.Logger, socks *sdsocket.So
 		DefaultMaxOwnedTenants: f.maxOwnedTenants, Credentials: st, Meter: st, MaxUploadSize: int64(maxUpload),
 		Monitoring:     apiserver.MonitoringConfig{PrometheusURL: f.prometheusURL, AlertmanagerURL: f.alertmanagerURL},
 		HostMemoryPool: f.hostMemoryPool,
-		ProjectMove:    f.projectMove,
 	})
 	public, err := publicChain(f, srv, st)
 	if err != nil {
