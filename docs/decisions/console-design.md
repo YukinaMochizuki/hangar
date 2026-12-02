@@ -863,7 +863,15 @@ plain, for people whose English is a second language.
   card states only its label, "2 vCPU · 4 GiB" on one line, and its price;
   the Current and Over quota marks stay.
 - **One panel under the cards describes the chosen size.** Standard: "All
-  of its CPU and memory is yours, all the time." Burstable: what it is
+  of its CPU and memory is yours, all the time." for a tenant in no pool.
+  In a memory pool (`memory-pool.md`) it speaks of the CPU alone, as the
+  Dedicated or Shared choice under it says what of the memory is reserved:
+  "All of its CPU is yours, all the time."; in a CPU pool (`cpu-pool.md`)
+  "All of its memory is yours. Its CPU comes from your plan's CPU pool.",
+  and in both "Its CPU comes from your plan's CPU pool." Short, for a
+  customer, with nothing of how the pool holds its machines back; "CPU
+  pool" is the name the Overviews' pool card shows (the owner, 2026-12-02).
+  Burstable: what it is
   for (mostly idle, sometimes busy) and that it can drop; a CPU row,
   "1 vCPU ↓ 20% baseline when its CPU credits run out"; a Memory row,
   "↓ 0.5 GiB guaranteed; the rest can be taken back when the server is

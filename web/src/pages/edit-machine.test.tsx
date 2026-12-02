@@ -590,6 +590,13 @@ describe("the edit page's memory in a pool", () => {
     expect((applies(a)[0]!.obj as Container).spec?.resources).toMatchObject({ cpu: "2", memory: "4Gi", memoryReserved: "" });
   });
 
+  it("says under its size only that all of its CPU is its own, the memory being the choice's to say", async () => {
+    await openEdit("Container", { container: running("2Gi"), machine: { node: "n1", disk: "10Gi", pool: true }, quota });
+    await waitFor(() => expect(within(memoryChoice()).getByRole("radio", { name: "Shared" }).getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByText("All of its CPU is yours, all the time.")).toBeTruthy();
+    expect(screen.queryByText("All of its CPU and memory is yours, all the time.")).toBeNull();
+  });
+
   it("says a running machine not in its pool yet takes a reservation at its next restart", async () => {
     await openEdit("Container", { container: running(""), machine: { node: "n1", disk: "10Gi" }, quota });
     await waitFor(() => expect(within(memoryChoice()).getByRole("radio", { name: "Dedicated" }).getAttribute("aria-checked")).toBe("true"));

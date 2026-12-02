@@ -983,6 +983,60 @@ describe("CreateMachine's memory in a pool", () => {
   });
 });
 
+describe("CreateMachine's size panel in a pool", () => {
+  // What a standard size is to the tenant follows its pools
+  // (docs/decisions/cpu-pool.md, docs/decisions/memory-pool.md); in a memory
+  // pool the Dedicated or Shared choice under it speaks of the memory.
+  const allYours = "All of its CPU and memory is yours, all the time.";
+  const cpuPooled = "Its CPU comes from your plan's CPU pool.";
+  const cpuPool = { cpu: "12", cpuLimitPercent: 200 };
+  const memoryPool = { memory: "48Gi", memoryLimitPercent: 200 };
+  // The panel under the cards, whichever of its texts it holds.
+  const panel = () => screen.getByText((text, el) => el?.tagName === "DIV" && /^(All of its|Its CPU)/.test(text));
+  const memoryChoice = () => screen.queryByRole("radiogroup", { name: "Memory" });
+  const choose = (label: "Dedicated" | "Shared") => fireEvent.click(within(memoryChoice()!).getByRole("radio", { name: label }));
+
+  it("says all of it is the tenant's own without a pool", async () => {
+    const a = api({ containers: async () => ({ items: [] }), quota: { limits: { cpu: "12", memory: "48Gi" }, usage: {} }, billing: BillingType.FIXED });
+    render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
+    await screen.findByRole("radio", { name: "Size M" });
+    expect(panel().textContent).toBe(allYours);
+  });
+
+  it("in a CPU pool alone, says all of its memory is its own and its CPU comes from the plan's pool", async () => {
+    const a = api({ containers: async () => ({ items: [] }), quota: { limits: cpuPool, usage: {} }, billing: BillingType.FIXED });
+    render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(panel().textContent).toBe(`All of its memory is yours. ${cpuPooled}`));
+  });
+
+  it("in a memory pool alone, says all of its CPU is its own, Dedicated or Shared", async () => {
+    const a = api({ containers: async () => ({ items: [] }), quota: { limits: memoryPool, usage: {} }, billing: BillingType.FIXED });
+    render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(memoryChoice()).not.toBeNull());
+    expect(panel().textContent).toBe("All of its CPU is yours, all the time.");
+    choose("Shared");
+    expect(panel().textContent).toBe("All of its CPU is yours, all the time.");
+  });
+
+  it("in both pools, says only that its CPU comes from the plan's pool, Dedicated or Shared", async () => {
+    const a = api({ containers: async () => ({ items: [] }), quota: { limits: { ...cpuPool, ...memoryPool }, usage: {} }, billing: BillingType.FIXED });
+    render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(memoryChoice()).not.toBeNull());
+    await waitFor(() => expect(panel().textContent).toBe(cpuPooled));
+    choose("Shared");
+    expect(panel().textContent).toBe(cpuPooled);
+    expect(screen.queryByText(/is yours/)).toBeNull();
+  });
+
+  it("says the same of a custom size", async () => {
+    const a = api({ containers: async () => ({ items: [] }), quota: { limits: cpuPool, usage: {} }, billing: BillingType.FIXED });
+    render(<CreateMachine kind="container" size="m" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(panel().textContent).toContain(cpuPooled));
+    fireEvent.click(screen.getByRole("radio", { name: "Size Custom" }));
+    expect(panel().textContent).toBe(`All of its memory is yours. ${cpuPooled}`);
+  });
+});
+
 describe("CreateMachine's burstable sizes", () => {
   // Burstable sizes are a series of their own, offered to a PAY_AS_YOU_GO
   // tenant alone (docs/decisions/cpu-credits.md).
