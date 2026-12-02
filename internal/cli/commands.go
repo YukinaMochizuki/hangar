@@ -460,7 +460,9 @@ func statusObservedGeneration(o proto.Message) int64 {
 }
 
 func timeoutOr(ctx context.Context, err error) error {
-	if ctx.Err() == context.DeadlineExceeded {
+	// The server is sent the deadline too, and can end the watch with it a
+	// moment before ctx expires here.
+	if ctx.Err() == context.DeadlineExceeded || connect.CodeOf(err) == connect.CodeDeadlineExceeded {
 		return &exitError{code: ExitTimeout, err: errors.New("timed out")}
 	}
 	if err == nil {
