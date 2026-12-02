@@ -291,7 +291,7 @@ func TestAContainerMoveIsRefusedSayingWhy(t *testing.T) {
 			c := getIn[*computev1alpha1.Container](t, s, system, registry.Container, "web", "api")
 			c.Spec.Volumes = append(c.Spec.Volumes, &computev1alpha1.ContainerVolume{Type: "volume", SourceKind: sourceKindFileShare, Source: "files", Target: "/files"})
 			applyCtr(t, s, user, c)
-		}, want: "container api mounts file share files: containers with file shares cannot be moved yet"},
+		}, want: "container api mounts file share files, which is not in the move: name it too"},
 		{name: "an address points at the container", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			inOps(t, s, user, registry.Address, &networkv1alpha1.Address{
 				Metadata: &metav1.ObjectMeta{Project: "web", Name: "api-ip"},

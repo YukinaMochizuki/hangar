@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"hash"
 	"maps"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -36,8 +37,9 @@ import (
 // moves serves MoveService (docs/decisions/project-move.md). This layer
 // moves VirtualMachines, with their Machines and the root disks made for
 // them, Containers, with their Machines and the endpoints of their public
-// ports, and Disks, and copies the Secrets moved Containers name; anything
-// else that touches what moves refuses the move.
+// ports, Disks, and FileShares, with their servers, and copies the Secrets
+// moved Containers name; anything else that touches what moves refuses the
+// move.
 type moves struct{ s *Server }
 
 // errMoveUnwritten ends a move's transaction without its writes: a preview,
@@ -45,10 +47,10 @@ type moves struct{ s *Server }
 var errMoveUnwritten = errors.New("move not written")
 
 // movedKinds are the kinds a request may name.
-var movedKinds = []registry.Resource{registry.VirtualMachine, registry.Container, registry.Disk}
+var movedKinds = []registry.Resource{registry.VirtualMachine, registry.Container, registry.Disk, registry.FileShare}
 
-// movedKindNames are movedKinds in words: "VirtualMachine, Container and
-// Disk".
+// movedKindNames are movedKinds in words: "VirtualMachine, Container, Disk
+// and FileShare".
 var movedKindNames = func() string {
 	var names []string
 	for _, r := range movedKinds {
@@ -175,6 +177,25 @@ func validateMoveRequest(r *tenancyv1alpha1.MoveRequest) error {
 			return err
 		}
 	}
+	shareNets := map[string]bool{}
+	for i, sn := range r.GetFileShareNetworks() {
+		if !seen[registry.FileShare.Kind+"/"+sn.GetFileShare()] {
+			return invalid("file_share_networks[%d].file_share: not a FileShare this move names", i)
+		}
+		if err := ValidName(sn.GetNetwork()); err != nil {
+			return invalid("file_share_networks[%d].network: %v", i, err)
+		}
+		if sn.GetTargetNetwork() != "" {
+			if err := ValidName(sn.GetTargetNetwork()); err != nil {
+				return invalid("file_share_networks[%d].target_network: %v", i, err)
+			}
+		}
+		k := sn.GetFileShare() + "/" + sn.GetNetwork()
+		if shareNets[k] {
+			return invalid("file_share_networks[%d]: network %s of file share %s is given twice", i, sn.GetNetwork(), sn.GetFileShare())
+		}
+		shareNets[k] = true
+	}
 	return nil
 }
 
@@ -208,6 +229,7 @@ type move struct {
 
 	owners []*movedMachine
 	disks  []*storagev1alpha1.Disk
+	shares []*movedShare
 	// endpoints are the endpoints moved containers own.
 	endpoints []*networkv1alpha1.PublicEndpoint
 	// in is every object that moves, as "Kind/name".
@@ -433,6 +455,62 @@ type movedMachine struct {
 	machine *computev1alpha1.Machine
 	// nics are its interfaces as the target has them (landing).
 	nics []*computev1alpha1.NetworkInterface
+	// mounts are the networks it mounts each file share it declares from,
+	// by share, in the source and in the target (landShares).
+	mounts map[string]shareMount
+}
+
+// shareMount is the network a machine mounts a share from in the source,
+// and the one it mounts it from in the target.
+type shareMount struct{ from, to string }
+
+// shares are the file shares o declares: those its Machine declares, and
+// those it declares itself that its Machine does not yet, each once.
+func (o *movedMachine) shares() []string {
+	var out []string
+	for _, f := range o.machine.GetSpec().GetFileShares() {
+		out = append(out, f.GetFileShare())
+	}
+	var own []string
+	if vm := o.vm(); vm != nil {
+		own = vmShares(vm.GetSpec())
+	} else {
+		own = containerShares(o.container().GetSpec().GetVolumes())
+	}
+	for _, name := range own {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// movedShare is a FileShare that moves, with its server.
+type movedShare struct {
+	fs *storagev1alpha1.FileShare
+	// server is its server Machine, nil while it has none.
+	server *computev1alpha1.Machine
+	// landed is, by each network it is on in the source, the network of the
+	// target it lands on (landShares).
+	landed map[string]string
+	// was and now are its server's addresses by network, in the source and
+	// in the target (writeShare), without their prefix lengths.
+	was, now map[string]string
+}
+
+func (sh *movedShare) name() string { return sh.fs.GetMetadata().GetName() }
+
+// networks are the networks it is on in the source, in order.
+func (sh *movedShare) networks() []string { return shareNetworks(sh.fs.GetSpec()) }
+
+// targets are the networks it lands on in the target, in the order of
+// those it is on in the source.
+func (sh *movedShare) targets() []string {
+	var out []string
+	for _, n := range sh.networks() {
+		out = append(out, sh.landed[n])
+	}
+	return out
 }
 
 func (o *movedMachine) meta() *metav1.ObjectMeta { return object.Meta(o.obj) }
@@ -543,6 +621,28 @@ func (mv *move) gather(ctx context.Context) error {
 			}
 		case registry.Disk.Kind:
 			diskNames = append(diskNames, o.GetName())
+		case registry.FileShare.Kind:
+			obj, err := s.get(ctx, registry.FileShare, key)
+			if err != nil {
+				return err
+			}
+			if obj == nil {
+				mv.refuse("file share %s does not exist in project %s", o.GetName(), mv.from())
+				continue
+			}
+			sh := &movedShare{fs: obj.(*storagev1alpha1.FileShare)}
+			mv.shares = append(mv.shares, sh)
+			mv.in[registry.FileShare.Kind+"/"+o.GetName()] = true
+			// Its server, which the platform makes and the caller needs no
+			// grant on, as on any Machine.
+			mobj, err := s.get(ctx, registry.Machine, resource.Key{Project: mv.from(), Name: shareServerName(o.GetName())})
+			if err != nil {
+				return err
+			}
+			if m, ok := mobj.(*computev1alpha1.Machine); ok && ownedBy(m.GetMetadata(), sh.fs.GetMetadata().GetUid()) {
+				sh.server = m
+				mv.in[registry.Machine.Kind+"/"+m.GetMetadata().GetName()] = true
+			}
 		}
 	}
 	for _, name := range diskNames {
@@ -637,10 +737,15 @@ func (mv *move) check(ctx context.Context) error {
 					mv.refuse("container %s mounts disk %s, which is not in the move: name it too", name, d)
 				}
 			}
-			for _, fs := range containerShares(c.GetSpec().GetVolumes()) {
-				mv.refuse("container %s mounts file share %s: containers with file shares cannot be moved yet", name, fs)
+		}
+		for _, fs := range o.shares() {
+			if !mv.in[registry.FileShare.Kind+"/"+fs] {
+				mv.refuse("%s %s mounts file share %s, which is not in the move: name it too", o.words(), name, fs)
 			}
 		}
+	}
+	if err := mv.checkShares(ctx); err != nil {
+		return err
 	}
 	vms, err := mv.decodeAll(ctx, registry.VirtualMachine)
 	if err != nil {
@@ -719,6 +824,16 @@ func (mv *move) check(ctx context.Context) error {
 			return err
 		}
 	}
+	for _, sh := range mv.shares {
+		// Its server, which its controller makes in the target if it has
+		// none yet, takes its name there either way.
+		if err := mv.checkFree(ctx, registry.FileShare, sh.name()); err != nil {
+			return err
+		}
+		if err := mv.checkFree(ctx, registry.Machine, shareServerName(sh.name())); err != nil {
+			return err
+		}
+	}
 	for _, ep := range mv.endpoints {
 		name := ep.GetMetadata().GetName()
 		// Moved, it would take its hostname in the target for good, as it
@@ -770,8 +885,56 @@ func (mv *move) checkPortEndpoints(ctx context.Context, container string, ports 
 	return nil
 }
 
-// checkVMVolumes refuses a VM using a disk the move leaves out, or a file
-// share.
+// checkShares refuses a moved share being deleted, or declared by a
+// container, virtual machine or machine the move leaves out, one being
+// deleted too: each would be left mounting a share of another project. A
+// share has no stop of its own; every machine mounting it moves, and so is
+// stopped.
+func (mv *move) checkShares(ctx context.Context) error {
+	for _, sh := range mv.shares {
+		name := sh.name()
+		if sh.fs.GetMetadata().GetDeleteTime() != nil {
+			mv.refuse("file share %s is being deleted", name)
+		}
+		declarers, err := mv.s.declarersOf(ctx, mv.from(), name)
+		if err != nil {
+			return err
+		}
+		for _, d := range declarers {
+			kind := registry.Machine.Kind
+			switch d.kind {
+			case kindWords(registry.VirtualMachine.Kind):
+				kind = registry.VirtualMachine.Kind
+			case kindWords(registry.Container.Kind):
+				kind = registry.Container.Kind
+			}
+			if mv.in[kind+"/"+d.name] {
+				continue
+			}
+			if kind == registry.Machine.Kind {
+				// Whoever owns it: a machine left by a VM being deleted, or one
+				// its owner no longer declares the share on but its controller
+				// has not rewritten yet, mounts it all the same.
+				mv.refuse("file share %s is declared by machine %s, which does not move: wait until its owner has let the share go", name, d.name)
+				continue
+			}
+			mv.refuse("file share %s is mounted by %s, which is not in the move: name it too, or take the share off it", name, d)
+		}
+		// One in the target declaring a share of the name waits for it, and
+		// would mount the moved one on arrival: its server would export the
+		// share to it.
+		there, err := mv.s.declarersOf(ctx, mv.to(), name)
+		if err != nil {
+			return err
+		}
+		for _, d := range there {
+			mv.refuse("%s in project %s declares file share %s, and would mount the moved one: take the share off it, or delete it, first", d, mv.to(), name)
+		}
+	}
+	return nil
+}
+
+// checkVMVolumes refuses a VM using a disk the move leaves out.
 func (mv *move) checkVMVolumes(ctx context.Context, vm *computev1alpha1.VirtualMachine) error {
 	name := vm.GetMetadata().GetName()
 	for _, d := range vmDisks(vm) {
@@ -787,9 +950,6 @@ func (mv *move) checkVMVolumes(ctx context.Context, vm *computev1alpha1.VirtualM
 		if obj != nil || d != rootDiskName(name) || vm.GetSpec().GetRootDisk().GetFromImage() == nil {
 			mv.refuse("virtual machine %s uses disk %s, which is not in the move: name it too", name, d)
 		}
-	}
-	for _, fs := range vm.GetSpec().GetFileShares() {
-		mv.refuse("virtual machine %s mounts file share %s: virtual machines with file shares cannot be moved yet", name, fs.GetName())
 	}
 	return nil
 }
@@ -944,6 +1104,125 @@ func (mv *move) landing(ctx context.Context) error {
 		name, iface, _ := strings.Cut(rest, "/")
 		return invalid("interfaces: %s %s has no interface %s", kindWords(kind), name, iface)
 	}
+	return mv.landShares(ctx)
+}
+
+// landShares sets the network of the target each moved share's networks
+// land on: the one the request names for it, "default" if none; and the
+// network each moved machine mounts each share from there: the one its
+// interface on the network it mounts the share from in the source lands on,
+// which must be one the share lands on. The move is written past
+// admission, so this holds what admission holds of a share's networks
+// (validateFileShare) and of where a machine mounts one from
+// (settleNetwork).
+func (mv *move) landShares(ctx context.Context) error {
+	byName := map[string]*movedShare{}
+	for _, sh := range mv.shares {
+		byName[sh.name()] = sh
+	}
+	asked := map[string]string{}
+	for i, sn := range mv.req.GetFileShareNetworks() {
+		sh := byName[sn.GetFileShare()]
+		if sh == nil {
+			// It does not exist, and is refused as such.
+			continue
+		}
+		if !slices.Contains(sh.networks(), sn.GetNetwork()) {
+			return invalid("file_share_networks[%d]: file share %s is not on network %s; it is on %s",
+				i, sn.GetFileShare(), sn.GetNetwork(), strings.Join(sh.networks(), ", "))
+		}
+		asked[sn.GetFileShare()+"/"+sn.GetNetwork()] = cmp.Or(sn.GetTargetNetwork(), computeapi.DefaultNetwork)
+	}
+	for _, sh := range mv.shares {
+		name := sh.name()
+		sh.landed = map[string]string{}
+		from := map[string]string{} // the source's network by the target's it lands on
+		twice := false
+		for _, n := range sh.networks() {
+			t := cmp.Or(asked[name+"/"+n], computeapi.DefaultNetwork)
+			sh.landed[n] = t
+			if other, taken := from[t]; taken {
+				twice = true
+				mv.refuse("file share %s: its networks %s and %s would both land on network %s of project %s: name another network for one of them in file_share_networks",
+					name, other, n, t, mv.to())
+				continue
+			}
+			from[t] = n
+			obj, err := mv.s.get(ctx, registry.Network, resource.Key{Project: mv.to(), Name: t})
+			if err != nil {
+				return err
+			}
+			if net, ok := obj.(*networkv1alpha1.Network); !ok || net.GetMetadata().GetDeleteTime() != nil {
+				mv.refuse("file share %s: network %s of project %s, where its network %s would land, does not exist or is being deleted: make it, or name another in file_share_networks",
+					name, t, mv.to(), n)
+			}
+		}
+		for _, nic := range sh.server.GetSpec().GetInterfaces() {
+			if _, on := sh.landed[nic.GetNetwork()]; !on {
+				mv.refuse("file share %s: its server is still on network %s, which the share has left: wait until its server has left it too",
+					name, nic.GetNetwork())
+			}
+		}
+		if twice {
+			continue
+		}
+		targets := sh.targets()
+		if err := mv.s.checkShareRanges(ctx, mv.to(), name, targets, targets, nil); err != nil {
+			mv.refuse("%v, in project %s", err, mv.to())
+		}
+	}
+	for _, o := range mv.owners {
+		// Its interfaces in the source, and as they land in the target, each
+		// by name.
+		had := o.machine.GetSpec().GetInterfaces()
+		if o.machine == nil {
+			had = machineInterfaces(o.interfaces())
+		}
+		landed := machineInterfaces(o.nics)
+		o.mounts = map[string]shareMount{}
+		for _, name := range o.shares() {
+			sh := byName[name]
+			if sh == nil {
+				// Not in the move, and refused as such.
+				continue
+			}
+			var m shareMount
+			if f := declaredShare(o.machine.GetSpec(), name); f != nil {
+				m.from = f.GetNetwork()
+			}
+			if m.from == "" {
+				m.from = mountNetwork(machineNetworks(&computev1alpha1.MachineSpec{Interfaces: had}), sh.networks())
+			}
+			iface := ""
+			for _, nic := range had {
+				if nic.GetNetwork() == m.from {
+					iface = nic.GetName()
+				}
+			}
+			for _, nic := range landed {
+				if iface != "" && nic.GetName() == iface {
+					m.to = nic.GetNetwork()
+				}
+			}
+			o.mounts[name] = m
+			switch {
+			case m.from == "":
+				mv.refuse("%s %s declares file share %s, and is on none of its networks (%s) in project %s, so mounts it from none: give it an interface on one of them, or take the share off it, first",
+					o.words(), o.name(), name, strings.Join(sh.networks(), ", "), mv.from())
+			case iface == "":
+				mv.refuse("%s %s mounts file share %s from network %s, which none of its machine's interfaces is on: wait until its controller has rewritten its machine",
+					o.words(), o.name(), name, m.from)
+			case m.to == "":
+				mv.refuse("%s %s mounts file share %s from network %s over its machine's %s, an interface its spec no longer asks for: wait until its controller has rewritten its machine",
+					o.words(), o.name(), name, m.from, iface)
+			case !slices.Contains(sh.targets(), m.to):
+				mv.refuse("%s %s mounts file share %s from network %s over %s, which lands on network %s of project %s, where the share does not land (it lands on %s): "+
+					"give file_share_networks an entry landing network %s of file share %s on %s, or interfaces one landing %s of %s %s on one of %s",
+					o.words(), o.name(), name, m.from, iface, m.to, mv.to(), strings.Join(sh.targets(), ", "),
+					m.from, name, m.to, iface, o.words(), o.name(), strings.Join(sh.targets(), ", "))
+			}
+		}
+	}
 	return nil
 }
 
@@ -954,6 +1233,12 @@ func (mv *move) write(ctx context.Context) error {
 		moved := proto.Clone(d).(*storagev1alpha1.Disk)
 		mv.retarget(moved.GetMetadata())
 		if err := mv.moveObject(ctx, registry.Disk, d, moved); err != nil {
+			return err
+		}
+	}
+	// Before the machines mounting them, which are told their new addresses.
+	for _, sh := range mv.shares {
+		if err := mv.writeShare(ctx, sh); err != nil {
 			return err
 		}
 	}
@@ -1015,6 +1300,7 @@ func (mv *move) writeOwner(ctx context.Context, o *movedMachine) error {
 			return err
 		}
 	}
+	mv.changeMounts(o)
 	if ts := o.container().GetSpec().GetTailscale(); ts != nil {
 		host := machineTailscale(name, ts).GetHostname()
 		mv.change(o.r.Kind, name, "tailnet node", host, host,
@@ -1039,19 +1325,16 @@ func (mv *move) writeMachine(ctx context.Context, o *movedMachine) error {
 	for _, nic := range landed {
 		old := had[nic.GetName()]
 		nic.Ipv6 = old.GetIpv6()
-		addr, err := mv.s.freeAddress(ctx, mv.to(), nic.GetNetwork())
-		var b *blocked
-		if errors.As(err, &b) {
-			mv.refuse("%s %s, %s: %s in project %s", o.words(), name, nic.GetName(), b.message, mv.to())
-			continue
-		}
-		if err != nil {
-			return err
-		}
 		// One interface to a network, so no two of the machine draw from
 		// one; an earlier machine of the move is written, so freeAddress
 		// sees what it drew.
-		nic.Ipv4 = addr
+		if ok, err := mv.drawAddress(ctx, o.words()+" "+name, nic); err != nil || !ok {
+			if err != nil {
+				return err
+			}
+			continue
+		}
+		addr := nic.GetIpv4()
 		mv.change(o.r.Kind, name, "network of "+nic.GetName(), mv.from()+"/"+old.GetNetwork(), mv.to()+"/"+nic.GetNetwork(), "")
 		mv.change(o.r.Kind, name, "security groups of "+nic.GetName(),
 			strings.Join(old.GetSecurityGroups(), ", "), strings.Join(nic.GetSecurityGroups(), ", "),
@@ -1066,7 +1349,110 @@ func (mv *move) writeMachine(ctx context.Context, o *movedMachine) error {
 		}
 	}
 	moved.Spec.Interfaces = landed
+	// It mounts each share from the network it lands on, which the share
+	// lands on too (landShares).
+	for _, f := range moved.GetSpec().GetFileShares() {
+		if to := o.mounts[f.GetFileShare()].to; to != "" {
+			f.Network = to
+		}
+	}
 	return mv.moveObject(ctx, registry.Machine, m, moved)
+}
+
+// drawAddress gives nic, an interface of a machine as it lands in the
+// target, the lowest IPv4 address of its network there that no machine
+// holds, one the move has written already included. A network with none
+// left refuses the move, naming the machine as what, and answers false.
+func (mv *move) drawAddress(ctx context.Context, what string, nic *computev1alpha1.MachineInterface) (bool, error) {
+	addr, err := mv.s.freeAddress(ctx, mv.to(), nic.GetNetwork())
+	var b *blocked
+	if errors.As(err, &b) {
+		mv.refuse("%s, %s: %s in project %s", what, nic.GetName(), b.message, mv.to())
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	nic.Ipv4 = addr
+	return true, nil
+}
+
+// writeShare moves sh's server, each interface onto the network of the
+// target its network lands on, with an address drawn there, and then sh,
+// on those networks, its status giving the server's new addresses. Its
+// node is kept, with its volume there. The node serves a share's server
+// only for a share of its project that owns it, so both move in this one
+// write; it boots the server again on its new networks at its next
+// converge.
+func (mv *move) writeShare(ctx context.Context, sh *movedShare) error {
+	name := sh.name()
+	sh.was, sh.now = map[string]string{}, map[string]string{}
+	var server *computev1alpha1.Machine
+	if m := sh.server; m != nil {
+		server = proto.Clone(m).(*computev1alpha1.Machine)
+		mv.retarget(server.GetMetadata())
+		for _, nic := range server.GetSpec().GetInterfaces() {
+			if p, err := netip.ParsePrefix(nic.GetIpv4()); err == nil {
+				sh.was[nic.GetNetwork()] = p.Addr().String()
+			}
+			// Its networks land on as many of the target's (landShares).
+			nic.Network = sh.landed[nic.GetNetwork()]
+			if ok, err := mv.drawAddress(ctx, "file share "+name+"'s server", nic); err != nil || !ok {
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			if p, err := netip.ParsePrefix(nic.GetIpv4()); err == nil {
+				sh.now[nic.GetNetwork()] = p.Addr().String()
+			}
+		}
+		if err := mv.moveObject(ctx, registry.Machine, m, server); err != nil {
+			return err
+		}
+	}
+	moved := proto.Clone(sh.fs).(*storagev1alpha1.FileShare)
+	mv.retarget(moved.GetMetadata())
+	if targets := sh.targets(); len(sh.fs.GetSpec().GetNetworks()) > 0 || !slices.Equal(targets, []string{computeapi.DefaultNetwork}) {
+		moved.Spec.Networks = targets
+	}
+	if moved.Status != nil {
+		moved.Status.Addresses = shareAddresses(moved, server)
+	}
+	if err := mv.moveObject(ctx, registry.FileShare, sh.fs, moved); err != nil {
+		return err
+	}
+	for _, n := range sh.networks() {
+		to := sh.landed[n]
+		mv.change(registry.FileShare.Kind, name, "network "+n, mv.from()+"/"+n, mv.to()+"/"+to, "")
+		if sh.server == nil {
+			continue
+		}
+		mv.change(registry.FileShare.Kind, name, "server address on network "+n, sh.was[n], sh.now[to],
+			"Its server gets an address on network "+to+" of project "+mv.to()+", and boots again there; the volume and what it holds are kept. "+
+				"Each machine that mounts it mounts the new address.")
+	}
+	return nil
+}
+
+// changeMounts says, for each share o mounts, the address it mounts it at
+// before and after the move: a container is given the new one at its next
+// start; a VM's guest mounts the share by address, so its fstab names the
+// old one until the user changes it there.
+func (mv *move) changeMounts(o *movedMachine) {
+	for _, sh := range mv.shares {
+		m, ok := o.mounts[sh.name()]
+		if !ok || sh.server == nil {
+			continue
+		}
+		was, now := sh.was[m.from]+":/", sh.now[m.to]+":/"
+		note := "The container mounts the new address at its next start."
+		if o.vm() != nil {
+			note = "The guest mounts the share by address, and the platform cannot change the guest: change its fstab by hand from " +
+				was + " to " + now + ", or the share is not mounted at its next start."
+		}
+		mv.change(o.r.Kind, o.name(), "mount of file share "+sh.name(), was, now, note)
+	}
 }
 
 // writeEndpoint moves ep, an endpoint of a moved container's public port:

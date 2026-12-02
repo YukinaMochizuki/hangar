@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/tenancy/v1alpha1/move.proto.
  */
 export const file_hangar_tenancy_v1alpha1_move: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9tb3ZlLnByb3RvEhdoYW5nYXIudGVuYW5jeS52MWFscGhhMSLXAQoLTW92ZVJlcXVlc3QSFgoOc291cmNlX3Byb2plY3QYASABKAkSFgoOdGFyZ2V0X3Byb2plY3QYAiABKAkSNAoHb2JqZWN0cxgDIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSOgoKaW50ZXJmYWNlcxgEIAMoCzImLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVJbnRlcmZhY2USFQoNdmFsaWRhdGVfb25seRgFIAEoCBIPCgdwcmV2aWV3GAYgASgJIigKCk1vdmVPYmplY3QSDAoEa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJIoIBCg1Nb3ZlSW50ZXJmYWNlEjQKB21hY2hpbmUYASABKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EhEKCWludGVyZmFjZRgCIAEoCRIPCgduZXR3b3JrGAMgASgJEhcKD3NlY3VyaXR5X2dyb3VwcxgEIAMoCSKdAQoMTW92ZVJlc3BvbnNlEjQKB29iamVjdHMYASADKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EjQKB2NoYW5nZXMYAiADKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlQ2hhbmdlEhAKCHJlZnVzYWxzGAMgAygJEg8KB3ByZXZpZXcYBCABKAkigwEKCk1vdmVDaGFuZ2USMwoGb2JqZWN0GAEgASgLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBIMCgR3aGF0GAIgASgJEhEKCW9sZF92YWx1ZRgDIAEoCRIRCgluZXdfdmFsdWUYBCABKAkSDAoEbm90ZRgFIAEoCTJiCgtNb3ZlU2VydmljZRJTCgRNb3ZlEiQuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZVJlcXVlc3QaJS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlUmVzcG9uc2VC+AEKG2NvbS5oYW5nYXIudGVuYW5jeS52MWFscGhhMUIJTW92ZVByb3RvUAFaUGdpdGh1Yi5jb20vWXVraW5hTW9jaGl6dWtpL2hhbmdhci9nZW4vZ28vaGFuZ2FyL3RlbmFuY3kvdjFhbHBoYTE7dGVuYW5jeXYxYWxwaGExogIDSFRYqgIXSGFuZ2FyLlRlbmFuY3kuVjFhbHBoYTHKAhdIYW5nYXJcVGVuYW5jeVxWMWFscGhhMeICI0hhbmdhclxUZW5hbmN5XFYxYWxwaGExXEdQQk1ldGFkYXRh6gIZSGFuZ2FyOjpUZW5hbmN5OjpWMWFscGhhMWIGcHJvdG8z");
+  fileDesc("CiJoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9tb3ZlLnByb3RvEhdoYW5nYXIudGVuYW5jeS52MWFscGhhMSKjAgoLTW92ZVJlcXVlc3QSFgoOc291cmNlX3Byb2plY3QYASABKAkSFgoOdGFyZ2V0X3Byb2plY3QYAiABKAkSNAoHb2JqZWN0cxgDIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSOgoKaW50ZXJmYWNlcxgEIAMoCzImLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVJbnRlcmZhY2USFQoNdmFsaWRhdGVfb25seRgFIAEoCBIPCgdwcmV2aWV3GAYgASgJEkoKE2ZpbGVfc2hhcmVfbmV0d29ya3MYByADKAsyLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlRmlsZVNoYXJlTmV0d29yayIoCgpNb3ZlT2JqZWN0EgwKBGtpbmQYASABKAkSDAoEbmFtZRgCIAEoCSKCAQoNTW92ZUludGVyZmFjZRI0CgdtYWNoaW5lGAEgASgLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBIRCglpbnRlcmZhY2UYAiABKAkSDwoHbmV0d29yaxgDIAEoCRIXCg9zZWN1cml0eV9ncm91cHMYBCADKAkiUwoUTW92ZUZpbGVTaGFyZU5ldHdvcmsSEgoKZmlsZV9zaGFyZRgBIAEoCRIPCgduZXR3b3JrGAIgASgJEhYKDnRhcmdldF9uZXR3b3JrGAMgASgJIp0BCgxNb3ZlUmVzcG9uc2USNAoHb2JqZWN0cxgBIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSNAoHY2hhbmdlcxgCIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVDaGFuZ2USEAoIcmVmdXNhbHMYAyADKAkSDwoHcHJldmlldxgEIAEoCSKDAQoKTW92ZUNoYW5nZRIzCgZvYmplY3QYASABKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EgwKBHdoYXQYAiABKAkSEQoJb2xkX3ZhbHVlGAMgASgJEhEKCW5ld192YWx1ZRgEIAEoCRIMCgRub3RlGAUgASgJMmIKC01vdmVTZXJ2aWNlElMKBE1vdmUSJC5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlUmVxdWVzdBolLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVSZXNwb25zZUL4AQobY29tLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExQglNb3ZlUHJvdG9QAVpQZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvdGVuYW5jeS92MWFscGhhMTt0ZW5hbmN5djFhbHBoYTGiAgNIVFiqAhdIYW5nYXIuVGVuYW5jeS5WMWFscGhhMcoCF0hhbmdhclxUZW5hbmN5XFYxYWxwaGEx4gIjSGFuZ2FyXFRlbmFuY3lcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhlIYW5nYXI6OlRlbmFuY3k6OlYxYWxwaGExYgZwcm90bzM");
 
 /**
  * @generated from message hangar.tenancy.v1alpha1.MoveRequest
@@ -29,9 +29,11 @@ export type MoveRequest = Message<"hangar.tenancy.v1alpha1.MoveRequest"> & {
   targetProject: string;
 
   /**
-   * What to move: VirtualMachines, Containers and Disks. A VM's Machine and
-   * the root disk made for it, and a Container's Machine and the
-   * PublicEndpoints of its public ports, move with it without being named.
+   * What to move: VirtualMachines, Containers, Disks and FileShares. A VM's
+   * Machine and the root disk made for it, a Container's Machine and the
+   * PublicEndpoints of its public ports, and a FileShare's server Machine
+   * move with it without being named. A FileShare moves with every machine
+   * that declares it, and a machine with every FileShare it declares.
    * The Secrets a Container names (image_pull_secrets, tailscale) are
    * copied to the target, not moved; one the target has of the same name
    * is used if it has the same type and data, and refuses the move if not.
@@ -64,6 +66,17 @@ export type MoveRequest = Message<"hangar.tenancy.v1alpha1.MoveRequest"> & {
    * @generated from field: string preview = 6;
    */
   preview: string;
+
+  /**
+   * Where each network of a moved FileShare lands in the target: its server
+   * gets an address there. A network not listed lands on the target's
+   * network "default". Each machine that mounts the share mounts it from
+   * the network its own interface lands on, which must be one the share
+   * lands on.
+   *
+   * @generated from field: repeated hangar.tenancy.v1alpha1.MoveFileShareNetwork file_share_networks = 7;
+   */
+  fileShareNetworks: MoveFileShareNetwork[];
 };
 
 /**
@@ -80,8 +93,8 @@ export const MoveRequestSchema: GenMessage<MoveRequest> = /*@__PURE__*/
  */
 export type MoveObject = Message<"hangar.tenancy.v1alpha1.MoveObject"> & {
   /**
-   * "VirtualMachine", "Container", "Disk", or, in a change, "Machine",
-   * "PublicEndpoint" or "Secret".
+   * "VirtualMachine", "Container", "Disk", "FileShare", or, in a change,
+   * "Machine", "PublicEndpoint" or "Secret".
    *
    * @generated from field: string kind = 1;
    */
@@ -141,6 +154,39 @@ export const MoveInterfaceSchema: GenMessage<MoveInterface> = /*@__PURE__*/
   messageDesc(file_hangar_tenancy_v1alpha1_move, 2);
 
 /**
+ * @generated from message hangar.tenancy.v1alpha1.MoveFileShareNetwork
+ */
+export type MoveFileShareNetwork = Message<"hangar.tenancy.v1alpha1.MoveFileShareNetwork"> & {
+  /**
+   * A FileShare this move names.
+   *
+   * @generated from field: string file_share = 1;
+   */
+  fileShare: string;
+
+  /**
+   * A network the share is on in the source project.
+   *
+   * @generated from field: string network = 2;
+   */
+  network: string;
+
+  /**
+   * A network of the target project; "default" when empty.
+   *
+   * @generated from field: string target_network = 3;
+   */
+  targetNetwork: string;
+};
+
+/**
+ * Describes the message hangar.tenancy.v1alpha1.MoveFileShareNetwork.
+ * Use `create(MoveFileShareNetworkSchema)` to create a new message.
+ */
+export const MoveFileShareNetworkSchema: GenMessage<MoveFileShareNetwork> = /*@__PURE__*/
+  messageDesc(file_hangar_tenancy_v1alpha1_move, 3);
+
+/**
  * @generated from message hangar.tenancy.v1alpha1.MoveResponse
  */
 export type MoveResponse = Message<"hangar.tenancy.v1alpha1.MoveResponse"> & {
@@ -182,7 +228,7 @@ export type MoveResponse = Message<"hangar.tenancy.v1alpha1.MoveResponse"> & {
  * Use `create(MoveResponseSchema)` to create a new message.
  */
 export const MoveResponseSchema: GenMessage<MoveResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_move, 3);
+  messageDesc(file_hangar_tenancy_v1alpha1_move, 4);
 
 /**
  * @generated from message hangar.tenancy.v1alpha1.MoveChange
@@ -227,7 +273,7 @@ export type MoveChange = Message<"hangar.tenancy.v1alpha1.MoveChange"> & {
  * Use `create(MoveChangeSchema)` to create a new message.
  */
 export const MoveChangeSchema: GenMessage<MoveChange> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_move, 4);
+  messageDesc(file_hangar_tenancy_v1alpha1_move, 5);
 
 /**
  * MoveService moves objects from one project to another of the same tenant,
