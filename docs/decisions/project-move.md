@@ -1,6 +1,9 @@
 # Moving resources between projects of one tenant
 
-Status: proposed, 2026-12.
+Status: accepted, 2026-12. Built: VirtualMachines and Disks move (#296,
+#300, #301, and the change that served MoveService without
+`--enable-project-move`). Containers, FileShares, dependents and
+`hangar move` with the console are not built yet.
 
 ## Context
 
@@ -269,6 +272,16 @@ a moved object's data without anything telling its author to check.
 
 ## Rollout
 
-- **MoveService is served only with `--enable-project-move`** until the
-  garbage collector and the node agent handle MOVED: before then, a move
-  can delete what it moved, as "Context" says. The flag goes once they do.
+- MoveService was served only with `--enable-project-move` until the
+  garbage collector and the node agent handled MOVED: before then, a move
+  could delete what it moved, as "Context" says. The flag went once they
+  did: every apiserver serves MoveService. What shows a move deletes
+  nothing it moved is #300's tests against the paging hazard: the store's
+  Snapshot contract (`internal/store/storetest`, `Snapshot` and
+  `ListSnapshot`), and `TestASweepKeepsWhatMovesWhileItReads` and
+  `TestASweepKeepsTheBaseOfADiskStillToBeMade` (`internal/node`).
+  `TestAStoppedVMMovesToAnotherProject` (`test/testbed/flow`) is the smoke
+  test on a real host: a stopped VM with a TPM and a second Disk, moved,
+  keeps its volumes and TPM state over the agent's sweeps, leaves its old
+  project's network, and boots in its new project with both disks' data
+  and its TPM's, at the addresses and names the preview said.

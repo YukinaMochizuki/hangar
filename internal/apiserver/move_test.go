@@ -28,15 +28,12 @@ const (
 	movedIPv6 = "2001:db8:0:1::5/128"
 )
 
-// moving starts a server serving MoveService with a keyring, and a second
-// project of tenant acme, "ops", with its default network, where a machine
-// already holds 10.0.0.2.
+// moving starts a server with a keyring, and a second project of tenant
+// acme, "ops", with its default network, where a machine already holds
+// 10.0.0.2.
 func moving(t *testing.T) (s *Server, system, user context.Context) {
 	t.Helper()
-	s, system, user = runningWith(t, func(c *Config) {
-		withSecrets(keyring(t, secrets.NewKEK("k1")), nil)(c)
-		c.ProjectMove = true
-	})
+	s, system, user = runningWith(t, withSecrets(keyring(t, secrets.NewKEK("k1")), nil))
 	project(t, s, user, "ops")
 	if _, err := s.backend(registry.Network).Apply(system, &networkv1alpha1.Network{
 		Metadata: &metav1.ObjectMeta{Project: "ops", Name: computeapi.DefaultNetwork},
