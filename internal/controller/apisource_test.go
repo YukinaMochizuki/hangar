@@ -20,6 +20,7 @@ import (
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
+	"github.com/YukinaMochizuki/hangar/internal/apimachinery/object"
 	"github.com/YukinaMochizuki/hangar/internal/apiserver/apiservertest"
 	"github.com/YukinaMochizuki/hangar/internal/client"
 	"github.com/YukinaMochizuki/hangar/internal/controller"
@@ -117,6 +118,100 @@ func TestAPISourceFollowsTheAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	testutil.Eventually(t, "a deleted role binding reconciled", func() bool { return r.count(binding) == 2 })
+}
+
+// TestAPISourceFollowsAMove: a controller following the API, as the node
+// agent, asks for moves and reconciles a moved object at its new key and at
+// the one it left, where it is gone; a Map reads the project it left from
+// the key, as the event's previous_project gives it.
+func TestAPISourceFollowsAMove(t *testing.T) {
+	env := apiservertest.Start(t, nil)
+	env.Setup()
+	root := env.As(apiservertest.Root)
+	ctx := t.Context()
+	if _, err := root.Apply(ctx, registry.Project, &tenancyv1alpha1.Project{
+		Metadata: &metav1.ObjectMeta{Name: "prod"}, Spec: &tenancyv1alpha1.ProjectSpec{Tenant: apiservertest.Tenant},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Apply(ctx, registry.Container, container("api")); err != nil {
+		t.Fatal(err)
+	}
+	r := &seen{keys: map[controller.Key]int{}}
+	c := &controller.Controller{
+		Name: "t", Source: controller.APISource{Client: env.AsNode()}, Reconciler: r,
+		Watches: []controller.Watch{{Kind: registry.Container.Kind, Map: controller.Self}},
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- c.Run(runCtx) }()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	from := controller.Key{Project: apiservertest.Project, Name: "api"}
+	to := controller.Key{Project: "prod", Name: "api"}
+	testutil.Eventually(t, "the container reconciled", func() bool { return r.count(from) >= 1 })
+	// The apiserver's own writes to the container come before the move.
+	env.WaitSettled()
+	testutil.Eventually(t, "the controller caught up", func() bool { return c.Status().InFlight == 0 })
+	before := r.count(from)
+	// The client says what moved, and from where.
+	watchCtx, stopWatch := context.WithCancel(ctx)
+	defer stopWatch()
+	// From the revision before the move, so the watch cannot open after it.
+	since, err := env.Store.Revision(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := make(chan client.Event, 1)
+	go func() {
+		_ = env.AsNode().Watch(watchCtx, registry.Container, client.ListOptions{Moves: true}, since, func(ev client.Event) error {
+			if ev.Type == metav1.EventType_EVENT_TYPE_MOVED {
+				moved <- ev
+				return io.EOF
+			}
+			return nil
+		})
+	}()
+
+	err = env.Store.Txn(ctx, func(tx store.Tx) error {
+		k := store.Key{Kind: registry.Container.Kind, Project: from.Project, Name: from.Name}
+		o, err := tx.Get(ctx, k)
+		if err != nil {
+			return err
+		}
+		var ct computev1alpha1.Container
+		if err := proto.Unmarshal(o.Data, &ct); err != nil {
+			return err
+		}
+		ct.GetMetadata().Project = to.Project
+		data, err := proto.Marshal(&ct)
+		if err != nil {
+			return err
+		}
+		next := k
+		next.Project = to.Project
+		_, err = tx.Move(ctx, k, next, data, o.Revision)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, "both keys reconciled", func() bool {
+		return r.count(to) >= 1 && r.count(from) > before
+	})
+	if n := r.count(controller.Key{Name: "api"}); n != 0 {
+		t.Errorf("a key with no project was reconciled %d times: the move's old key lost its project", n)
+	}
+	select {
+	case ev := <-moved:
+		if ev.PreviousProject != from.Project || object.Meta(ev.Object).GetProject() != to.Project {
+			t.Errorf("the client's MOVED: %s to %s, want %s to %s", ev.PreviousProject, object.Meta(ev.Object).GetProject(), from.Project, to.Project)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the client's watch with moves never saw MOVED")
+	}
 }
 
 // TestAPISourceFollowsPastOtherKinds: a controller following kinds through

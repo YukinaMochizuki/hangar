@@ -58,6 +58,9 @@ type ListOptions struct {
 	LabelSelector string
 	PageSize      int32
 	PageToken     string
+	// Moves asks a watch of a project-scoped kind for EVENT_TYPE_MOVED, in
+	// place of DELETED and ADDED, when an object moves to another project.
+	Moves bool
 }
 
 // ListResult is one page of objects.
@@ -72,6 +75,8 @@ type Event struct {
 	Type     metav1.EventType
 	Object   proto.Message
 	Revision int64
+	// PreviousProject is the project a MOVED object left.
+	PreviousProject string
 }
 
 // ApplyResult is the stored object after an apply.
@@ -323,6 +328,7 @@ func (c *Client) Watch(ctx context.Context, r registry.Resource, opts ListOption
 	fields := map[string]any{"label_selector": opts.LabelSelector, "since_revision": since}
 	if r.ProjectScoped() {
 		fields["project"] = opts.Project
+		fields["moves"] = opts.Moves
 	}
 	req, err := request(md, fields)
 	if err != nil {
@@ -340,6 +346,9 @@ func (c *Client) Watch(ctx context.Context, r registry.Resource, opts ListOption
 		ev := Event{
 			Type:     metav1.EventType(msg.Get(out.ByName("type")).Enum()),
 			Revision: msg.Get(out.ByName("revision")).Int(),
+		}
+		if f := out.ByName("previous_project"); f != nil {
+			ev.PreviousProject = msg.Get(f).String()
 		}
 		if msg.Has(objField) {
 			if ev.Object, err = object(r, msg.Get(objField).Message()); err != nil {

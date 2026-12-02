@@ -24,12 +24,14 @@ type Credential struct {
 }
 
 type Event struct {
-	Revision int64
-	Type     int64
-	Kind     string
-	Project  string
-	Name     string
-	Data     []byte
+	Revision    int64
+	Type        int64
+	Kind        string
+	Project     string
+	Name        string
+	Data        []byte
+	FromProject string
+	FromData    []byte
 }
 
 type Meta struct {

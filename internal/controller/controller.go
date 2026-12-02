@@ -278,6 +278,17 @@ func (c *Controller) follow(ctx context.Context, q *queue, since int64) error {
 		}
 		if w, ok := byKind[ev.Object.Kind]; ok {
 			q.addAll(w.Map(ctx, ev.Object))
+			if ev.Type == store.EventMoved {
+				// The old key is looked at too, and found gone: a move is
+				// never a deletion, so whatever it maps to has nothing to undo
+				// (docs/decisions/project-move.md).
+				left := ev.Object
+				left.Key = ev.From
+				if ev.FromData != nil {
+					left.Data = ev.FromData
+				}
+				q.addAll(w.Map(ctx, left))
+			}
 		}
 		return nil
 	})

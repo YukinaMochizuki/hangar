@@ -34,18 +34,23 @@ type ListResult struct {
 }
 
 // WatchOptions selects the events a Watch delivers, starting after
-// SinceRevision.
+// SinceRevision. With Moves, an object moved to another project is one
+// EVENT_TYPE_MOVED; without it, DELETED in the old project and ADDED in the
+// new one.
 type WatchOptions struct {
 	Project       string
 	LabelSelector string
 	SinceRevision int64
+	Moves         bool
 }
 
-// Event is one watch event. Object is nil for bookmarks.
+// Event is one watch event. Object is nil for bookmarks. PreviousProject is
+// the project a MOVED object left.
 type Event struct {
-	Type     metav1.EventType
-	Object   proto.Message
-	Revision int64
+	Type            metav1.EventType
+	Object          proto.Message
+	Revision        int64
+	PreviousProject string
 }
 
 // ApplyResult is the stored object after an apply.

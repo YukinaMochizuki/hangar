@@ -343,6 +343,30 @@ func (t *txn) Delete(ctx context.Context, key store.Key, expected int64) (store.
 	return last, rev, err
 }
 
+func (t *txn) Move(ctx context.Context, from, to store.Key, data []byte, expected int64) (int64, error) {
+	if from.Kind != to.Kind || from.Name != to.Name || from.Project == to.Project {
+		return 0, fmt.Errorf("move %v to %v: a move changes the project alone", from, to)
+	}
+	data = nonNil(data)
+	return t.write(ctx, func(q *db.Queries, rev int64) (store.Event, error) {
+		cur, err := current(ctx, q, from, expected)
+		if err != nil {
+			return store.Event{}, err
+		}
+		if _, err := q.GetObject(ctx, getParams(to)); err == nil {
+			return store.Event{}, store.ErrExists
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return store.Event{}, err
+		}
+		err = q.MoveObject(ctx, db.MoveObjectParams{
+			ToProject: to.Project, Revision: rev, Data: data, Kind: from.Kind, FromProject: from.Project, Name: from.Name,
+		})
+		return store.Event{
+			Type: store.EventMoved, Object: store.Object{Key: to, Data: data, Revision: rev}, From: from, FromData: nonNil(cur.Data),
+		}, err
+	})
+}
+
 // current reads the object an update or delete applies to and checks the
 // expected revision.
 func current(ctx context.Context, q *db.Queries, key store.Key, expected int64) (store.Object, error) {
@@ -379,6 +403,7 @@ func (t *txn) write(ctx context.Context, fn func(q *db.Queries, rev int64) (stor
 	if err := t.q.InsertEvent(ctx, db.InsertEventParams{
 		Revision: rev, Type: int64(ev.Type),
 		Kind: ev.Object.Kind, Project: ev.Object.Project, Name: ev.Object.Name, Data: ev.Object.Data,
+		FromProject: ev.From.Project, FromData: ev.FromData,
 	}); err != nil {
 		t.broken = err
 		return 0, err
@@ -568,7 +593,7 @@ func (s *Store) live(ctx context.Context, opts store.WatchOptions, sub *subscrib
 				return true, nil
 			}
 			*last = ev.Revision
-			if matches(opts, ev.Object.Key) {
+			if matches(opts, ev) {
 				if err := send(ev); err != nil {
 					return false, err
 				}
@@ -577,8 +602,13 @@ func (s *Store) live(ctx context.Context, opts store.WatchOptions, sub *subscrib
 	}
 }
 
-func matches(opts store.WatchOptions, key store.Key) bool {
-	return (opts.Kind == "" || opts.Kind == key.Kind) && (opts.Project == "" || opts.Project == key.Project)
+func matches(opts store.WatchOptions, ev store.Event) bool {
+	key := ev.Object.Key
+	if opts.Kind != "" && opts.Kind != key.Kind {
+		return false
+	}
+	return opts.Project == "" || opts.Project == key.Project ||
+		(ev.Type == store.EventMoved && opts.Project == ev.From.Project)
 }
 
 // nonNil turns nil into an empty slice: the driver stores nil as NULL, an
@@ -600,9 +630,14 @@ func objectFromRow(r db.Object) store.Object {
 }
 
 func eventFromRow(r db.Event) store.Event {
-	return store.Event{
+	ev := store.Event{
 		Type:     store.EventType(r.Type),
 		Object:   store.Object{Key: store.Key{Kind: r.Kind, Project: r.Project, Name: r.Name}, Data: r.Data, Revision: r.Revision},
 		Revision: r.Revision,
 	}
+	if ev.Type == store.EventMoved {
+		ev.From = store.Key{Kind: r.Kind, Project: r.FromProject, Name: r.Name}
+		ev.FromData = nonNil(r.FromData)
+	}
+	return ev
 }

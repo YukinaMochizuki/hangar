@@ -288,9 +288,9 @@ func (s *containerService) ListContainers(ctx context.Context, req *connect.Requ
 }
 
 func (s *containerService) WatchContainers(ctx context.Context, req *connect.Request[v1alpha11.WatchContainersRequest], stream *connect.ServerStream[v1alpha11.WatchContainersResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha11.WatchContainersResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha11.WatchContainersResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.Container = ev.Object.(*v1alpha11.Container)
 		}
@@ -355,9 +355,9 @@ func (s *machineService) ListMachines(ctx context.Context, req *connect.Request[
 }
 
 func (s *machineService) WatchMachines(ctx context.Context, req *connect.Request[v1alpha11.WatchMachinesRequest], stream *connect.ServerStream[v1alpha11.WatchMachinesResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha11.WatchMachinesResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha11.WatchMachinesResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.Machine = ev.Object.(*v1alpha11.Machine)
 		}
@@ -556,9 +556,9 @@ func (s *virtualMachineService) ListVirtualMachines(ctx context.Context, req *co
 }
 
 func (s *virtualMachineService) WatchVirtualMachines(ctx context.Context, req *connect.Request[v1alpha11.WatchVirtualMachinesRequest], stream *connect.ServerStream[v1alpha11.WatchVirtualMachinesResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha11.WatchVirtualMachinesResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha11.WatchVirtualMachinesResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.VirtualMachine = ev.Object.(*v1alpha11.VirtualMachine)
 		}
@@ -757,9 +757,9 @@ func (s *serviceTokenService) ListServiceTokens(ctx context.Context, req *connec
 }
 
 func (s *serviceTokenService) WatchServiceTokens(ctx context.Context, req *connect.Request[v1alpha12.WatchServiceTokensRequest], stream *connect.ServerStream[v1alpha12.WatchServiceTokensResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha12.WatchServiceTokensResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha12.WatchServiceTokensResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.ServiceToken = ev.Object.(*v1alpha12.ServiceToken)
 		}
@@ -891,9 +891,9 @@ func (s *addressService) ListAddresses(ctx context.Context, req *connect.Request
 }
 
 func (s *addressService) WatchAddresses(ctx context.Context, req *connect.Request[v1alpha13.WatchAddressesRequest], stream *connect.ServerStream[v1alpha13.WatchAddressesResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchAddressesResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchAddressesResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.Address = ev.Object.(*v1alpha13.Address)
 		}
@@ -1025,9 +1025,9 @@ func (s *endpointServiceService) ListEndpointServices(ctx context.Context, req *
 }
 
 func (s *endpointServiceService) WatchEndpointServices(ctx context.Context, req *connect.Request[v1alpha13.WatchEndpointServicesRequest], stream *connect.ServerStream[v1alpha13.WatchEndpointServicesResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchEndpointServicesResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchEndpointServicesResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.EndpointService = ev.Object.(*v1alpha13.EndpointService)
 		}
@@ -1092,9 +1092,9 @@ func (s *networkService) ListNetworks(ctx context.Context, req *connect.Request[
 }
 
 func (s *networkService) WatchNetworks(ctx context.Context, req *connect.Request[v1alpha13.WatchNetworksRequest], stream *connect.ServerStream[v1alpha13.WatchNetworksResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchNetworksResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchNetworksResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.Network = ev.Object.(*v1alpha13.Network)
 		}
@@ -1159,9 +1159,9 @@ func (s *networkEndpointService) ListNetworkEndpoints(ctx context.Context, req *
 }
 
 func (s *networkEndpointService) WatchNetworkEndpoints(ctx context.Context, req *connect.Request[v1alpha13.WatchNetworkEndpointsRequest], stream *connect.ServerStream[v1alpha13.WatchNetworkEndpointsResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchNetworkEndpointsResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchNetworkEndpointsResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.NetworkEndpoint = ev.Object.(*v1alpha13.NetworkEndpoint)
 		}
@@ -1226,9 +1226,9 @@ func (s *portForwardService) ListPortForwards(ctx context.Context, req *connect.
 }
 
 func (s *portForwardService) WatchPortForwards(ctx context.Context, req *connect.Request[v1alpha13.WatchPortForwardsRequest], stream *connect.ServerStream[v1alpha13.WatchPortForwardsResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchPortForwardsResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchPortForwardsResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.PortForward = ev.Object.(*v1alpha13.PortForward)
 		}
@@ -1293,9 +1293,9 @@ func (s *publicEndpointService) ListPublicEndpoints(ctx context.Context, req *co
 }
 
 func (s *publicEndpointService) WatchPublicEndpoints(ctx context.Context, req *connect.Request[v1alpha13.WatchPublicEndpointsRequest], stream *connect.ServerStream[v1alpha13.WatchPublicEndpointsResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchPublicEndpointsResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchPublicEndpointsResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.PublicEndpoint = ev.Object.(*v1alpha13.PublicEndpoint)
 		}
@@ -1360,9 +1360,9 @@ func (s *securityGroupService) ListSecurityGroups(ctx context.Context, req *conn
 }
 
 func (s *securityGroupService) WatchSecurityGroups(ctx context.Context, req *connect.Request[v1alpha13.WatchSecurityGroupsRequest], stream *connect.ServerStream[v1alpha13.WatchSecurityGroupsResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha13.WatchSecurityGroupsResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha13.WatchSecurityGroupsResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.SecurityGroup = ev.Object.(*v1alpha13.SecurityGroup)
 		}
@@ -1427,9 +1427,9 @@ func (s *secretService) ListSecrets(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *secretService) WatchSecrets(ctx context.Context, req *connect.Request[v1alpha14.WatchSecretsRequest], stream *connect.ServerStream[v1alpha14.WatchSecretsResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha14.WatchSecretsResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha14.WatchSecretsResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.Secret = ev.Object.(*v1alpha14.Secret)
 		}
@@ -1494,9 +1494,9 @@ func (s *customImageService) ListCustomImages(ctx context.Context, req *connect.
 }
 
 func (s *customImageService) WatchCustomImages(ctx context.Context, req *connect.Request[v1alpha15.WatchCustomImagesRequest], stream *connect.ServerStream[v1alpha15.WatchCustomImagesResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha15.WatchCustomImagesResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha15.WatchCustomImagesResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.CustomImage = ev.Object.(*v1alpha15.CustomImage)
 		}
@@ -1561,9 +1561,9 @@ func (s *diskService) ListDisks(ctx context.Context, req *connect.Request[v1alph
 }
 
 func (s *diskService) WatchDisks(ctx context.Context, req *connect.Request[v1alpha15.WatchDisksRequest], stream *connect.ServerStream[v1alpha15.WatchDisksResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha15.WatchDisksResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha15.WatchDisksResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.Disk = ev.Object.(*v1alpha15.Disk)
 		}
@@ -1628,9 +1628,9 @@ func (s *fileShareService) ListFileShares(ctx context.Context, req *connect.Requ
 }
 
 func (s *fileShareService) WatchFileShares(ctx context.Context, req *connect.Request[v1alpha15.WatchFileSharesRequest], stream *connect.ServerStream[v1alpha15.WatchFileSharesResponse]) error {
-	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	opts := resource.WatchOptions{Project: req.Msg.GetProject(), LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision(), Moves: req.Msg.GetMoves()}
 	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
-		out := &v1alpha15.WatchFileSharesResponse{Type: ev.Type, Revision: ev.Revision}
+		out := &v1alpha15.WatchFileSharesResponse{Type: ev.Type, Revision: ev.Revision, PreviousProject: ev.PreviousProject}
 		if ev.Object != nil {
 			out.FileShare = ev.Object.(*v1alpha15.FileShare)
 		}

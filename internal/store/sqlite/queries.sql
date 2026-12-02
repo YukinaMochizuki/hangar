@@ -26,17 +26,23 @@ WHERE kind = ? AND project = ? AND name = ?;
 DELETE FROM objects
 WHERE kind = ? AND project = ? AND name = ?;
 
+-- name: MoveObject :exec
+UPDATE objects
+SET project = sqlc.arg(to_project), revision = sqlc.arg(revision), data = sqlc.arg(data)
+WHERE kind = sqlc.arg(kind) AND project = sqlc.arg(from_project) AND name = sqlc.arg(name);
+
 -- name: InsertEvent :exec
-INSERT INTO events (revision, type, kind, project, name, data)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO events (revision, type, kind, project, name, data, from_project, from_data)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListEvents :many
-SELECT revision, type, kind, project, name, data
+SELECT revision, type, kind, project, name, data, from_project, from_data
 FROM events
 WHERE revision > sqlc.arg(after)
   AND revision <= sqlc.arg(through)
   AND (CAST(sqlc.arg(kind) AS TEXT) = '' OR kind = sqlc.arg(kind))
-  AND (CAST(sqlc.arg(project) AS TEXT) = '' OR project = sqlc.arg(project))
+  AND (CAST(sqlc.arg(project) AS TEXT) = ''
+       OR project = sqlc.arg(project) OR from_project = sqlc.arg(project))
 ORDER BY revision
 LIMIT sqlc.arg(max_rows);
 

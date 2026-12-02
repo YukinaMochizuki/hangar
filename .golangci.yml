@@ -6,12 +6,20 @@ linters:
     - bodyclose
     - copyloopvar
     - errorlint
+    - exhaustive
     - forbidigo
     - misspell
     - nilerr
     - unconvert
     - usestdlibvars
   settings:
+    exhaustive:
+      # Only a switch marked //exhaustive:enforce must name every value of
+      # its enum, as each switch over a watch's event type is, so a new one
+      # (EVENT_TYPE_MOVED, docs/decisions/project-move.md) is decided there
+      # rather than falling through unnoticed; default does not count.
+      explicit-exhaustive-switch: true
+      default-signifies-exhaustive: false
     forbidigo:
       forbid:
         - pattern: ^time\.Sleep$

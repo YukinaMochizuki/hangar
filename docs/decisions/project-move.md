@@ -95,15 +95,21 @@ data (`docs/decisions/secrets.md`, `docs/decisions/vm-tpm.md`).
   `previous_project`. A watch request gains `moves`: a client that sets it
   is sent MOVED; one that does not is sent DELETED at the old key, with
   the object as it was, and ADDED at the new one, which is what an older
-  CLI or console makes sense of. Every watch inside Hangar sets it: the
-  controllers' `controller.APISource`, the node's, the edge's, the
-  authorizer's cache and the garbage collector.
+  CLI or console makes sense of. Each side is judged on its own data, by
+  the watch's project, the caller's grants and the selector: a watch that
+  sees only one side gets only its event. The two share the move's
+  revision, so a client that resumes from a DELETED's revision misses the
+  ADDED; a client that resumes asks for moves. Every
+  watch inside Hangar sets it: the controllers' `controller.APISource`,
+  the node's, the edge's, the authorizer's cache and the garbage
+  collector.
 - **Nothing that reads a MOVED takes it for a deletion.** That is the
   point of an event of its own: a move is never one of the events a
   consumer already acts on, so one that does not know about moves does
   nothing with it, rather than the wrong thing. golangci's `exhaustive`
-  linter is turned on for switches over `store.EventType` and
-  `metav1.EventType`, so a switch that leaves MOVED out fails `make check`.
+  linter holds every switch marked `//exhaustive:enforce` to every value of
+  its enum, and each switch over `store.EventType` or `metav1.EventType` is
+  so marked, so one that leaves MOVED out fails `make check`.
   What each does:
   - The garbage collector moves the object's key in its owner index and
     collects nothing: the uid still lives. On the new key it checks owners

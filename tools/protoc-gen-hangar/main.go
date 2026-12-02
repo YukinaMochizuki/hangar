@@ -315,10 +315,14 @@ func genService(g *protogen.GeneratedFile, k *kind, ctx, backend string) {
 
 	g.P("func (s *", recv, ") ", k.watch.GoName, "(ctx ", ctx, ", req ", req(k.watch),
 		", stream *", q(connectPath, "ServerStream"), "[", g.QualifiedGoIdent(k.watch.Output.GoIdent), "]) error {")
+	moves, previous := "", ""
+	if k.projectScoped() {
+		moves, previous = ", Moves: req.Msg.GetMoves()", ", PreviousProject: ev.PreviousProject"
+	}
 	g.P("opts := ", q(resourcePath, "WatchOptions"), "{", project,
-		"LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}")
+		"LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()", moves, "}")
 	g.P("return s.b.Watch(ctx, opts, func(ev ", q(resourcePath, "Event"), ") error {")
-	g.P("out := &", g.QualifiedGoIdent(k.watch.Output.GoIdent), "{Type: ev.Type, Revision: ev.Revision}")
+	g.P("out := &", g.QualifiedGoIdent(k.watch.Output.GoIdent), "{Type: ev.Type, Revision: ev.Revision", previous, "}")
 	g.P("if ev.Object != nil {")
 	g.P("out.", k.objectField, " = ev.Object.(*", obj, ")")
 	g.P("}")

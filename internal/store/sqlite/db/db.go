@@ -102,6 +102,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listObjectsStmt, err = db.PrepareContext(ctx, listObjects); err != nil {
 		return nil, fmt.Errorf("error preparing query ListObjects: %w", err)
 	}
+	if q.moveObjectStmt, err = db.PrepareContext(ctx, moveObject); err != nil {
+		return nil, fmt.Errorf("error preparing query MoveObject: %w", err)
+	}
 	if q.recordMeterMinuteStmt, err = db.PrepareContext(ctx, recordMeterMinute); err != nil {
 		return nil, fmt.Errorf("error preparing query RecordMeterMinute: %w", err)
 	}
@@ -261,6 +264,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listObjectsStmt: %w", cerr)
 		}
 	}
+	if q.moveObjectStmt != nil {
+		if cerr := q.moveObjectStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing moveObjectStmt: %w", cerr)
+		}
+	}
 	if q.recordMeterMinuteStmt != nil {
 		if cerr := q.recordMeterMinuteStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing recordMeterMinuteStmt: %w", cerr)
@@ -366,6 +374,7 @@ type Queries struct {
 	insertObjectStmt                 *sql.Stmt
 	listEventsStmt                   *sql.Stmt
 	listObjectsStmt                  *sql.Stmt
+	moveObjectStmt                   *sql.Stmt
 	recordMeterMinuteStmt            *sql.Stmt
 	revokeFamilyStmt                 *sql.Stmt
 	setMetaStmt                      *sql.Stmt
@@ -406,6 +415,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		insertObjectStmt:                 q.insertObjectStmt,
 		listEventsStmt:                   q.listEventsStmt,
 		listObjectsStmt:                  q.listObjectsStmt,
+		moveObjectStmt:                   q.moveObjectStmt,
 		recordMeterMinuteStmt:            q.recordMeterMinuteStmt,
 		revokeFamilyStmt:                 q.revokeFamilyStmt,
 		setMetaStmt:                      q.setMetaStmt,
