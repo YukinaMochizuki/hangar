@@ -11,9 +11,9 @@ service MoveService {
   // nothing. With validate_only it writes nothing and says what a move would
   // change, or why it would be refused. The caller needs delete on each
   // object's kind in the source project and apply on it in the target, for
-  // a Disk or PublicEndpoint that moves without being named too, and, for
-  // each Secret a moved Container names, whether or not it exists, get on
-  // Secrets in the source and apply on them in the target.
+  // a Disk, Address, PortForward or PublicEndpoint that moves without being
+  // named too, and, for each Secret a moved Container names, whether or not
+  // it exists, get on Secrets in the source and apply on them in the target.
   rpc Move(MoveRequest) returns (MoveResponse);
 }
 
@@ -46,12 +46,24 @@ message MoveRequest {
   // the network its own interface lands on, which must be one the share
   // lands on.
   repeated MoveFileShareNetwork file_share_networks = 7;
+  // Move what points at a moved VirtualMachine or Container with it, rather
+  // than refuse the move. Each Address, PortForward and PublicEndpoint of
+  // the source whose target is one of them then moves too: an Address keeps
+  // its IPv6 address and a PortForward its public port. A PublicEndpoint
+  // gets a new hostname, <endpoint>-<target project>.<domain>; the old one
+  // stays claimed by the endpoint's name in the source, so its URL stops
+  // working for good. One with hostnames under a custom domain keeps them
+  // only if the CustomDomain's spec.projects lets the target use it;
+  // otherwise the move is refused, naming it. An EndpointService pointing
+  // at a moved machine refuses the move either way: what its selector picks
+  // in the target is for the user to decide.
+  bool recreate_dependents = 8;
 }
 
 // MoveObject names an object of the source project.
 message MoveObject {
   // "VirtualMachine", "Container", "Disk", "FileShare", or, in a change,
-  // "Machine", "PublicEndpoint" or "Secret".
+  // "Machine", "Address", "PortForward", "PublicEndpoint" or "Secret".
   string kind = 1;
   string name = 2;
 }

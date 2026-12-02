@@ -43,9 +43,9 @@ type MoveServiceClient interface {
 	// nothing. With validate_only it writes nothing and says what a move would
 	// change, or why it would be refused. The caller needs delete on each
 	// object's kind in the source project and apply on it in the target, for
-	// a Disk or PublicEndpoint that moves without being named too, and, for
-	// each Secret a moved Container names, whether or not it exists, get on
-	// Secrets in the source and apply on them in the target.
+	// a Disk, Address, PortForward or PublicEndpoint that moves without being
+	// named too, and, for each Secret a moved Container names, whether or not
+	// it exists, get on Secrets in the source and apply on them in the target.
 	Move(context.Context, *connect.Request[v1alpha1.MoveRequest]) (*connect.Response[v1alpha1.MoveResponse], error)
 }
 
@@ -85,9 +85,9 @@ type MoveServiceHandler interface {
 	// nothing. With validate_only it writes nothing and says what a move would
 	// change, or why it would be refused. The caller needs delete on each
 	// object's kind in the source project and apply on it in the target, for
-	// a Disk or PublicEndpoint that moves without being named too, and, for
-	// each Secret a moved Container names, whether or not it exists, get on
-	// Secrets in the source and apply on them in the target.
+	// a Disk, Address, PortForward or PublicEndpoint that moves without being
+	// named too, and, for each Secret a moved Container names, whether or not
+	// it exists, get on Secrets in the source and apply on them in the target.
 	Move(context.Context, *connect.Request[v1alpha1.MoveRequest]) (*connect.Response[v1alpha1.MoveResponse], error)
 }
 
