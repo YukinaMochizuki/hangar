@@ -9,7 +9,8 @@ the new address at their next start, and the preview says what to change
 in a VM's guest; the Addresses, PortForwards and PublicEndpoints pointing
 at a moved machine move with it when the request sets
 `recreate_dependents`; `hangar move` previews, asks on a terminal, and
-moves. The console is not built yet.
+moves; the console's Move to project page previews and moves
+(`console-design.md`, "Moving to another project").
 
 ## Context
 

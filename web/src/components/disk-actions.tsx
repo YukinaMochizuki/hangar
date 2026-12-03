@@ -5,7 +5,7 @@
 
 import { useNavigate } from "@tanstack/react-router";
 import type { Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
-import { HardDrive, ImagePlus, Trash2 } from "lucide-react";
+import { FolderInput, HardDrive, ImagePlus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EditLabelsDialog } from "@/components/labels-dialog";
 import { editLabelsAction, type ActionSet, type Can, type ObjectAction } from "@/components/object-actions";
@@ -36,6 +36,10 @@ export function useDiskActions(d: Disk, can: Can, after?: () => void): ActionSet
   if (can(diskPerms.capture)) {
     const link = { to: "/projects/$project/new/custom-image", params: { project }, search: { disk: d.metadata?.name ?? "" } };
     actions.push({ label: "Create image", icon: ImagePlus, disabled: !!d.metadata?.deleteTime, link, onSelect: () => void navigate(link) });
+  }
+  if (can(diskPerms.apply) && can(diskPerms.delete)) {
+    const link = { to: "/projects/$project/move", params: { project }, search: { objects: `disk/${d.metadata?.name ?? ""}` } };
+    actions.push({ label: "Move to project…", icon: FolderInput, disabled: !!d.metadata?.deleteTime, link, more: true, onSelect: () => void navigate(link) });
   }
   if (can(diskPerms.delete)) actions.push({ label: "Delete", icon: Trash2, danger: true, onSelect: () => setOpen("delete") });
   const close = () => setOpen(null);

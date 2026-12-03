@@ -403,6 +403,53 @@ Settled with the owner on screenshots before the dialogs sent anything.
   the platform. An endpoint a container's port made, which is the
   container's, offers it nowhere, as it offers no other action.
 
+### Moving to another project
+
+Settled with the owner on screenshots of placeholder data (2026-12-03),
+before the page read the API (`project-move.md`).
+
+- **Two entries, one page.** "Move to project…" is in the "..." of a VM,
+  a container, a disk and a file share (an action marked `more`), and of
+  a project (its Overview's head and its row on the tenant's Overview).
+  Each opens `/projects/<project>/move`, from an object with it picked
+  (`?objects=virtualmachine/db`), from the project with nothing picked.
+  It is a page, not a dialog, for what it shows: a create page's frame
+  (`web/src/pages/move.tsx`) with the target project, what moves, where
+  interfaces and file shares' networks land, the preview, and on the
+  right the button "Move N objects to PROJECT" and the `hangar move`
+  command the choices amount to.
+- **A machine's entry is offered while it runs.** The page lists the
+  machine with why it cannot be picked ("Running; a machine moves only
+  once stopped."), as it does a machine being deleted and a root disk
+  made for a VM, which moves with it. An item off in a menu could not say
+  why; the page can, beside everything else that moves.
+- **What moves is the source's lists, as the other pages read them**;
+  the targets are the tenant's other projects, and a target's networks and
+  security groups are asked once it is chosen. The Networks section is
+  drawn only when the target has more than `default` in its default
+  group to choose. An interface or a share's network left as it is is not
+  named in the request, which lands it on `default`, as the CLI does.
+- **The preview is MoveService's own, asked as the choices change**: a
+  validate_only Move once they have rested 300 ms, one call at a time, a
+  change giving up the call before it; the last answer stays, faded, until
+  the new one comes, and Move is off until the preview answers the
+  choices as they are. It is grouped as `hangar move` prints it (each
+  named object, its changes, then what moves with it, nested), in its
+  words: `old → new`, a value kept, a secret copied, reused or missing.
+- **Notes are folded; what the user must do is not.** Each change shows
+  `old → new` with a Note toggle for its note; a change marked
+  `action_required` shows its note whole, in place and again in a "You
+  must" box at the top of the preview and on the result. The owner's
+  call on the screenshots: unfolded, the notes buried the values.
+- **Refusals** are the API's sentences, in the error style at the top of
+  the preview, with Move off.
+- **Move names the preview's digest**, so it moves what the preview said
+  or nothing. Answered Aborted, the page says nothing moved because
+  something changed since the preview, and previews again; the next Move
+  names the new digest. Once moved, the page shows what moved, each
+  linked in the target project, and the "You must" box again; every list
+  is asked again.
+
 ### Machines
 
 - **Start, stop and delete are the API's calls**, so the API's rules
