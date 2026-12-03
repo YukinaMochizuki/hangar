@@ -157,9 +157,9 @@ the front door (`front-door.md`) from the same release as the binaries.
   whole sentence is the tile's title. In a memory pool the Memory tile says
   what is left only in its title and, on a narrow tile, under its bar; the
   vCPU tile of a CPU pool says "can add 62", vCPUs sharing the plan's
-  CPUs, while within its plan and the pool has not slowed its machines;
-  neither is hatched ("Memory pools"). A tenant whose Plan is missing
-  reads "0 left" everywhere, as admission refuses every create. The
+  CPUs, within its plan or past it, slowed or not; neither is hatched
+  ("Memory pools"). A tenant whose Plan is missing reads "0 left"
+  everywhere, as admission refuses every create. The
   tenant's Overview is as before. Settled with the owner on mock screens
   (2026-11-29), over making what is left the headline, or a limit that
   moved with other projects' use.
@@ -759,13 +759,21 @@ language; the plan's percent is never shown.
   the last hour, "slowed 12%", from the nodes
   (`TenantCapabilityService.CPUPoolUsage`), shown from 1%. Both go in one
   note, the longest of "2 over plan · shared · slowed 12%", "2 over plan ·
-  slowed 12%", "+2 · slowed 12%" or "slowed 12%" that fits. Within its plan
-  and calm, a project's says "can add 62": vCPUs share the plan's CPUs, so
+  slowed 12%", "+2 · slowed 12%" or "slowed 12%" that fits. A project's
+  says too what it may add, "can add 62": vCPUs share the plan's CPUs, so
   what may be added can be more than the plan's CPUs, which "62 left"
-  beside "/ 48" read as a mistake (the owner, 2026-12-02). The whole
-  sentence is the tile's title. No percent is shown. A pooled machine's
-  Usage card says under its CPU plot "Shares your plan's 4 CPUs with your
-  other machines", with "· slowed 12% in the last hour" from 1%. The
+  beside "/ 48" read as a mistake (the owner, 2026-12-02). It says so past
+  the plan as well, "2 over plan · can add 10", "+2 · can add 10", "can
+  add 10" or "+2", where "shared" gives way to it, so the practical ceiling
+  is still readable (the owner, 2026-12-04, after a user past their plan
+  could not tell it); slowed, after the slowed share, which is kept first
+  where both do not fit: "slowed 12% · can add 5", "2 over plan · slowed
+  12% · can add 10", "+2 · slowed 12% · can add 10", "+2 · slowed 12%".
+  Red at "can add 0". The title always ends with the whole sentence, "This
+  project may add 10 vCPUs more." No percent is shown, nor the cap it
+  makes. A pooled machine's Usage card says under its CPU plot "Shares
+  your plan's 4 CPUs with your other machines", with "· slowed 12% in the
+  last hour" from 1%. The
   create and edit forms hold vCPUs to the plan's CPUs times its percent in
   a CPU pool.
 - **The Overviews' pool card shows who uses the pool now**
