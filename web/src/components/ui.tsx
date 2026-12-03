@@ -154,6 +154,9 @@ function stateOf(phase: MachinePhase, waiting?: boolean): { label: string; tone:
   return phases[phase] ?? { label: "Unknown", tone: "off" };
 }
 
+/** phaseState is a machine's state as its light and word show it. */
+export const phaseState = (phase: MachinePhase, waiting?: boolean) => stateOf(phase, waiting);
+
 /** phaseLabel names a machine's state: its phase, or a start waiting for room when waiting is set. */
 export function phaseLabel(phase: MachinePhase, waiting?: boolean) {
   return stateOf(phase, waiting).label;
