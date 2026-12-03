@@ -153,29 +153,37 @@ function MemoryPoolTile({ pool, left }: { pool: PoolTile; left?: number }) {
 
 /**
  * A CPU-pooled tenant's vCPU tile: its vCPUs against the plan's CPUs, with
- * how far past, how often slowed, or what may be added ("can add 62").
+ * how far past, how often slowed, and on a project's what may be added
+ * ("can add 62"), past the plan too, which the slowed share outranks where
+ * the note does not fit.
  */
 function CpuPoolQuotaTile({ pool, left }: { pool: CpuPoolTile; left?: number }) {
   const over = pool.vcpus - pool.planCPU;
   const ratio = pool.capCPU > 0 ? pool.vcpus / pool.capCPU : 0;
   const o = formatNumber(over);
   const slowed = pool.slowedPercent !== undefined && pool.slowedPercent >= 1 ? `slowed ${Math.round(pool.slowedPercent)}%` : undefined;
-  const add = left === undefined ? [] : [`can add ${formatNumber(left)}`, ""];
-  const notes = over > 0
-    ? slowed
+  const add = left === undefined ? undefined : `can add ${formatNumber(left)}`;
+  let notes: string[];
+  if (over > 0 && add) {
+    notes = slowed
+      ? [`${o} over plan · ${slowed} · ${add}`, `+${o} · ${slowed} · ${add}`, `+${o} · ${slowed}`, slowed]
+      : [`${o} over plan · ${add}`, `+${o} · ${add}`, add, `+${o}`];
+  } else if (over > 0) {
+    notes = slowed
       ? [`${o} over plan · shared · ${slowed}`, `${o} over plan · ${slowed}`, `+${o} · ${slowed}`, slowed]
-      : [`${o} over plan · shared`, `+${o} shared`, `+${o}`]
-    : slowed ? [slowed] : add;
+      : [`${o} over plan · shared`, `+${o} shared`, `+${o}`];
+  } else if (slowed) {
+    notes = add ? [`${slowed} · ${add}`, slowed] : [slowed];
+  } else {
+    notes = add ? [add, ""] : [];
+  }
   const calm = over <= 0 && !slowed;
   const cpus = formatNumber(pool.planCPU);
-  const title = slowed
+  const why = slowed
     ? `Your machines used all ${cpus} CPUs of your plan for ${Math.round(pool.slowedPercent ?? 0)}% of the last hour, so they ran slower.`
-    : over > 0
-      ? `Your machines share the ${cpus} CPUs of your plan.`
-      : left !== undefined
-        ? `Your machines share the ${cpus} CPUs of your plan. This project may add ${formatNumber(left)} vCPUs more.`
-        : undefined;
-  const tone = !calm ? "text-pending" : left !== undefined && left <= 0 ? "text-fail" : "text-muted";
+    : `Your machines share the ${cpus} CPUs of your plan.`;
+  const title = left !== undefined ? `${why} This project may add ${formatNumber(left)} vCPUs more.` : !calm ? why : undefined;
+  const tone = left !== undefined && left <= 0 ? "text-fail" : !calm ? "text-pending" : "text-muted";
   return (
     <Card className="px-4 py-3.5" title={title}>
       <div className="text-[12px] text-muted">vCPU</div>
