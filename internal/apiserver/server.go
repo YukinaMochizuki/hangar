@@ -179,16 +179,25 @@ type Server struct {
 	// customDomains serializes every apply and delete of a CustomDomain and
 	// every apply of a PublicEndpoint with spec.hostnames, so no two
 	// tenants' domains overlap, no two endpoints hold one hostname, and no
-	// domain goes while an endpoint serves under it.
+	// domain goes while an endpoint serves under it. A move holds it with
+	// the others its writes need, in the order ipam, attach, addressBinding,
+	// portForwardPorts, customDomains, quota, so nothing may take an earlier
+	// one of them while holding a later one.
 	customDomains sync.Mutex
 	// domainChecks bounds CheckCustomDomain's lookups.
 	domainChecks checkLimiter
 	// addressBinding serializes every apply and delete of an Address, so
-	// no two bind one interface.
+	// no two bind one interface. A move holds it with the others its writes
+	// need, in the order ipam, attach, addressBinding, portForwardPorts,
+	// customDomains, quota, so nothing may take an earlier one of them while
+	// holding a later one.
 	addressBinding sync.Mutex
 	// portForwardPorts serializes every apply and delete of a PortForward,
 	// so no two draw one public port. testForwardPorts, if set, is the
-	// range a test draws them from in place of the platform's.
+	// range a test draws them from in place of the platform's. A move holds
+	// it with the others its writes need, in the order ipam, attach,
+	// addressBinding, portForwardPorts, customDomains, quota, so nothing may
+	// take an earlier one of them while holding a later one.
 	portForwardPorts sync.Mutex
 	testForwardPorts [2]int32
 	// endpointServicePorts serializes every apply and delete of an

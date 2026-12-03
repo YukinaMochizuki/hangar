@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/tenancy/v1alpha1/move.proto.
  */
 export const file_hangar_tenancy_v1alpha1_move: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9tb3ZlLnByb3RvEhdoYW5nYXIudGVuYW5jeS52MWFscGhhMSKjAgoLTW92ZVJlcXVlc3QSFgoOc291cmNlX3Byb2plY3QYASABKAkSFgoOdGFyZ2V0X3Byb2plY3QYAiABKAkSNAoHb2JqZWN0cxgDIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSOgoKaW50ZXJmYWNlcxgEIAMoCzImLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVJbnRlcmZhY2USFQoNdmFsaWRhdGVfb25seRgFIAEoCBIPCgdwcmV2aWV3GAYgASgJEkoKE2ZpbGVfc2hhcmVfbmV0d29ya3MYByADKAsyLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlRmlsZVNoYXJlTmV0d29yayIoCgpNb3ZlT2JqZWN0EgwKBGtpbmQYASABKAkSDAoEbmFtZRgCIAEoCSKCAQoNTW92ZUludGVyZmFjZRI0CgdtYWNoaW5lGAEgASgLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBIRCglpbnRlcmZhY2UYAiABKAkSDwoHbmV0d29yaxgDIAEoCRIXCg9zZWN1cml0eV9ncm91cHMYBCADKAkiUwoUTW92ZUZpbGVTaGFyZU5ldHdvcmsSEgoKZmlsZV9zaGFyZRgBIAEoCRIPCgduZXR3b3JrGAIgASgJEhYKDnRhcmdldF9uZXR3b3JrGAMgASgJIp0BCgxNb3ZlUmVzcG9uc2USNAoHb2JqZWN0cxgBIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSNAoHY2hhbmdlcxgCIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVDaGFuZ2USEAoIcmVmdXNhbHMYAyADKAkSDwoHcHJldmlldxgEIAEoCSKDAQoKTW92ZUNoYW5nZRIzCgZvYmplY3QYASABKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EgwKBHdoYXQYAiABKAkSEQoJb2xkX3ZhbHVlGAMgASgJEhEKCW5ld192YWx1ZRgEIAEoCRIMCgRub3RlGAUgASgJMmIKC01vdmVTZXJ2aWNlElMKBE1vdmUSJC5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlUmVxdWVzdBolLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVSZXNwb25zZUL4AQobY29tLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExQglNb3ZlUHJvdG9QAVpQZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvdGVuYW5jeS92MWFscGhhMTt0ZW5hbmN5djFhbHBoYTGiAgNIVFiqAhdIYW5nYXIuVGVuYW5jeS5WMWFscGhhMcoCF0hhbmdhclxUZW5hbmN5XFYxYWxwaGEx4gIjSGFuZ2FyXFRlbmFuY3lcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhlIYW5nYXI6OlRlbmFuY3k6OlYxYWxwaGExYgZwcm90bzM");
+  fileDesc("CiJoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9tb3ZlLnByb3RvEhdoYW5nYXIudGVuYW5jeS52MWFscGhhMSLAAgoLTW92ZVJlcXVlc3QSFgoOc291cmNlX3Byb2plY3QYASABKAkSFgoOdGFyZ2V0X3Byb2plY3QYAiABKAkSNAoHb2JqZWN0cxgDIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSOgoKaW50ZXJmYWNlcxgEIAMoCzImLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVJbnRlcmZhY2USFQoNdmFsaWRhdGVfb25seRgFIAEoCBIPCgdwcmV2aWV3GAYgASgJEkoKE2ZpbGVfc2hhcmVfbmV0d29ya3MYByADKAsyLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlRmlsZVNoYXJlTmV0d29yaxIbChNyZWNyZWF0ZV9kZXBlbmRlbnRzGAggASgIIigKCk1vdmVPYmplY3QSDAoEa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJIoIBCg1Nb3ZlSW50ZXJmYWNlEjQKB21hY2hpbmUYASABKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EhEKCWludGVyZmFjZRgCIAEoCRIPCgduZXR3b3JrGAMgASgJEhcKD3NlY3VyaXR5X2dyb3VwcxgEIAMoCSJTChRNb3ZlRmlsZVNoYXJlTmV0d29yaxISCgpmaWxlX3NoYXJlGAEgASgJEg8KB25ldHdvcmsYAiABKAkSFgoOdGFyZ2V0X25ldHdvcmsYAyABKAkinQEKDE1vdmVSZXNwb25zZRI0CgdvYmplY3RzGAEgAygLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBI0CgdjaGFuZ2VzGAIgAygLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZUNoYW5nZRIQCghyZWZ1c2FscxgDIAMoCRIPCgdwcmV2aWV3GAQgASgJIoMBCgpNb3ZlQ2hhbmdlEjMKBm9iamVjdBgBIAEoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSDAoEd2hhdBgCIAEoCRIRCglvbGRfdmFsdWUYAyABKAkSEQoJbmV3X3ZhbHVlGAQgASgJEgwKBG5vdGUYBSABKAkyYgoLTW92ZVNlcnZpY2USUwoETW92ZRIkLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVSZXF1ZXN0GiUuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZVJlc3BvbnNlQvgBChtjb20uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTFCCU1vdmVQcm90b1ABWlBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci90ZW5hbmN5L3YxYWxwaGExO3RlbmFuY3l2MWFscGhhMaICA0hUWKoCF0hhbmdhci5UZW5hbmN5LlYxYWxwaGExygIXSGFuZ2FyXFRlbmFuY3lcVjFhbHBoYTHiAiNIYW5nYXJcVGVuYW5jeVxWMWFscGhhMVxHUEJNZXRhZGF0YeoCGUhhbmdhcjo6VGVuYW5jeTo6VjFhbHBoYTFiBnByb3RvMw");
 
 /**
  * @generated from message hangar.tenancy.v1alpha1.MoveRequest
@@ -77,6 +77,23 @@ export type MoveRequest = Message<"hangar.tenancy.v1alpha1.MoveRequest"> & {
    * @generated from field: repeated hangar.tenancy.v1alpha1.MoveFileShareNetwork file_share_networks = 7;
    */
   fileShareNetworks: MoveFileShareNetwork[];
+
+  /**
+   * Move what points at a moved VirtualMachine or Container with it, rather
+   * than refuse the move. Each Address, PortForward and PublicEndpoint of
+   * the source whose target is one of them then moves too: an Address keeps
+   * its IPv6 address and a PortForward its public port. A PublicEndpoint
+   * gets a new hostname, <endpoint>-<target project>.<domain>; the old one
+   * stays claimed by the endpoint's name in the source, so its URL stops
+   * working for good. One with hostnames under a custom domain keeps them
+   * only if the CustomDomain's spec.projects lets the target use it;
+   * otherwise the move is refused, naming it. An EndpointService pointing
+   * at a moved machine refuses the move either way: what its selector picks
+   * in the target is for the user to decide.
+   *
+   * @generated from field: bool recreate_dependents = 8;
+   */
+  recreateDependents: boolean;
 };
 
 /**
@@ -94,7 +111,7 @@ export const MoveRequestSchema: GenMessage<MoveRequest> = /*@__PURE__*/
 export type MoveObject = Message<"hangar.tenancy.v1alpha1.MoveObject"> & {
   /**
    * "VirtualMachine", "Container", "Disk", "FileShare", or, in a change,
-   * "Machine", "PublicEndpoint" or "Secret".
+   * "Machine", "Address", "PortForward", "PublicEndpoint" or "Secret".
    *
    * @generated from field: string kind = 1;
    */
@@ -289,9 +306,9 @@ export const MoveService: GenService<{
    * nothing. With validate_only it writes nothing and says what a move would
    * change, or why it would be refused. The caller needs delete on each
    * object's kind in the source project and apply on it in the target, for
-   * a Disk or PublicEndpoint that moves without being named too, and, for
-   * each Secret a moved Container names, whether or not it exists, get on
-   * Secrets in the source and apply on them in the target.
+   * a Disk, Address, PortForward or PublicEndpoint that moves without being
+   * named too, and, for each Secret a moved Container names, whether or not
+   * it exists, get on Secrets in the source and apply on them in the target.
    *
    * @generated from rpc hangar.tenancy.v1alpha1.MoveService.Move
    */

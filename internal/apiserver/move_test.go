@@ -330,26 +330,26 @@ func TestAMoveIsRefusedSayingWhy(t *testing.T) {
 			if _, err := s.backend(registry.VirtualMachine).Apply(user, vm); err != nil {
 				t.Fatal(err)
 			}
-		}, all, "project ops already has a virtualmachine named db"},
+		}, all, "project ops already has a virtual machine named db"},
 		{"a port forward points at the VM", func(t *testing.T, s *Server, system, user context.Context) {
 			pf := forward("db-ssh", "", "eth0", networkv1alpha1.Protocol_PROTOCOL_TCP, 22)
 			pf.Spec.Target.Object = &networkv1alpha1.PortForwardTarget_VirtualMachine{VirtualMachine: "db"}
 			applyForward(t, s, user, pf)
-		}, all, "portforward db-ssh points at virtual machine db"},
+		}, all, "port forward db-ssh points at virtual machine db"},
 		{"a public endpoint points at the VM", func(t *testing.T, s *Server, system, user context.Context) {
 			ep := endpoint("db-web", "", 8080, private)
 			ep.Spec.Target.Object = &networkv1alpha1.PublicEndpointTarget_VirtualMachine{VirtualMachine: "db"}
 			if _, err := s.backend(registry.PublicEndpoint).Apply(user, ep); err != nil {
 				t.Fatal(err)
 			}
-		}, all, "publicendpoint db-web points at virtual machine db"},
+		}, all, "public endpoint db-web points at virtual machine db"},
 		{"an endpoint service points at the VM", func(t *testing.T, s *Server, system, user context.Context) {
 			svc := service("db-svc", "", networkv1alpha1.Protocol_PROTOCOL_TCP, 5432, "")
 			svc.Spec.Target.Object = &networkv1alpha1.EndpointServiceTarget_VirtualMachine{VirtualMachine: "db"}
 			if _, err := s.backend(registry.EndpointService).Apply(user, svc); err != nil {
 				t.Fatal(err)
 			}
-		}, all, "endpointservice db-svc points at virtual machine db"},
+		}, all, "endpoint service db-svc points at virtual machine db"},
 		{"an address in the target names the VM", func(t *testing.T, s *Server, system, user context.Context) {
 			if _, err := s.backend(registry.Address).Apply(user, &networkv1alpha1.Address{
 				Metadata: &metav1.ObjectMeta{Project: "ops", Name: "db-ip"},

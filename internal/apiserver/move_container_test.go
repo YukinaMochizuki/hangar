@@ -302,16 +302,16 @@ func TestAContainerMoveIsRefusedSayingWhy(t *testing.T) {
 		}, want: "address api-ip points at container api"},
 		{name: "a port forward points at the container", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			applyForward(t, s, user, forward("api-ssh", "api", "eth0", networkv1alpha1.Protocol_PROTOCOL_TCP, 22))
-		}, want: "portforward api-ssh points at container api"},
+		}, want: "port forward api-ssh points at container api"},
 		{name: "a public endpoint of the user's points at the container", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			inOps(t, s, user, registry.PublicEndpoint, endpoint("api-site", "api", 8080, private))
-		}, want: "publicendpoint api-site points at container api"},
+		}, want: "public endpoint api-site points at container api"},
 		{name: "an endpoint service points at the container", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			inOps(t, s, user, registry.EndpointService, service("api-svc", "api", networkv1alpha1.Protocol_PROTOCOL_TCP, 8080, ""))
-		}, want: "endpointservice api-svc points at container api"},
+		}, want: "endpoint service api-svc points at container api"},
 		{name: "a public endpoint in the target names the container", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			inOps(t, s, user, registry.PublicEndpoint, endpointIn("ops", "site", "api", 8080, private))
-		}, want: "publicendpoint site in project ops names container api"},
+		}, want: "public endpoint site in project ops names container api"},
 		{name: "the target holds a container of the name", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			c := ctr("api")
 			c.Metadata.Project = "ops"
@@ -324,7 +324,7 @@ func TestAContainerMoveIsRefusedSayingWhy(t *testing.T) {
 		}, want: "project ops already has a machine named ct-api"},
 		{name: "the target holds an endpoint of the name", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			inOps(t, s, user, registry.PublicEndpoint, endpointIn("ops", "api-http", "other", 8080, private))
-		}, want: "project ops already has a publicendpoint named api-http"},
+		}, want: "project ops already has a public endpoint named api-http"},
 		{name: "another endpoint holds the hostname in the target", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			// Endpoint api of project http-ops has the label api-http-ops,
 			// which api-http would have in ops.

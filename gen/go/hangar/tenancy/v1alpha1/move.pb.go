@@ -51,8 +51,20 @@ type MoveRequest struct {
 	// the network its own interface lands on, which must be one the share
 	// lands on.
 	FileShareNetworks []*MoveFileShareNetwork `protobuf:"bytes,7,rep,name=file_share_networks,json=fileShareNetworks,proto3" json:"file_share_networks,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Move what points at a moved VirtualMachine or Container with it, rather
+	// than refuse the move. Each Address, PortForward and PublicEndpoint of
+	// the source whose target is one of them then moves too: an Address keeps
+	// its IPv6 address and a PortForward its public port. A PublicEndpoint
+	// gets a new hostname, <endpoint>-<target project>.<domain>; the old one
+	// stays claimed by the endpoint's name in the source, so its URL stops
+	// working for good. One with hostnames under a custom domain keeps them
+	// only if the CustomDomain's spec.projects lets the target use it;
+	// otherwise the move is refused, naming it. An EndpointService pointing
+	// at a moved machine refuses the move either way: what its selector picks
+	// in the target is for the user to decide.
+	RecreateDependents bool `protobuf:"varint,8,opt,name=recreate_dependents,json=recreateDependents,proto3" json:"recreate_dependents,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *MoveRequest) Reset() {
@@ -134,11 +146,18 @@ func (x *MoveRequest) GetFileShareNetworks() []*MoveFileShareNetwork {
 	return nil
 }
 
+func (x *MoveRequest) GetRecreateDependents() bool {
+	if x != nil {
+		return x.RecreateDependents
+	}
+	return false
+}
+
 // MoveObject names an object of the source project.
 type MoveObject struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "VirtualMachine", "Container", "Disk", "FileShare", or, in a change,
-	// "Machine", "PublicEndpoint" or "Secret".
+	// "Machine", "Address", "PortForward", "PublicEndpoint" or "Secret".
 	Kind          string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -484,7 +503,7 @@ var File_hangar_tenancy_v1alpha1_move_proto protoreflect.FileDescriptor
 
 const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
 	"\n" +
-	"\"hangar/tenancy/v1alpha1/move.proto\x12\x17hangar.tenancy.v1alpha1\"\x80\x03\n" +
+	"\"hangar/tenancy/v1alpha1/move.proto\x12\x17hangar.tenancy.v1alpha1\"\xb1\x03\n" +
 	"\vMoveRequest\x12%\n" +
 	"\x0esource_project\x18\x01 \x01(\tR\rsourceProject\x12%\n" +
 	"\x0etarget_project\x18\x02 \x01(\tR\rtargetProject\x12=\n" +
@@ -494,7 +513,8 @@ const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
 	"interfaces\x12#\n" +
 	"\rvalidate_only\x18\x05 \x01(\bR\fvalidateOnly\x12\x18\n" +
 	"\apreview\x18\x06 \x01(\tR\apreview\x12]\n" +
-	"\x13file_share_networks\x18\a \x03(\v2-.hangar.tenancy.v1alpha1.MoveFileShareNetworkR\x11fileShareNetworks\"4\n" +
+	"\x13file_share_networks\x18\a \x03(\v2-.hangar.tenancy.v1alpha1.MoveFileShareNetworkR\x11fileShareNetworks\x12/\n" +
+	"\x13recreate_dependents\x18\b \x01(\bR\x12recreateDependents\"4\n" +
 	"\n" +
 	"MoveObject\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
