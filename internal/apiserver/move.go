@@ -24,6 +24,7 @@ import (
 	secretsv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/secrets/v1alpha1"
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
+	"github.com/YukinaMochizuki/hangar/internal/apimachinery/conditions"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/object"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/resource"
 	"github.com/YukinaMochizuki/hangar/internal/auth"
@@ -440,14 +441,18 @@ func (mv *move) projects(ctx context.Context) (string, error) {
 // digest is the preview: a digest of what the move decides by, every object
 // of previewKinds in either project, the projects, the tenant and its plan,
 // and the CustomDomains the source's endpoints' hostnames are under, so it
-// changes with any create, delete or change of one. The tenant, its plan
-// and the projects count by all but their status, which reports what every
-// project of the tenant holds; a CustomDomain by all but its status, which
-// says whether its DNS is in place; a Machine by all but its status, of
-// which only its phase and the generation it was observed at: the rest,
-// such as the CPU credits its node reports every few minutes, would make a
-// preview stale for nothing. A Secret counts by all but its status, which
-// says only what its spec holds.
+// changes with any create, delete or change of one. Each counts by all but
+// its status, but for the status fields the move reads (decidedStatus): a
+// status write it does not read, such as a condition its controller
+// reports, leaves a preview standing.
+//
+// Some reads are of nothing in the digest: the IPv6 addresses machines of
+// other projects hold (holders), the hostnames and hostname claims of
+// other projects' endpoints (checkEndpointHostnames, takeClaim, the
+// claims checkPortEndpoints reads), and the tenant's BillingAccount type
+// (poolTermsOf). Each can only add a refusal: what one changes after the
+// preview refuses the move, writing nothing, rather than making it do
+// other than the preview said.
 func (mv *move) digest(ctx context.Context, tenant string) (string, error) {
 	h := sha256.New()
 	add := func(r registry.Resource, key resource.Key) error {
@@ -482,15 +487,7 @@ func (mv *move) digest(ctx context.Context, tenant string) (string, error) {
 				if err != nil {
 					return "", err
 				}
-				switch o := obj.(type) {
-				case *computev1alpha1.Machine:
-					o.Status = &computev1alpha1.MachineStatus{
-						Phase: o.GetStatus().GetPhase(), ObservedGeneration: o.GetStatus().GetObservedGeneration(),
-					}
-				case *secretsv1alpha1.Secret:
-					o.Status = nil
-				}
-				if err := digestObject(h, obj); err != nil {
+				if err := digestObject(h, decidedStatus(obj)); err != nil {
 					return "", err
 				}
 			}
@@ -501,6 +498,9 @@ func (mv *move) digest(ctx context.Context, tenant string) (string, error) {
 		return "", err
 	}
 	for _, d := range domains {
+		// Its status, whether it is verified, decides nothing of a move:
+		// which domain a hostname is under, and whether it lets a project
+		// use it, are its spec's (customdomain.Of, Domain.Allows).
 		if err := digestObject(h, withoutStatus(d)); err != nil {
 			return "", err
 		}
@@ -537,6 +537,77 @@ func (mv *move) endpointDomains(ctx context.Context, tenant string) ([]*networkv
 		return strings.Compare(a.GetMetadata().GetName(), b.GetMetadata().GetName())
 	})
 	return out, nil
+}
+
+// decidedStatus is a copy of obj with only the status fields a move reads
+// of it, each kept in its case beside where it is read. They are every
+// status read of move.run and what it calls, transaction included; one
+// read anywhere else must be kept here too, or a preview misses it.
+func decidedStatus(obj proto.Message) proto.Message {
+	c := withoutStatus(obj)
+	switch o := obj.(type) {
+	case *computev1alpha1.Machine:
+		// phase, observed_generation: whether it has stopped
+		// (machineHasStopped).
+		c.(*computev1alpha1.Machine).Status = &computev1alpha1.MachineStatus{
+			Phase: o.GetStatus().GetPhase(), ObservedGeneration: o.GetStatus().GetObservedGeneration(),
+		}
+	case *networkv1alpha1.Address:
+		// ipv6: the address it keeps (writeAddress) and who holds it
+		// (checkRebinding); machine: whether it is being rebound
+		// (checkRebinding).
+		c.(*networkv1alpha1.Address).Status = &networkv1alpha1.AddressStatus{Ipv6: o.GetStatus().GetIpv6(), Machine: o.GetStatus().GetMachine()}
+	case *networkv1alpha1.PortForward:
+		// port: the one it keeps (writeForward); machine: whether it is
+		// being rebound (checkRebinding); node: kept by the moved one, whose
+		// status is written as it is.
+		c.(*networkv1alpha1.PortForward).Status = &networkv1alpha1.PortForwardStatus{
+			Port: o.GetStatus().GetPort(), Machine: o.GetStatus().GetMachine(), Node: o.GetStatus().GetNode(),
+		}
+	case *networkv1alpha1.PublicEndpoint:
+		// machine: whether it is being rebound (checkRebinding).
+		c.(*networkv1alpha1.PublicEndpoint).Status = &networkv1alpha1.PublicEndpointStatus{Machine: o.GetStatus().GetMachine()}
+	case *networkv1alpha1.EndpointService:
+		// machine: whether it is being rebound (checkRebinding).
+		c.(*networkv1alpha1.EndpointService).Status = &networkv1alpha1.EndpointServiceStatus{Machine: o.GetStatus().GetMachine()}
+	case *networkv1alpha1.NetworkEndpoint:
+		// ipv4: an address of its network no machine may be given
+		// (drawAddress, freeAddress, endpointAddresses).
+		c.(*networkv1alpha1.NetworkEndpoint).Status = &networkv1alpha1.NetworkEndpointStatus{Ipv4: o.GetStatus().GetIpv4()}
+	case *storagev1alpha1.FileShare:
+		// node, addresses: kept by the moved share, its addresses rewritten
+		// (writeShare), which reads whether it has a status at all; size:
+		// what it counts against the target's limits (tally,
+		// fileShareAmounts, shareGi).
+		if st := o.GetStatus(); st != nil {
+			c.(*storagev1alpha1.FileShare).Status = &storagev1alpha1.FileShareStatus{Node: st.GetNode(), Addresses: st.GetAddresses(), Size: st.GetSize()}
+		}
+	case *storagev1alpha1.Disk:
+		// size: what it counts against the target's limits, as a disk, a
+		// VM's root and an image's source (tally: diskAmounts, vmAmounts,
+		// customImageAmounts; diskGi).
+		c.(*storagev1alpha1.Disk).Status = &storagev1alpha1.DiskStatus{Size: o.GetStatus().GetSize()}
+	case *computev1alpha1.Container:
+		// disk: what its root disk has grown to, which it counts against
+		// the target's limits (tally: containerAmounts, grownDisk).
+		c.(*computev1alpha1.Container).Status = &computev1alpha1.ContainerStatus{Disk: o.GetStatus().GetDisk()}
+	case *storagev1alpha1.CustomImage:
+		// The Snapshotted and Ready conditions' status and reason: whether
+		// it still holds the disk it captures (heldSources,
+		// CustomImageHoldsSource), and whether it failed or is ready
+		// (customImageAmounts); disk_size, used_size, virtual_size: what it
+		// counts against the target's limits (tally, customImageAmounts).
+		st := &storagev1alpha1.CustomImageStatus{
+			DiskSize: o.GetStatus().GetDiskSize(), UsedSize: o.GetStatus().GetUsedSize(), VirtualSize: o.GetStatus().GetVirtualSize(),
+		}
+		for _, typ := range []string{computeapi.CustomImageSnapshotted, computeapi.CustomImageReady} {
+			if cond := conditions.Find(o.GetStatus().GetConditions(), typ); cond != nil {
+				st.Conditions = append(st.Conditions, &metav1.Condition{Type: typ, Status: cond.GetStatus(), Reason: cond.GetReason()})
+			}
+		}
+		c.(*storagev1alpha1.CustomImage).Status = st
+	}
+	return c
 }
 
 // withoutStatus is a copy of obj with no status.

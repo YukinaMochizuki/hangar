@@ -282,9 +282,25 @@ a moved object's data without anything telling its author to check.
 - **What the preview shows is what the move does.** A preview runs the
   move's own transaction to the end, writes included, and ends it without
   them, so it cannot say anything the move would not do. It returns a
-  digest of every object the move reads, in both projects, each by key and
-  revision, and a move may name it: one that does is refused if the digest
-  differs, and the client previews again. A store revision would not do:
+  digest of every object the move reads, in both projects, and a move may
+  name it: one that does is refused if the digest differs, and the client
+  previews again. An object counts by all but its status, and of its
+  status only the fields the move decides by, which `decidedStatus` in
+  `internal/apiserver/move.go` lists beside where each is read: a
+  Machine's phase and observed generation; what an Address, PortForward,
+  PublicEndpoint or EndpointService is bound to, and an Address's IPv6
+  address and a PortForward's port and node; a NetworkEndpoint's IPv4
+  address, which no machine may be given; a FileShare's node, addresses
+  and size; a Disk's size and a Container's grown disk; a CustomImage's
+  Snapshotted and Ready conditions and its sizes. A controller reporting
+  anything else between the preview and the move, such as a condition or
+  a CustomDomain becoming verified, which decides where an endpoint serves
+  but not what a move does, does not make the preview stale. A few reads
+  are of nothing the digest covers: the IPv6 addresses and endpoint
+  hostnames of other projects, hostname claims, and the
+  tenant's billing type. Each can only add a refusal, so a change in one
+  refuses the move rather than making it do other than its preview said.
+  A store revision would not do:
   an object deleted since, which can free the address the preview drew,
   leaves no revision behind. `hangar move` previews first and asks before
   it moves; the console shows the same list. How clearly the list says
