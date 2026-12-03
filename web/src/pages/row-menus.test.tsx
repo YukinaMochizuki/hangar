@@ -206,7 +206,16 @@ async function pageActions(c: Case, held: Held): Promise<string[]> {
   await screen.findAllByText(c.row);
   await answered(api);
   const group = screen.queryByRole("group", { name: "Actions" });
-  const head = group ? names([...group.querySelectorAll<HTMLElement>("button, a")]) : [];
+  const more = group && within(group).queryByRole("button", { name: "More actions" });
+  let head = group ? names([...group.querySelectorAll<HTMLElement>("button, a")].filter((b) => b !== more)) : [];
+  // What the head keeps in its "...", which the hook makes before Delete, as the row's menu holds it.
+  if (more) {
+    fireEvent.click(more);
+    const kept = names(within(screen.getByRole("menu")).getAllByRole("menuitem"));
+    fireEvent.keyDown(document, { key: "Escape" });
+    const del = head.indexOf("Delete");
+    head = del < 0 ? [...head, ...kept] : [...head.slice(0, del), ...kept, ...head.slice(del)];
+  }
   const labels = screen.queryAllByRole("button", { name: "Edit labels" }).length > 0;
   cleanup();
   if (!labels) return head;

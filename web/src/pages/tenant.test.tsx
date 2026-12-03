@@ -206,16 +206,16 @@ describe("TenantOverview", () => {
     expect((screen.getByLabelText("vCPU") as HTMLInputElement).value).toBe("2");
   });
 
-  it("offers Rename and Delete in the menu of a project the caller owns, asked of the project, after Edit limits", async () => {
+  it("offers Move to project, Rename and Delete in the menu of a project the caller owns, asked of the project, after Edit limits", async () => {
     // An owner of acme-web alone, with no role at the tenant.
     show({ creatableIn: [], owns: ["acme-web"] });
     fireEvent.click(await screen.findByRole("button", { name: "Actions for acme-web" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Rename", "Delete"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Move to project…", "Rename", "Delete"]);
     expect(screen.queryByRole("button", { name: "Actions for acme-agents" })).toBeNull();
     cleanup();
     show({ owns: ["acme-web"] });
     fireEvent.click(await screen.findByRole("button", { name: "Actions for acme-web" }));
-    await waitFor(() => expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Edit limits", "Rename", "Delete"]));
+    await waitFor(() => expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Edit limits", "Move to project…", "Rename", "Delete"]));
   });
 });
 

@@ -31,6 +31,8 @@ import { ImageDetail } from "@/pages/image-detail";
 import { ImageList } from "@/pages/image-list";
 import { MachineDetail } from "@/pages/machine-detail";
 import { MachineList } from "@/pages/machine-list";
+import { MovePage } from "@/pages/move";
+import { parseMoveName } from "@/lib/move";
 import { PlatformOverview } from "@/pages/monitoring";
 import { NodeDetail, NodeList } from "@/pages/nodes";
 import { PlatformBilling, StatementPage, TenantBilling } from "@/pages/billing";
@@ -228,6 +230,24 @@ const newCustomImageRoute = createRoute({
   component: function NewCustomImage() {
     const { disk, upload } = newCustomImageRoute.useSearch();
     return <CreateCustomImage key={`${disk}/${upload}`} disk={disk} mode={upload ? "upload" : undefined} />;
+  },
+});
+
+// Move to project, from an object's "..." (objects names it, as
+// virtualmachine/db, several separated by commas) or the project's.
+const moveRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "/move",
+  validateSearch: (s: Record<string, unknown>): { objects?: string; to?: string; dependents?: 1 } => ({
+    ...(typeof s.objects === "string" && s.objects !== "" && { objects: s.objects }),
+    ...(typeof s.to === "string" && s.to !== "" && { to: s.to }),
+    ...((s.dependents === 1 || s.dependents === "1") && { dependents: 1 as const }),
+  }),
+  component: function Move() {
+    const { project } = moveRoute.useParams();
+    const { objects = "", to, dependents } = moveRoute.useSearch();
+    const picked = objects.split(",").flatMap((s) => parseMoveName(s) ?? []);
+    return <MovePage key={`${objects}/${to}/${dependents}`} project={project} picked={picked} initialTo={to} dependents={!!dependents} />;
   },
 });
 
@@ -590,6 +610,7 @@ export const routeTree = rootRoute.addChildren([
     vmRoute,
     newRoute,
     newDiskRoute,
+    moveRoute,
     newNetworkRoute,
     newAddressRoute,
     newEndpointRoute,

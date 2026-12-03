@@ -3,7 +3,7 @@
 
 import { useNavigate } from "@tanstack/react-router";
 import { VirtualMachineDeletePolicy } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
-import { ImagePlus, Pencil, Play, Square, Trash2, X } from "lucide-react";
+import { FolderInput, ImagePlus, Pencil, Play, Square, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ConfirmDeleteDialog } from "@/components/delete-dialog";
 import { EditLabelsDialog } from "@/components/labels-dialog";
@@ -85,6 +85,11 @@ export function useMachineActions(m: MachineView, can: Can, after?: () => void):
   if (m.kind === "VirtualMachine" && rootDisk && can(capturePerm)) {
     const link = { to: "/projects/$project/new/custom-image", params: { project: m.project }, search: { disk: rootDisk } };
     actions.push({ label: "Create image", icon: ImagePlus, disabled: m.deleting || isLive(m), link, more: true, onSelect: () => void navigate(link) });
+  }
+  // Moving takes it out of this project: its apply and its delete. Offered while it runs too: the page says why it cannot be picked then.
+  if (mayApply && mayDelete) {
+    const link = { to: "/projects/$project/move", params: { project: m.project }, search: { objects: `${m.kind.toLowerCase()}/${m.name}` } };
+    actions.push({ label: "Move to project…", icon: FolderInput, disabled: m.deleting, link, more: true, onSelect: () => void navigate(link) });
   }
   if (mayDelete) actions.push({ label: "Delete", icon: Trash2, danger: true, onSelect: () => setOpen("delete") });
   const close = () => setOpen(null);

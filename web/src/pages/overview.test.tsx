@@ -37,10 +37,10 @@ function show(held: string[]) {
 }
 
 describe("Overview's head", () => {
-  it("holds Rename and Delete in its \"...\", asked of the project it shows, and opens their dialogs", async () => {
+  it("holds Move to project, Rename and Delete in its \"...\", asked of the project it shows, and opens their dialogs", async () => {
     show(["tenancy.projects.apply", "tenancy.projects.delete"]);
     fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Rename", "Delete"]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent?.trim())).toEqual(["Move to project…", "Rename", "Delete"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
     expect(await screen.findByLabelText("Display name")).toBeTruthy();
   });

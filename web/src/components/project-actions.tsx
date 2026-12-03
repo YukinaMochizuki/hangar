@@ -4,7 +4,7 @@
 
 import { useNavigate } from "@tanstack/react-router";
 import type { Project } from "@hangar/api/hangar/tenancy/v1alpha1/project_pb";
-import { Pencil, Trash2 } from "lucide-react";
+import { FolderInput, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/delete-dialog";
 import { Dialog } from "@/components/dialog";
@@ -32,8 +32,13 @@ export function useProjectCan(project: string | undefined) {
  */
 export function useProjectActions(p: Project | undefined, can: Can): ActionSet {
   const [open, setOpen] = useState<"rename" | "delete" | null>(null);
+  const navigate = useNavigate();
   const actions: ObjectAction[] = [];
-  // Both seldom used, so the head keeps them in its "...".
+  // All seldom used, so the head keeps them in its "...".
+  if (p && can(projectPerms.apply)) {
+    const link = { to: "/projects/$project/move", params: { project: p.metadata?.name ?? "" } };
+    actions.push({ label: "Move to project…", icon: FolderInput, more: true, link, onSelect: () => void navigate(link) });
+  }
   if (p && can(projectPerms.apply)) actions.push({ label: "Rename", icon: Pencil, more: true, onSelect: () => setOpen("rename") });
   if (p && can(projectPerms.delete)) actions.push({ label: "Delete", icon: Trash2, danger: true, more: true, onSelect: () => setOpen("delete") });
   const close = () => setOpen(null);

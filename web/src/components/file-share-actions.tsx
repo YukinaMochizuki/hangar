@@ -3,7 +3,7 @@
 // TestPermissions holds its permission.
 
 import type { FileShare } from "@hangar/api/hangar/storage/v1alpha1/file_share_pb";
-import { FolderOpen, HardDrive, Network as NetworkIcon, Trash2 } from "lucide-react";
+import { FolderInput, FolderOpen, HardDrive, Network as NetworkIcon, Trash2 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { DeleteShareDialog, EditNetworksDialog, GrowShareDialog, useDeclarations } from "@/components/file-shares";
@@ -37,6 +37,10 @@ export function useFileShareActions(s: FileShare, can: Can, after?: () => void):
   if (canApply) {
     actions.push({ label: "Edit networks", icon: NetworkIcon, onSelect: () => setEditing(networks) });
     actions.push({ label: "Grow", icon: HardDrive, onSelect: () => setOpen("grow") });
+  }
+  if (canApply && canDelete) {
+    const link = { to: "/projects/$project/move", params: { project }, search: { objects: `fileshare/${s.metadata?.name ?? ""}` } };
+    actions.push({ label: "Move to project…", icon: FolderInput, disabled: !!s.metadata?.deleteTime, link, more: true, onSelect: () => void navigate(link) });
   }
   if (canDelete) actions.push({ label: "Delete", icon: Trash2, danger: true, onSelect: () => setOpen("delete") });
   const close = () => setOpen(null);
