@@ -92,7 +92,10 @@ message MoveResponse {
   // What was moved, or would be: what was named and what it owns.
   repeated MoveObject objects = 1;
   // Each thing a user sees that the move changes, or keeps where they may
-  // expect it to change.
+  // expect it to change. They come grouped by named object, in the order
+  // the request names them: first the named object's own changes, then
+  // those of each object it owns (owner set). Within one object they come
+  // in a fixed order, its MOVES_WITH change first.
   repeated MoveChange changes = 2;
   // Why the move is refused, each with what to do about it. A validate_only
   // call answers them here; a move is refused (FAILED_PRECONDITION) with
@@ -106,11 +109,47 @@ message MoveResponse {
 message MoveChange {
   // The object it is of, in the source project.
   MoveObject object = 1;
-  // What changes, in words: "IPv4 address of eth0", "DNS name".
+  // What changes, in words: "IPv4 address of eth0", "DNS name",
+  // "project" for MOVES_WITH, "secret regcred" for a Secret.
   string what = 2;
+  // Before the move. Empty for COPIED, REUSED and MISSING.
   string old_value = 3;
-  // Equal to old_value for something kept.
+  // After the move: equal to old_value for KEPT. Empty for COPIED, REUSED
+  // and MISSING.
   string new_value = 4;
-  // What the user has to do or know, if anything.
+  // What the user has to know, or do, in a sentence or two; may be empty.
   string note = 5;
+  // How to show it.
+  MoveChangeType type = 6;
+  // For an object the move takes without being named (a Machine, a root
+  // Disk, an endpoint, a dependent, a Secret copied), the named object it
+  // moves with, under which a renderer shows it; unset for a named object.
+  MoveObject owner = 7;
+  // Whether the user must do something by hand once the object has moved,
+  // which note says: the platform cannot do it for them. A renderer lists
+  // these again at the end, as what the user must do.
+  bool action_required = 8;
+}
+
+// MoveChangeType says what a MoveChange is, for a renderer to say in words.
+enum MoveChangeType {
+  MOVE_CHANGE_TYPE_UNSPECIFIED = 0;
+  // old_value becomes new_value.
+  MOVE_CHANGE_TYPE_CHANGED = 1;
+  // Stays as it is, where the user may expect it to change: old_value and
+  // new_value are both the value. Shown as the value and "kept".
+  MOVE_CHANGE_TYPE_KEPT = 2;
+  // The object itself moves, keeping its uid and its data: what is
+  // "project", old_value the source and new_value the target. Each moved
+  // object has one, the first of its changes; with owner set, it moves with
+  // that object.
+  MOVE_CHANGE_TYPE_MOVES_WITH = 3;
+  // A Secret a moved Container names is copied to the target, as a secret
+  // of its own with the same type and data; the source keeps its own.
+  MOVE_CHANGE_TYPE_COPIED = 4;
+  // A Secret a moved Container names is not copied: the target's secret of
+  // that name is used.
+  MOVE_CHANGE_TYPE_REUSED = 5;
+  // A Secret a moved Container names exists in neither project.
+  MOVE_CHANGE_TYPE_MISSING = 6;
 }

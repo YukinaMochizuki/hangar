@@ -2,15 +2,15 @@
 // @generated from file hangar/tenancy/v1alpha1/move.proto (package hangar.tenancy.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file hangar/tenancy/v1alpha1/move.proto.
  */
 export const file_hangar_tenancy_v1alpha1_move: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9tb3ZlLnByb3RvEhdoYW5nYXIudGVuYW5jeS52MWFscGhhMSLAAgoLTW92ZVJlcXVlc3QSFgoOc291cmNlX3Byb2plY3QYASABKAkSFgoOdGFyZ2V0X3Byb2plY3QYAiABKAkSNAoHb2JqZWN0cxgDIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSOgoKaW50ZXJmYWNlcxgEIAMoCzImLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVJbnRlcmZhY2USFQoNdmFsaWRhdGVfb25seRgFIAEoCBIPCgdwcmV2aWV3GAYgASgJEkoKE2ZpbGVfc2hhcmVfbmV0d29ya3MYByADKAsyLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlRmlsZVNoYXJlTmV0d29yaxIbChNyZWNyZWF0ZV9kZXBlbmRlbnRzGAggASgIIigKCk1vdmVPYmplY3QSDAoEa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJIoIBCg1Nb3ZlSW50ZXJmYWNlEjQKB21hY2hpbmUYASABKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EhEKCWludGVyZmFjZRgCIAEoCRIPCgduZXR3b3JrGAMgASgJEhcKD3NlY3VyaXR5X2dyb3VwcxgEIAMoCSJTChRNb3ZlRmlsZVNoYXJlTmV0d29yaxISCgpmaWxlX3NoYXJlGAEgASgJEg8KB25ldHdvcmsYAiABKAkSFgoOdGFyZ2V0X25ldHdvcmsYAyABKAkinQEKDE1vdmVSZXNwb25zZRI0CgdvYmplY3RzGAEgAygLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBI0CgdjaGFuZ2VzGAIgAygLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZUNoYW5nZRIQCghyZWZ1c2FscxgDIAMoCRIPCgdwcmV2aWV3GAQgASgJIoMBCgpNb3ZlQ2hhbmdlEjMKBm9iamVjdBgBIAEoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSDAoEd2hhdBgCIAEoCRIRCglvbGRfdmFsdWUYAyABKAkSEQoJbmV3X3ZhbHVlGAQgASgJEgwKBG5vdGUYBSABKAkyYgoLTW92ZVNlcnZpY2USUwoETW92ZRIkLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVSZXF1ZXN0GiUuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZVJlc3BvbnNlQvgBChtjb20uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTFCCU1vdmVQcm90b1ABWlBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci90ZW5hbmN5L3YxYWxwaGExO3RlbmFuY3l2MWFscGhhMaICA0hUWKoCF0hhbmdhci5UZW5hbmN5LlYxYWxwaGExygIXSGFuZ2FyXFRlbmFuY3lcVjFhbHBoYTHiAiNIYW5nYXJcVGVuYW5jeVxWMWFscGhhMVxHUEJNZXRhZGF0YeoCGUhhbmdhcjo6VGVuYW5jeTo6VjFhbHBoYTFiBnByb3RvMw");
+  fileDesc("CiJoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9tb3ZlLnByb3RvEhdoYW5nYXIudGVuYW5jeS52MWFscGhhMSLAAgoLTW92ZVJlcXVlc3QSFgoOc291cmNlX3Byb2plY3QYASABKAkSFgoOdGFyZ2V0X3Byb2plY3QYAiABKAkSNAoHb2JqZWN0cxgDIAMoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSOgoKaW50ZXJmYWNlcxgEIAMoCzImLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVJbnRlcmZhY2USFQoNdmFsaWRhdGVfb25seRgFIAEoCBIPCgdwcmV2aWV3GAYgASgJEkoKE2ZpbGVfc2hhcmVfbmV0d29ya3MYByADKAsyLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlRmlsZVNoYXJlTmV0d29yaxIbChNyZWNyZWF0ZV9kZXBlbmRlbnRzGAggASgIIigKCk1vdmVPYmplY3QSDAoEa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJIoIBCg1Nb3ZlSW50ZXJmYWNlEjQKB21hY2hpbmUYASABKAsyIy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Nb3ZlT2JqZWN0EhEKCWludGVyZmFjZRgCIAEoCRIPCgduZXR3b3JrGAMgASgJEhcKD3NlY3VyaXR5X2dyb3VwcxgEIAMoCSJTChRNb3ZlRmlsZVNoYXJlTmV0d29yaxISCgpmaWxlX3NoYXJlGAEgASgJEg8KB25ldHdvcmsYAiABKAkSFgoOdGFyZ2V0X25ldHdvcmsYAyABKAkinQEKDE1vdmVSZXNwb25zZRI0CgdvYmplY3RzGAEgAygLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBI0CgdjaGFuZ2VzGAIgAygLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZUNoYW5nZRIQCghyZWZ1c2FscxgDIAMoCRIPCgdwcmV2aWV3GAQgASgJIocCCgpNb3ZlQ2hhbmdlEjMKBm9iamVjdBgBIAEoCzIjLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVPYmplY3QSDAoEd2hhdBgCIAEoCRIRCglvbGRfdmFsdWUYAyABKAkSEQoJbmV3X3ZhbHVlGAQgASgJEgwKBG5vdGUYBSABKAkSNQoEdHlwZRgGIAEoDjInLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVDaGFuZ2VUeXBlEjIKBW93bmVyGAcgASgLMiMuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZU9iamVjdBIXCg9hY3Rpb25fcmVxdWlyZWQYCCABKAgq5AEKDk1vdmVDaGFuZ2VUeXBlEiAKHE1PVkVfQ0hBTkdFX1RZUEVfVU5TUEVDSUZJRUQQABIcChhNT1ZFX0NIQU5HRV9UWVBFX0NIQU5HRUQQARIZChVNT1ZFX0NIQU5HRV9UWVBFX0tFUFQQAhIfChtNT1ZFX0NIQU5HRV9UWVBFX01PVkVTX1dJVEgQAxIbChdNT1ZFX0NIQU5HRV9UWVBFX0NPUElFRBAEEhsKF01PVkVfQ0hBTkdFX1RZUEVfUkVVU0VEEAUSHAoYTU9WRV9DSEFOR0VfVFlQRV9NSVNTSU5HEAYyYgoLTW92ZVNlcnZpY2USUwoETW92ZRIkLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLk1vdmVSZXF1ZXN0GiUuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuTW92ZVJlc3BvbnNlQvgBChtjb20uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTFCCU1vdmVQcm90b1ABWlBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci90ZW5hbmN5L3YxYWxwaGExO3RlbmFuY3l2MWFscGhhMaICA0hUWKoCF0hhbmdhci5UZW5hbmN5LlYxYWxwaGExygIXSGFuZ2FyXFRlbmFuY3lcVjFhbHBoYTHiAiNIYW5nYXJcVGVuYW5jeVxWMWFscGhhMVxHUEJNZXRhZGF0YeoCGUhhbmdhcjo6VGVuYW5jeTo6VjFhbHBoYTFiBnByb3RvMw");
 
 /**
  * @generated from message hangar.tenancy.v1alpha1.MoveRequest
@@ -216,7 +216,10 @@ export type MoveResponse = Message<"hangar.tenancy.v1alpha1.MoveResponse"> & {
 
   /**
    * Each thing a user sees that the move changes, or keeps where they may
-   * expect it to change.
+   * expect it to change. They come grouped by named object, in the order
+   * the request names them: first the named object's own changes, then
+   * those of each object it owns (owner set). Within one object they come
+   * in a fixed order, its MOVES_WITH change first.
    *
    * @generated from field: repeated hangar.tenancy.v1alpha1.MoveChange changes = 2;
    */
@@ -259,30 +262,59 @@ export type MoveChange = Message<"hangar.tenancy.v1alpha1.MoveChange"> & {
   object?: MoveObject | undefined;
 
   /**
-   * What changes, in words: "IPv4 address of eth0", "DNS name".
+   * What changes, in words: "IPv4 address of eth0", "DNS name",
+   * "project" for MOVES_WITH, "secret regcred" for a Secret.
    *
    * @generated from field: string what = 2;
    */
   what: string;
 
   /**
+   * Before the move. Empty for COPIED, REUSED and MISSING.
+   *
    * @generated from field: string old_value = 3;
    */
   oldValue: string;
 
   /**
-   * Equal to old_value for something kept.
+   * After the move: equal to old_value for KEPT. Empty for COPIED, REUSED
+   * and MISSING.
    *
    * @generated from field: string new_value = 4;
    */
   newValue: string;
 
   /**
-   * What the user has to do or know, if anything.
+   * What the user has to know, or do, in a sentence or two; may be empty.
    *
    * @generated from field: string note = 5;
    */
   note: string;
+
+  /**
+   * How to show it.
+   *
+   * @generated from field: hangar.tenancy.v1alpha1.MoveChangeType type = 6;
+   */
+  type: MoveChangeType;
+
+  /**
+   * For an object the move takes without being named (a Machine, a root
+   * Disk, an endpoint, a dependent, a Secret copied), the named object it
+   * moves with, under which a renderer shows it; unset for a named object.
+   *
+   * @generated from field: hangar.tenancy.v1alpha1.MoveObject owner = 7;
+   */
+  owner?: MoveObject | undefined;
+
+  /**
+   * Whether the user must do something by hand once the object has moved,
+   * which note says: the platform cannot do it for them. A renderer lists
+   * these again at the end, as what the user must do.
+   *
+   * @generated from field: bool action_required = 8;
+   */
+  actionRequired: boolean;
 };
 
 /**
@@ -291,6 +323,72 @@ export type MoveChange = Message<"hangar.tenancy.v1alpha1.MoveChange"> & {
  */
 export const MoveChangeSchema: GenMessage<MoveChange> = /*@__PURE__*/
   messageDesc(file_hangar_tenancy_v1alpha1_move, 5);
+
+/**
+ * MoveChangeType says what a MoveChange is, for a renderer to say in words.
+ *
+ * @generated from enum hangar.tenancy.v1alpha1.MoveChangeType
+ */
+export enum MoveChangeType {
+  /**
+   * @generated from enum value: MOVE_CHANGE_TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * old_value becomes new_value.
+   *
+   * @generated from enum value: MOVE_CHANGE_TYPE_CHANGED = 1;
+   */
+  CHANGED = 1,
+
+  /**
+   * Stays as it is, where the user may expect it to change: old_value and
+   * new_value are both the value. Shown as the value and "kept".
+   *
+   * @generated from enum value: MOVE_CHANGE_TYPE_KEPT = 2;
+   */
+  KEPT = 2,
+
+  /**
+   * The object itself moves, keeping its uid and its data: what is
+   * "project", old_value the source and new_value the target. Each moved
+   * object has one, the first of its changes; with owner set, it moves with
+   * that object.
+   *
+   * @generated from enum value: MOVE_CHANGE_TYPE_MOVES_WITH = 3;
+   */
+  MOVES_WITH = 3,
+
+  /**
+   * A Secret a moved Container names is copied to the target, as a secret
+   * of its own with the same type and data; the source keeps its own.
+   *
+   * @generated from enum value: MOVE_CHANGE_TYPE_COPIED = 4;
+   */
+  COPIED = 4,
+
+  /**
+   * A Secret a moved Container names is not copied: the target's secret of
+   * that name is used.
+   *
+   * @generated from enum value: MOVE_CHANGE_TYPE_REUSED = 5;
+   */
+  REUSED = 5,
+
+  /**
+   * A Secret a moved Container names exists in neither project.
+   *
+   * @generated from enum value: MOVE_CHANGE_TYPE_MISSING = 6;
+   */
+  MISSING = 6,
+}
+
+/**
+ * Describes the enum hangar.tenancy.v1alpha1.MoveChangeType.
+ */
+export const MoveChangeTypeSchema: GenEnum<MoveChangeType> = /*@__PURE__*/
+  enumDesc(file_hangar_tenancy_v1alpha1_move, 0);
 
 /**
  * MoveService moves objects from one project to another of the same tenant,
