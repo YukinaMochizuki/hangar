@@ -125,6 +125,33 @@ func getIn[T proto.Message](t *testing.T, s *Server, system context.Context, r r
 	return obj.(T)
 }
 
+// outline is res's changes in order, one line each: the object, the
+// object it moves with if any, the change's type, what changes, and "!"
+// when the user must act on it.
+func outline(res *tenancyv1alpha1.MoveResponse) []string {
+	var out []string
+	for _, c := range res.GetChanges() {
+		line := c.GetObject().GetKind() + "/" + c.GetObject().GetName()
+		if o := c.GetOwner(); o != nil {
+			line += " (" + o.GetKind() + "/" + o.GetName() + ")"
+		}
+		line += " " + strings.TrimPrefix(c.GetType().String(), "MOVE_CHANGE_TYPE_") + " " + c.GetWhat()
+		if c.GetActionRequired() {
+			line += " !"
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// wantOutline fails t unless res's changes are, in order, want (outline).
+func wantOutline(t *testing.T, res *tenancyv1alpha1.MoveResponse, want ...string) {
+	t.Helper()
+	if got := outline(res); !slices.Equal(got, want) {
+		t.Errorf("changes:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
 func changeOf(res *tenancyv1alpha1.MoveResponse, what string) *tenancyv1alpha1.MoveChange {
 	i := slices.IndexFunc(res.GetChanges(), func(c *tenancyv1alpha1.MoveChange) bool { return c.GetWhat() == what })
 	if i < 0 {
@@ -181,6 +208,28 @@ func TestAMoveKeepsUidsAndDataAndChangesAddresses(t *testing.T) {
 	}
 	if changeOf(preview, "TPM key") == nil {
 		t.Error("the preview does not say the TPM key is sealed again")
+	}
+	// Grouped by what is named, in the order named; each named Disk says
+	// it moves, its volume kept.
+	reordered, err := callMove(s, user, moveReq(true, "Disk/data", "VirtualMachine/db", "Disk/db-root"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOutline(t, reordered,
+		"Disk/data MOVES_WITH project",
+		"VirtualMachine/db MOVES_WITH project",
+		"VirtualMachine/db CHANGED DNS name",
+		"VirtualMachine/db CHANGED DNS name (alias on eth0)",
+		"VirtualMachine/db CHANGED network of eth0",
+		"VirtualMachine/db CHANGED security groups of eth0",
+		"VirtualMachine/db CHANGED IPv4 address of eth0",
+		"VirtualMachine/db KEPT IPv6 address of eth0",
+		"VirtualMachine/db CHANGED TPM key",
+		"Machine/vm-db (VirtualMachine/db) MOVES_WITH project",
+		"Disk/db-root MOVES_WITH project",
+	)
+	if c := reordered.GetChanges()[0]; c.GetOldValue() != "web" || c.GetNewValue() != "ops" || c.GetNote() != volumeKept {
+		t.Errorf("disk data's change %v, want it moving from web to ops, its volume kept", c)
 	}
 
 	req := moveReq(false, "VirtualMachine/db", "Disk/db-root", "Disk/data")
@@ -273,8 +322,11 @@ func TestAMoveHeldToAStalePreviewIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := changeOf(again, "IPv4 address of eth0"); c.GetNewValue() != movedIPv4 {
-		t.Errorf("a new preview's IPv4 change %v, want to %s", c, movedIPv4)
+	// The address it had is free in ops now: kept, which is nothing for the
+	// user to do.
+	if c := changeOf(again, "IPv4 address of eth0"); c.GetOldValue() != movedIPv4 || c.GetNewValue() != movedIPv4 ||
+		c.GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_KEPT || c.GetActionRequired() {
+		t.Errorf("a new preview's IPv4 change %v, want %s kept", c, movedIPv4)
 	}
 }
 
@@ -539,8 +591,8 @@ func TestAMoveLandsInterfacesWhereAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := changeOf(res, "security groups of eth0"); c.GetOldValue() != "default" || c.GetNewValue() != "db" {
-		t.Errorf("security groups change %v, want default to db", c)
+	if c := changeOf(res, "security groups of eth0"); c.GetOldValue() != "web/default" || c.GetNewValue() != "ops/db" {
+		t.Errorf("security groups change %v, want web/default to ops/db", c)
 	}
 	nic := getIn[*computev1alpha1.Machine](t, s, system, registry.Machine, "ops", vmMachineName("db")).GetSpec().GetInterfaces()[0]
 	if nic.GetNetwork() != "back" || nic.GetIpv4() != "10.1.0.2/24" || !slices.Equal(nic.GetSecurityGroups(), []string{"db"}) {
@@ -604,6 +656,12 @@ func TestAnImageRootDiskMovesWithItsVM(t *testing.T) {
 	if !slices.ContainsFunc(res.GetObjects(), func(o *tenancyv1alpha1.MoveObject) bool { return o.GetKind() == "Disk" && o.GetName() == "app-root" }) {
 		t.Errorf("moved %v, want app-root with app", res.GetObjects())
 	}
+	// It has no machine yet, so no addresses to change.
+	wantOutline(t, res,
+		"VirtualMachine/app MOVES_WITH project",
+		"VirtualMachine/app CHANGED DNS name",
+		"Disk/app-root (VirtualMachine/app) MOVES_WITH project",
+	)
 	if getIn[*storagev1alpha1.Disk](t, s, system, registry.Disk, "ops", "app-root") == nil {
 		t.Error("app-root is not in ops")
 	}

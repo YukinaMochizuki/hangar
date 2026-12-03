@@ -21,6 +21,80 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// MoveChangeType says what a MoveChange is, for a renderer to say in words.
+type MoveChangeType int32
+
+const (
+	MoveChangeType_MOVE_CHANGE_TYPE_UNSPECIFIED MoveChangeType = 0
+	// old_value becomes new_value.
+	MoveChangeType_MOVE_CHANGE_TYPE_CHANGED MoveChangeType = 1
+	// Stays as it is, where the user may expect it to change: old_value and
+	// new_value are both the value. Shown as the value and "kept".
+	MoveChangeType_MOVE_CHANGE_TYPE_KEPT MoveChangeType = 2
+	// The object itself moves, keeping its uid and its data: what is
+	// "project", old_value the source and new_value the target. Each moved
+	// object has one, the first of its changes; with owner set, it moves with
+	// that object.
+	MoveChangeType_MOVE_CHANGE_TYPE_MOVES_WITH MoveChangeType = 3
+	// A Secret a moved Container names is copied to the target, as a secret
+	// of its own with the same type and data; the source keeps its own.
+	MoveChangeType_MOVE_CHANGE_TYPE_COPIED MoveChangeType = 4
+	// A Secret a moved Container names is not copied: the target's secret of
+	// that name is used.
+	MoveChangeType_MOVE_CHANGE_TYPE_REUSED MoveChangeType = 5
+	// A Secret a moved Container names exists in neither project.
+	MoveChangeType_MOVE_CHANGE_TYPE_MISSING MoveChangeType = 6
+)
+
+// Enum value maps for MoveChangeType.
+var (
+	MoveChangeType_name = map[int32]string{
+		0: "MOVE_CHANGE_TYPE_UNSPECIFIED",
+		1: "MOVE_CHANGE_TYPE_CHANGED",
+		2: "MOVE_CHANGE_TYPE_KEPT",
+		3: "MOVE_CHANGE_TYPE_MOVES_WITH",
+		4: "MOVE_CHANGE_TYPE_COPIED",
+		5: "MOVE_CHANGE_TYPE_REUSED",
+		6: "MOVE_CHANGE_TYPE_MISSING",
+	}
+	MoveChangeType_value = map[string]int32{
+		"MOVE_CHANGE_TYPE_UNSPECIFIED": 0,
+		"MOVE_CHANGE_TYPE_CHANGED":     1,
+		"MOVE_CHANGE_TYPE_KEPT":        2,
+		"MOVE_CHANGE_TYPE_MOVES_WITH":  3,
+		"MOVE_CHANGE_TYPE_COPIED":      4,
+		"MOVE_CHANGE_TYPE_REUSED":      5,
+		"MOVE_CHANGE_TYPE_MISSING":     6,
+	}
+)
+
+func (x MoveChangeType) Enum() *MoveChangeType {
+	p := new(MoveChangeType)
+	*p = x
+	return p
+}
+
+func (x MoveChangeType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MoveChangeType) Descriptor() protoreflect.EnumDescriptor {
+	return file_hangar_tenancy_v1alpha1_move_proto_enumTypes[0].Descriptor()
+}
+
+func (MoveChangeType) Type() protoreflect.EnumType {
+	return &file_hangar_tenancy_v1alpha1_move_proto_enumTypes[0]
+}
+
+func (x MoveChangeType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MoveChangeType.Descriptor instead.
+func (MoveChangeType) EnumDescriptor() ([]byte, []int) {
+	return file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP(), []int{0}
+}
+
 type MoveRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SourceProject string                 `protobuf:"bytes,1,opt,name=source_project,json=sourceProject,proto3" json:"source_project,omitempty"`
@@ -348,7 +422,10 @@ type MoveResponse struct {
 	// What was moved, or would be: what was named and what it owns.
 	Objects []*MoveObject `protobuf:"bytes,1,rep,name=objects,proto3" json:"objects,omitempty"`
 	// Each thing a user sees that the move changes, or keeps where they may
-	// expect it to change.
+	// expect it to change. They come grouped by named object, in the order
+	// the request names them: first the named object's own changes, then
+	// those of each object it owns (owner set). Within one object they come
+	// in a fixed order, its MOVES_WITH change first.
 	Changes []*MoveChange `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
 	// Why the move is refused, each with what to do about it. A validate_only
 	// call answers them here; a move is refused (FAILED_PRECONDITION) with
@@ -423,15 +500,28 @@ type MoveChange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The object it is of, in the source project.
 	Object *MoveObject `protobuf:"bytes,1,opt,name=object,proto3" json:"object,omitempty"`
-	// What changes, in words: "IPv4 address of eth0", "DNS name".
-	What     string `protobuf:"bytes,2,opt,name=what,proto3" json:"what,omitempty"`
+	// What changes, in words: "IPv4 address of eth0", "DNS name",
+	// "project" for MOVES_WITH, "secret regcred" for a Secret.
+	What string `protobuf:"bytes,2,opt,name=what,proto3" json:"what,omitempty"`
+	// Before the move. Empty for COPIED, REUSED and MISSING.
 	OldValue string `protobuf:"bytes,3,opt,name=old_value,json=oldValue,proto3" json:"old_value,omitempty"`
-	// Equal to old_value for something kept.
+	// After the move: equal to old_value for KEPT. Empty for COPIED, REUSED
+	// and MISSING.
 	NewValue string `protobuf:"bytes,4,opt,name=new_value,json=newValue,proto3" json:"new_value,omitempty"`
-	// What the user has to do or know, if anything.
-	Note          string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// What the user has to know, or do, in a sentence or two; may be empty.
+	Note string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	// How to show it.
+	Type MoveChangeType `protobuf:"varint,6,opt,name=type,proto3,enum=hangar.tenancy.v1alpha1.MoveChangeType" json:"type,omitempty"`
+	// For an object the move takes without being named (a Machine, a root
+	// Disk, an endpoint, a dependent, a Secret copied), the named object it
+	// moves with, under which a renderer shows it; unset for a named object.
+	Owner *MoveObject `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Whether the user must do something by hand once the object has moved,
+	// which note says: the platform cannot do it for them. A renderer lists
+	// these again at the end, as what the user must do.
+	ActionRequired bool `protobuf:"varint,8,opt,name=action_required,json=actionRequired,proto3" json:"action_required,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MoveChange) Reset() {
@@ -499,6 +589,27 @@ func (x *MoveChange) GetNote() string {
 	return ""
 }
 
+func (x *MoveChange) GetType() MoveChangeType {
+	if x != nil {
+		return x.Type
+	}
+	return MoveChangeType_MOVE_CHANGE_TYPE_UNSPECIFIED
+}
+
+func (x *MoveChange) GetOwner() *MoveObject {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *MoveChange) GetActionRequired() bool {
+	if x != nil {
+		return x.ActionRequired
+	}
+	return false
+}
+
 var File_hangar_tenancy_v1alpha1_move_proto protoreflect.FileDescriptor
 
 const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
@@ -533,14 +644,25 @@ const file_hangar_tenancy_v1alpha1_move_proto_rawDesc = "" +
 	"\aobjects\x18\x01 \x03(\v2#.hangar.tenancy.v1alpha1.MoveObjectR\aobjects\x12=\n" +
 	"\achanges\x18\x02 \x03(\v2#.hangar.tenancy.v1alpha1.MoveChangeR\achanges\x12\x1a\n" +
 	"\brefusals\x18\x03 \x03(\tR\brefusals\x12\x18\n" +
-	"\apreview\x18\x04 \x01(\tR\apreview\"\xab\x01\n" +
+	"\apreview\x18\x04 \x01(\tR\apreview\"\xcc\x02\n" +
 	"\n" +
 	"MoveChange\x12;\n" +
 	"\x06object\x18\x01 \x01(\v2#.hangar.tenancy.v1alpha1.MoveObjectR\x06object\x12\x12\n" +
 	"\x04what\x18\x02 \x01(\tR\x04what\x12\x1b\n" +
 	"\told_value\x18\x03 \x01(\tR\boldValue\x12\x1b\n" +
 	"\tnew_value\x18\x04 \x01(\tR\bnewValue\x12\x12\n" +
-	"\x04note\x18\x05 \x01(\tR\x04note2b\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\x12;\n" +
+	"\x04type\x18\x06 \x01(\x0e2'.hangar.tenancy.v1alpha1.MoveChangeTypeR\x04type\x129\n" +
+	"\x05owner\x18\a \x01(\v2#.hangar.tenancy.v1alpha1.MoveObjectR\x05owner\x12'\n" +
+	"\x0faction_required\x18\b \x01(\bR\x0eactionRequired*\xe4\x01\n" +
+	"\x0eMoveChangeType\x12 \n" +
+	"\x1cMOVE_CHANGE_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18MOVE_CHANGE_TYPE_CHANGED\x10\x01\x12\x19\n" +
+	"\x15MOVE_CHANGE_TYPE_KEPT\x10\x02\x12\x1f\n" +
+	"\x1bMOVE_CHANGE_TYPE_MOVES_WITH\x10\x03\x12\x1b\n" +
+	"\x17MOVE_CHANGE_TYPE_COPIED\x10\x04\x12\x1b\n" +
+	"\x17MOVE_CHANGE_TYPE_REUSED\x10\x05\x12\x1c\n" +
+	"\x18MOVE_CHANGE_TYPE_MISSING\x10\x062b\n" +
 	"\vMoveService\x12S\n" +
 	"\x04Move\x12$.hangar.tenancy.v1alpha1.MoveRequest\x1a%.hangar.tenancy.v1alpha1.MoveResponseB\xf8\x01\n" +
 	"\x1bcom.hangar.tenancy.v1alpha1B\tMoveProtoP\x01ZPgithub.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1;tenancyv1alpha1\xa2\x02\x03HTX\xaa\x02\x17Hangar.Tenancy.V1alpha1\xca\x02\x17Hangar\\Tenancy\\V1alpha1\xe2\x02#Hangar\\Tenancy\\V1alpha1\\GPBMetadata\xea\x02\x19Hangar::Tenancy::V1alpha1b\x06proto3"
@@ -557,30 +679,34 @@ func file_hangar_tenancy_v1alpha1_move_proto_rawDescGZIP() []byte {
 	return file_hangar_tenancy_v1alpha1_move_proto_rawDescData
 }
 
+var file_hangar_tenancy_v1alpha1_move_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_hangar_tenancy_v1alpha1_move_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_hangar_tenancy_v1alpha1_move_proto_goTypes = []any{
-	(*MoveRequest)(nil),          // 0: hangar.tenancy.v1alpha1.MoveRequest
-	(*MoveObject)(nil),           // 1: hangar.tenancy.v1alpha1.MoveObject
-	(*MoveInterface)(nil),        // 2: hangar.tenancy.v1alpha1.MoveInterface
-	(*MoveFileShareNetwork)(nil), // 3: hangar.tenancy.v1alpha1.MoveFileShareNetwork
-	(*MoveResponse)(nil),         // 4: hangar.tenancy.v1alpha1.MoveResponse
-	(*MoveChange)(nil),           // 5: hangar.tenancy.v1alpha1.MoveChange
+	(MoveChangeType)(0),          // 0: hangar.tenancy.v1alpha1.MoveChangeType
+	(*MoveRequest)(nil),          // 1: hangar.tenancy.v1alpha1.MoveRequest
+	(*MoveObject)(nil),           // 2: hangar.tenancy.v1alpha1.MoveObject
+	(*MoveInterface)(nil),        // 3: hangar.tenancy.v1alpha1.MoveInterface
+	(*MoveFileShareNetwork)(nil), // 4: hangar.tenancy.v1alpha1.MoveFileShareNetwork
+	(*MoveResponse)(nil),         // 5: hangar.tenancy.v1alpha1.MoveResponse
+	(*MoveChange)(nil),           // 6: hangar.tenancy.v1alpha1.MoveChange
 }
 var file_hangar_tenancy_v1alpha1_move_proto_depIdxs = []int32{
-	1, // 0: hangar.tenancy.v1alpha1.MoveRequest.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	2, // 1: hangar.tenancy.v1alpha1.MoveRequest.interfaces:type_name -> hangar.tenancy.v1alpha1.MoveInterface
-	3, // 2: hangar.tenancy.v1alpha1.MoveRequest.file_share_networks:type_name -> hangar.tenancy.v1alpha1.MoveFileShareNetwork
-	1, // 3: hangar.tenancy.v1alpha1.MoveInterface.machine:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	1, // 4: hangar.tenancy.v1alpha1.MoveResponse.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	5, // 5: hangar.tenancy.v1alpha1.MoveResponse.changes:type_name -> hangar.tenancy.v1alpha1.MoveChange
-	1, // 6: hangar.tenancy.v1alpha1.MoveChange.object:type_name -> hangar.tenancy.v1alpha1.MoveObject
-	0, // 7: hangar.tenancy.v1alpha1.MoveService.Move:input_type -> hangar.tenancy.v1alpha1.MoveRequest
-	4, // 8: hangar.tenancy.v1alpha1.MoveService.Move:output_type -> hangar.tenancy.v1alpha1.MoveResponse
-	8, // [8:9] is the sub-list for method output_type
-	7, // [7:8] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2,  // 0: hangar.tenancy.v1alpha1.MoveRequest.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	3,  // 1: hangar.tenancy.v1alpha1.MoveRequest.interfaces:type_name -> hangar.tenancy.v1alpha1.MoveInterface
+	4,  // 2: hangar.tenancy.v1alpha1.MoveRequest.file_share_networks:type_name -> hangar.tenancy.v1alpha1.MoveFileShareNetwork
+	2,  // 3: hangar.tenancy.v1alpha1.MoveInterface.machine:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	2,  // 4: hangar.tenancy.v1alpha1.MoveResponse.objects:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	6,  // 5: hangar.tenancy.v1alpha1.MoveResponse.changes:type_name -> hangar.tenancy.v1alpha1.MoveChange
+	2,  // 6: hangar.tenancy.v1alpha1.MoveChange.object:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	0,  // 7: hangar.tenancy.v1alpha1.MoveChange.type:type_name -> hangar.tenancy.v1alpha1.MoveChangeType
+	2,  // 8: hangar.tenancy.v1alpha1.MoveChange.owner:type_name -> hangar.tenancy.v1alpha1.MoveObject
+	1,  // 9: hangar.tenancy.v1alpha1.MoveService.Move:input_type -> hangar.tenancy.v1alpha1.MoveRequest
+	5,  // 10: hangar.tenancy.v1alpha1.MoveService.Move:output_type -> hangar.tenancy.v1alpha1.MoveResponse
+	10, // [10:11] is the sub-list for method output_type
+	9,  // [9:10] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_hangar_tenancy_v1alpha1_move_proto_init() }
@@ -593,13 +719,14 @@ func file_hangar_tenancy_v1alpha1_move_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_tenancy_v1alpha1_move_proto_rawDesc), len(file_hangar_tenancy_v1alpha1_move_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_hangar_tenancy_v1alpha1_move_proto_goTypes,
 		DependencyIndexes: file_hangar_tenancy_v1alpha1_move_proto_depIdxs,
+		EnumInfos:         file_hangar_tenancy_v1alpha1_move_proto_enumTypes,
 		MessageInfos:      file_hangar_tenancy_v1alpha1_move_proto_msgTypes,
 	}.Build()
 	File_hangar_tenancy_v1alpha1_move_proto = out.File
