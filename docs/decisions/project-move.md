@@ -317,6 +317,6 @@ a moved object's data without anything telling its author to check.
   its file there, the VM by the new address alone.
   `TestAVMMovesWithItsDependents` moves a stopped VM with an Address, a
   PortForward and a PublicEndpoint: started in its new project, it is
-  reached from outside the host at the Address's IPv6 address, at the
-  same forwarded port, and at the endpoint's new URL, and the old URL is
-  no longer served.
+  reached from outside the host at the Address's IPv6 address and at the
+  same forwarded port, and through the testbed's edge at the endpoint's
+  new hostname, and the old hostname is no longer served.
