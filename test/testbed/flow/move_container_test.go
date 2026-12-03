@@ -256,8 +256,8 @@ spec:
 			t.Errorf("the preview's new %s %q", what, ch.GetNewValue())
 		}
 	}
-	if ch := previewChanges(t, preview.Msg, "Secret", moveCtPull)("secret in project "+moveTo, ""); ch.GetNewValue() != "copied" {
-		t.Errorf("the preview says secret %s in %s is %q, not copied", moveCtPull, moveTo, ch.GetNewValue())
+	if ch := previewChanges(t, preview.Msg, "Secret", moveCtPull)("secret "+moveCtPull, ""); ch.GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_COPIED {
+		t.Errorf("the preview says secret %s is %s in %s, not copied", moveCtPull, ch.GetType(), moveTo)
 	}
 	if ch := previewChanges(t, preview.Msg, "PublicEndpoint", endpoint)("URL", "https://"+hostname(moveFrom)); ch.GetNewValue() != "https://"+hostname(moveTo) {
 		t.Errorf("the preview's new URL of %s %q; want https://%s", endpoint, ch.GetNewValue(), hostname(moveTo))

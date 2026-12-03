@@ -143,7 +143,7 @@ func TestAStoppedContainerMovesWithWhatItOwns(t *testing.T) {
 		{"DNS name", "api.web.hangar.internal", "api.ops.hangar.internal"},
 		{"DNS name (alias on eth0)", "frontend.web.hangar.internal", "frontend.ops.hangar.internal"},
 		{"network of eth0", "web/default", "ops/default"},
-		{"security groups of eth0", "default", "default"},
+		{"security groups of eth0", "web/default", "ops/default"},
 		{"IPv4 address of eth0", movedIPv4, "10.0.0.3/24"},
 		{"IPv6 address of eth0", movedIPv6, movedIPv6},
 		{"URL", "https://api-http-web.hangarlab.dev", "https://api-http-ops.hangarlab.dev"},
@@ -154,20 +154,33 @@ func TestAStoppedContainerMovesWithWhatItOwns(t *testing.T) {
 			t.Errorf("change %q: %v, want %s to %s", want.what, c, want.was, want.now)
 		}
 	}
-	if c := changeOf(preview, "URL"); !strings.Contains(c.GetNote(), "stops working for good") {
+	if c := changeOf(preview, "URL"); !strings.Contains(c.GetNote(), "stops working for good, and its hostname is never given to anyone else") {
 		t.Errorf("the URL change does not say the old one stops working for good: %q", c.GetNote())
 	}
 	if c := changeOf(preview, "tailnet node"); !strings.Contains(c.GetNote(), "keeps its identity") {
 		t.Errorf("the tailnet change does not say a node keeps its identity: %q", c.GetNote())
 	}
-	copied := 0
-	for _, c := range preview.GetChanges() {
-		if c.GetObject().GetKind() == registry.Secret.Kind && c.GetNewValue() == "copied" {
-			copied++
-		}
-	}
-	if copied != 2 {
-		t.Errorf("the preview copies %d secrets, want regcred and ts: %v", copied, preview.GetChanges())
+	// Its machine, endpoint and Secrets under it, a disk named on its own;
+	// only the URL is for the user to act on: a container is told its new
+	// addresses.
+	wantOutline(t, preview,
+		"Container/api MOVES_WITH project",
+		"Container/api CHANGED DNS name",
+		"Container/api CHANGED DNS name (alias on eth0)",
+		"Container/api CHANGED network of eth0",
+		"Container/api CHANGED security groups of eth0",
+		"Container/api CHANGED IPv4 address of eth0",
+		"Container/api KEPT IPv6 address of eth0",
+		"Container/api KEPT tailnet node",
+		"Machine/"+machineName("api")+" (Container/api) MOVES_WITH project",
+		"PublicEndpoint/api-http (Container/api) MOVES_WITH project",
+		"PublicEndpoint/api-http (Container/api) CHANGED URL !",
+		"Secret/regcred (Container/api) COPIED secret regcred",
+		"Secret/ts (Container/api) COPIED secret ts",
+		"Disk/cache MOVES_WITH project",
+	)
+	if c := changeOf(preview, "secret regcred"); c.GetOldValue() != "" || c.GetNewValue() != "" || !strings.Contains(c.GetNote(), "Copied to project ops for container api") {
+		t.Errorf("the secret change %v", c)
 	}
 
 	req := moveReq(false, containerMove...)
@@ -352,12 +365,12 @@ func TestAContainerMoveIsRefusedSayingWhy(t *testing.T) {
 			sec := registrySecret("regcred", dockerConfig("registry.example.com", "deploy", "another"))
 			sec.Metadata.Project = "ops"
 			inOps(t, s, user, registry.Secret, sec)
-		}, want: "project ops already has a secret regcred whose data differs from the one container api names in project web: give it the same data, delete it, or have the container name another secret"},
+		}, want: "project ops already has a secret regcred whose data differs from the one container api names in project web: give it the same data, delete it, or name another secret instead"},
 		{name: "the target has the secret of another type", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			sec := tailscaleSecret("regcred", movedAuthKey)
 			sec.Metadata.Project = "ops"
 			inOps(t, s, user, registry.Secret, sec)
-		}, want: "project ops already has a secret regcred of another type than the one container api names in project web: delete it, or have the container name another secret"},
+		}, want: "project ops already has a secret regcred of another type than the one container api names in project web: delete it, or name another secret instead"},
 		{name: "an endpoint the container owns is being deleted", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			ep := getIn[*networkv1alpha1.PublicEndpoint](t, s, system, registry.PublicEndpoint, "web", "api-http")
 			ep.Metadata.Finalizers = []string{"test.hangar.dev/hold"}
@@ -485,7 +498,7 @@ func TestAMoveUsesASecretTheTargetHas(t *testing.T) {
 		i := slices.IndexFunc(res.GetChanges(), func(c *tenancyv1alpha1.MoveChange) bool {
 			return c.GetObject().GetKind() == registry.Secret.Kind && c.GetObject().GetName() == name
 		})
-		if i < 0 || res.GetChanges()[i].GetNewValue() != "reused" {
+		if i < 0 || res.GetChanges()[i].GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_REUSED {
 			t.Errorf("secret %s: change %v, want reused", name, res.GetChanges())
 		}
 		if now := secretIn(t, s, system, "ops", name); !proto.Equal(now, was) {
@@ -493,15 +506,26 @@ func TestAMoveUsesASecretTheTargetHas(t *testing.T) {
 		}
 	}
 	i := slices.IndexFunc(res.GetChanges(), func(c *tenancyv1alpha1.MoveChange) bool { return c.GetObject().GetName() == "gone" })
-	if i < 0 || res.GetChanges()[i].GetNewValue() != "none" || !strings.Contains(res.GetChanges()[i].GetNote(), "will not find it in project ops either") {
+	if i < 0 || res.GetChanges()[i].GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_MISSING ||
+		!strings.Contains(res.GetChanges()[i].GetNote(), "Neither project web nor project ops has it, though container api names it") {
 		t.Errorf("a secret neither project has: changes %v", res.GetChanges())
 	}
 	i = slices.IndexFunc(res.GetChanges(), func(c *tenancyv1alpha1.MoveChange) bool { return c.GetObject().GetName() == "theirs" })
-	if i < 0 || res.GetChanges()[i].GetNewValue() != "reused" || !strings.Contains(res.GetChanges()[i].GetNote(), "will use the one project ops has") {
+	if i < 0 || res.GetChanges()[i].GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_REUSED || !strings.Contains(res.GetChanges()[i].GetNote(), "will use the one project ops has") {
 		t.Errorf("a secret the target alone has: changes %v", res.GetChanges())
 	}
 	if secretIn(t, s, system, "ops", "gone") != nil {
 		t.Error("a secret the source does not have was made in the target")
+	}
+	// By name, not in the order the container names them.
+	var order []string
+	for _, c := range res.GetChanges() {
+		if c.GetObject().GetKind() == registry.Secret.Kind {
+			order = append(order, c.GetObject().GetName())
+		}
+	}
+	if want := []string{"gone", "regcred", "theirs", "ts"}; !slices.Equal(order, want) {
+		t.Errorf("secrets in the order %v, want %v", order, want)
 	}
 }
 
@@ -653,7 +677,7 @@ func TestASecretBeingDeletedInTheSourceIsNotCopied(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(res.GetChanges(), func(c *tenancyv1alpha1.MoveChange) bool { return c.GetObject().GetName() == "regcred" })
-	if i < 0 || res.GetChanges()[i].GetNewValue() != "none" {
+	if i < 0 || res.GetChanges()[i].GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_MISSING {
 		t.Errorf("secret regcred, being deleted: changes %v, want none copied", res.GetChanges())
 	}
 	if secretIn(t, s, system, "ops", "regcred") != nil {

@@ -135,19 +135,20 @@ func TestAVMMovesWithItsDependents(t *testing.T) {
 	if len(preview.GetRefusals()) > 0 || preview.GetPreview() == "" {
 		t.Fatalf("preview refused: %v", preview.GetRefusals())
 	}
-	if c := changeFor(preview, "Address", "db-ip", "IPv6 address"); c.GetOldValue() != movedIPv6 || c.GetNewValue() != movedIPv6 ||
-		!strings.Contains(c.GetNote(), "Moves with virtual machine db; IPv6 "+movedIPv6+" kept") {
-		t.Errorf("address change %v, want its IPv6 address kept as it moves with db", c)
+	if c := changeFor(preview, "Address", "db-ip", "IPv6 address"); c.GetOldValue() != movedIPv6 || c.GetNewValue() != movedIPv6 {
+		t.Errorf("address change %v, want its IPv6 address kept", c)
+	}
+	if c := changeFor(preview, "Address", "db-ip", "project"); c.GetNote() != "It points at virtual machine db." {
+		t.Errorf("address change %v, want it moving as it points at db", c)
 	}
 	tcp := fmt.Sprintf("TCP/%d", port)
-	if c := changeFor(preview, "PortForward", "db-ssh", "public port"); c.GetOldValue() != tcp || c.GetNewValue() != tcp ||
-		!strings.Contains(c.GetNote(), "public port "+tcp+" kept") {
+	if c := changeFor(preview, "PortForward", "db-ssh", "public port"); c.GetOldValue() != tcp || c.GetNewValue() != tcp {
 		t.Errorf("port forward change %v, want %s kept", c, tcp)
 	}
 	for _, name := range []string{"db-web", "db-admin"} {
 		c := changeFor(preview, "PublicEndpoint", name, "URL")
 		if c.GetOldValue() != "https://"+name+"-web.hangarlab.dev" || c.GetNewValue() != "https://"+name+"-ops.hangarlab.dev" ||
-			!strings.Contains(c.GetNote(), "The old URL stops working for good") {
+			!strings.Contains(c.GetNote(), "The old URL stops working for good, and its hostname is never given to anyone else") {
 			t.Errorf("endpoint %s's change %v", name, c)
 		}
 		if signIn := strings.Contains(c.GetNote(), "sign in again"); signIn != (name == "db-admin") {
@@ -155,9 +156,33 @@ func TestAVMMovesWithItsDependents(t *testing.T) {
 		}
 	}
 	if c := changeFor(preview, "PublicEndpoint", "db-web", "hostname "+dependentHost); c.GetOldValue() != dependentHost || c.GetNewValue() != dependentHost ||
-		!strings.Contains(c.GetNote(), "Kept: custom domain example lets project ops use it") {
+		!strings.Contains(c.GetNote(), "Custom domain example lets project ops use it") {
 		t.Errorf("custom hostname change %v, want kept", c)
 	}
+	// Each dependent under the VM, after its machine; the user acts on the
+	// VM's IPv4 address, set in its guest, and on each endpoint's URL.
+	wantOutline(t, preview,
+		"VirtualMachine/db MOVES_WITH project",
+		"VirtualMachine/db CHANGED DNS name",
+		"VirtualMachine/db CHANGED DNS name (alias on eth0)",
+		"VirtualMachine/db CHANGED network of eth0",
+		"VirtualMachine/db CHANGED security groups of eth0",
+		"VirtualMachine/db CHANGED IPv4 address of eth0",
+		"VirtualMachine/db KEPT IPv6 address of eth0",
+		"VirtualMachine/db CHANGED TPM key",
+		"Machine/vm-db (VirtualMachine/db) MOVES_WITH project",
+		"PublicEndpoint/db-admin (VirtualMachine/db) MOVES_WITH project",
+		"PublicEndpoint/db-admin (VirtualMachine/db) CHANGED URL !",
+		"PublicEndpoint/db-web (VirtualMachine/db) MOVES_WITH project",
+		"PublicEndpoint/db-web (VirtualMachine/db) CHANGED URL !",
+		"PublicEndpoint/db-web (VirtualMachine/db) KEPT hostname "+dependentHost,
+		"Address/db-ip (VirtualMachine/db) MOVES_WITH project",
+		"Address/db-ip (VirtualMachine/db) KEPT IPv6 address",
+		"PortForward/db-ssh (VirtualMachine/db) MOVES_WITH project",
+		"PortForward/db-ssh (VirtualMachine/db) KEPT public port",
+		"Disk/db-root MOVES_WITH project",
+		"Disk/data MOVES_WITH project",
+	)
 	if getIn[*networkv1alpha1.Address](t, s, system, registry.Address, "ops", "db-ip") != nil {
 		t.Fatal("a preview moved the address")
 	}
@@ -255,16 +280,16 @@ func TestADependentMoveIsRefusedSayingWhy(t *testing.T) {
 		want    string
 	}{
 		{name: "an address, without the flag", without: true,
-			want: "address db-ip points at virtual machine db: with recreate_dependents it moves with the machine and keeps its IPv6 address"},
+			want: "address db-ip points at virtual machine db: ask to move the machine's dependents with it, and it moves too, keeping its IPv6 address; or delete it first"},
 		{name: "a port forward, without the flag", without: true,
-			want: "port forward db-ssh points at virtual machine db: with recreate_dependents it moves with the machine and keeps its public port"},
+			want: "port forward db-ssh points at virtual machine db: ask to move the machine's dependents with it, and it moves too, keeping its public port; or delete it first"},
 		{name: "a public endpoint, without the flag", without: true,
-			want: "public endpoint db-web points at virtual machine db: with recreate_dependents it is made again in project ops with a new hostname, " +
-				"and its old hostname stays claimed by its name in project web, so the old URL stops working for good"},
+			want: "public endpoint db-web points at virtual machine db: ask to move the machine's dependents with it, and it moves too, " +
+				"with a new hostname in project ops: its old URL then stops working for good; or delete it first"},
 		{name: "an endpoint service, without the flag", without: true, setup: withService,
-			want: "endpoint service db-svc points at virtual machine db: an endpoint service never moves, recreate_dependents or not"},
+			want: "endpoint service db-svc points at virtual machine db: an endpoint service never moves, not even with the machine's dependents"},
 		{name: "an endpoint service", setup: withService,
-			want: "endpoint service db-svc points at virtual machine db: an endpoint service never moves, recreate_dependents or not"},
+			want: "endpoint service db-svc points at virtual machine db: an endpoint service never moves, not even with the machine's dependents"},
 		{name: "an address being deleted", setup: deleting(registry.Address, "db-ip"),
 			want: "address db-ip is being deleted: wait until it is gone, then move"},
 		{name: "a port forward being deleted", setup: deleting(registry.PortForward, "db-ssh"),
@@ -339,8 +364,8 @@ func TestADependentMoveIsRefusedSayingWhy(t *testing.T) {
 			applyAs(t, s, user, registry.PublicEndpoint, endpointIn("web-ops", "db", "x", 8080, private))
 		}, want: `public endpoint db-web: its hostname label "db-web-ops" in project ops is held by another public endpoint`},
 		{name: "the custom domain does not let the target use it", setup: setProjects("web"),
-			want: "public endpoint db-web: its hostname " + dependentHost + " is under custom domain example, whose spec.projects does not list project ops: " +
-				"add ops to it, or take " + dependentHost + " off the endpoint, first"},
+			want: "public endpoint db-web: its hostname " + dependentHost + " is under custom domain example, which does not let project ops use it: " +
+				"add project ops to the projects of custom domain example, or take " + dependentHost + " off the endpoint, first"},
 		{name: "the custom domain is being deleted", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			// Deleting a domain an endpoint serves under is refused, so it is
 			// marked deleted in the store, as one deleted with an endpoint's

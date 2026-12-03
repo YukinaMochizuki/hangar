@@ -241,6 +241,31 @@ func TestAFileShareMovesWithItsServerAndClients(t *testing.T) {
 	if c := changeFor(preview, "Container", "app", "mount of file share files"); !strings.Contains(c.GetNote(), "at its next start") {
 		t.Errorf("the container's mount change does not say it mounts the new address at its next start: %q", c.GetNote())
 	}
+	// In the order named, each machine after its own changes; only the VM's
+	// guest needs the user: its address, and its fstab.
+	wantOutline(t, preview,
+		"FileShare/files MOVES_WITH project",
+		"FileShare/files CHANGED network default",
+		"FileShare/files CHANGED server address on network default",
+		"FileShare/files CHANGED network back",
+		"FileShare/files CHANGED server address on network back",
+		"Machine/"+shareServerName("files")+" (FileShare/files) MOVES_WITH project",
+		"Container/app MOVES_WITH project",
+		"Container/app CHANGED DNS name",
+		"Container/app CHANGED network of eth0",
+		"Container/app CHANGED security groups of eth0",
+		"Container/app CHANGED IPv4 address of eth0",
+		"Container/app CHANGED mount of file share files",
+		"Machine/"+machineName("app")+" (Container/app) MOVES_WITH project",
+		"VirtualMachine/db MOVES_WITH project",
+		"VirtualMachine/db CHANGED DNS name",
+		"VirtualMachine/db CHANGED network of eth0",
+		"VirtualMachine/db CHANGED security groups of eth0",
+		"VirtualMachine/db CHANGED IPv4 address of eth0",
+		"VirtualMachine/db CHANGED mount of file share files !",
+		"Machine/"+vmMachineName("db")+" (VirtualMachine/db) MOVES_WITH project",
+		"Disk/db-root MOVES_WITH project",
+	)
 
 	req := sharedReq(false)
 	req.Preview = preview.GetPreview()
@@ -397,7 +422,7 @@ func TestAFileShareMoveIsRefusedSayingWhy(t *testing.T) {
 			apply(t, s, system, registry.Machine, m)
 		}, want: "project ops already has a machine named fs-files"},
 		{name: "two of its networks land on one", req: landing("default"),
-			want: "file share files: its networks default and back would both land on network default of project ops"},
+			want: "file share files: its networks default and back would both land on network default of project ops: name another network of project ops for back"},
 		{name: "a network it lands on does not exist", req: landing("nope"),
 			want: "file share files: network nope of project ops, where its network back would land, does not exist or is being deleted"},
 		{name: "a network it lands on is being deleted", setup: func(t *testing.T, s *Server, system, user context.Context) {
@@ -420,7 +445,7 @@ func TestAFileShareMoveIsRefusedSayingWhy(t *testing.T) {
 			applyNetwork(t, s, system, "ops", "other", "10.3.0.0/24")
 		}, req: func(r *tenancyv1alpha1.MoveRequest) { r.Interfaces[0].Network = "other" },
 			want: "virtual machine db mounts file share files from network back over eth0, which lands on network other of project ops, where the share does not land (it lands on default, store): " +
-				"give file_share_networks an entry landing network back of file share files on other, or interfaces one landing eth0 of virtual machine db on one of default, store"},
+				"land network back of file share files on network other, or eth0 of virtual machine db on one of default, store"},
 		{name: "the target's own limits", setup: func(t *testing.T, s *Server, system, user context.Context) {
 			p := getIn[*tenancyv1alpha1.Project](t, s, system, registry.Project, "", "ops")
 			p.Spec.Limits = &tenancyv1alpha1.Limits{FileShares: proto.Int32(0)}
@@ -563,5 +588,36 @@ func TestAFileShareMoveNeedsGrantsOnTheShareAlone(t *testing.T) {
 	}
 	if len(res.GetRefusals()) > 0 {
 		t.Errorf("refused: %v", res.GetRefusals())
+	}
+}
+
+// TestAMountAtTheSameAddressIsKept: a client whose share's server gets, in
+// the target, the address it had is told the mount is kept, which is
+// nothing for the user to do; a VM's mount at a new address still is.
+func TestAMountAtTheSameAddressIsKept(t *testing.T) {
+	t.Parallel()
+	s, system, user := moving(t)
+	sharedFiles(t, s, system, user)
+	// The server at the first address of default, which ops frees.
+	server := getMachine(t, s, system, resource.Key{Project: "web", Name: shareServerName("files")})
+	server.Spec.Interfaces[0].Ipv4 = movedIPv4
+	stored(t, s, system, registry.Machine, server)
+	if _, err := s.backend(registry.Machine).Delete(system, resource.Key{Project: "ops", Name: "held"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := callMove(s, user, sharedReq(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(preview.GetRefusals()) > 0 {
+		t.Fatalf("preview refused: %v", preview.GetRefusals())
+	}
+	want := "10.0.0.2:/"
+	if c := changeFor(preview, "Container", "app", "mount of file share files"); c.GetOldValue() != want || c.GetNewValue() != want ||
+		c.GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_KEPT || c.GetActionRequired() {
+		t.Errorf("the container's mount %v, want %s kept", c, want)
+	}
+	if c := changeFor(preview, "VirtualMachine", "db", "mount of file share files"); c.GetType() != tenancyv1alpha1.MoveChangeType_MOVE_CHANGE_TYPE_CHANGED || !c.GetActionRequired() {
+		t.Errorf("the VM's mount at a new address %v, want changed, for the user to change", c)
 	}
 }

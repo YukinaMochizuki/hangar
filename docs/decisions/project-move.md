@@ -258,6 +258,27 @@ a moved object's data without anything telling its author to check.
   - each Secret copied, and whether an existing one is used;
   - each sealed key sealed again;
   - each dependent recreated, and each refusal, with what to do about it.
+- **The list is structured, so a client renders it without parsing
+  words.** Each change has a `type`: CHANGED (old value becomes new),
+  KEPT (stays, where the user may expect it to change: a machine's IPv6
+  address, a tailnet node, a custom hostname, and an IPv4 address or a
+  share's mount address the target happens to give again), MOVES_WITH (the object
+  itself moves, from project to project), and for a Secret a container
+  names, COPIED, REUSED (the target's of that name is used) or MISSING
+  (neither project has it). Every moved object has one MOVES_WITH change,
+  a named Disk too. An object that moves without being named (a machine's
+  Machine, a VM's root disk, a container's endpoints, a share's server, a
+  dependent) and a Secret copied carry the named object they come with as
+  their `owner`. `action_required` marks exactly what the user must do by
+  hand: a VM's fstab for a moved FileShare whose address changes, and
+  each endpoint's old URL, which stops working for good, so links and
+  users must change. A VM's new IPv4 address is not: most guests take it
+  from DHCP, and its note says to change it in a guest that sets its own. The changes come grouped by
+  named object, in the order the request names them, each followed by
+  those of what it owns, and within one object in a fixed order, its
+  MOVES_WITH first. A refusal says what to do in words a CLI flag and a
+  console field both fit ("name another network for eth0", "ask to move
+  the machine's dependents with it"), never a request field's name.
 - **What the preview shows is what the move does.** A preview runs the
   move's own transaction to the end, writes included, and ends it without
   them, so it cannot say anything the move would not do. It returns a
