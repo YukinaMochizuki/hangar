@@ -1,7 +1,9 @@
 # The platform's logs, kept and shown (docs/decisions/monitoring.md): Loki,
 # which keeps 90 days on a dataset of its own; Alloy, which ships to it what
 # the platform's services write to journald, hangar-apiserver's access lines
-# among it; and Grafana, which shows those logs and Prometheus's series.
+# among it, and the host's own security record (logins, sudo, accounts, the
+# kernel); and Grafana, which shows those logs and Prometheus's series. The
+# journal itself is kept on disk across reboots, within a size of its own.
 # Each runs as a systemd service of its own user and listens on loopback
 # alone, reached through an SSH tunnel (docs/runbook/host-bootstrap.md), so
 # the firewall stays at 22, 80 and 443. Each is pinned in versions.env. A
@@ -48,9 +50,28 @@ LOGS_GRAFANA_ROOT=/opt/hangar
 # The password of Grafana's admin, made once by this step, root's alone;
 # Grafana reads it as a credential, and only when it makes its database.
 LOGS_GRAFANA_PASSWORD=/etc/hangar/grafana-admin-password
-# The units whose journal Alloy ships: the platform's own, never a VM's
-# (hangar-vm-*), whose name carries the machine's uid.
-LOGS_SHIPPED_UNITS="hangar-apiserver hangar-node hangar-edge"
+# The units whose journal Alloy ships: the platform's own and the host's
+# logins (sshd, and logind's sessions), never a VM's (hangar-vm-*), whose
+# name carries the machine's uid. Not hangar-bootstrap: it prints the diff
+# of every file it writes.
+LOGS_SHIPPED_UNITS="hangar-apiserver hangar-node hangar-edge ssh systemd-logind"
+# The programs whose lines Alloy ships whatever unit they run in, by their
+# syslog identifier: sudo and su run in a login's session scope, whose name
+# grows with every login, and the account tools in whatever runs them. The
+# kernel's lines have no unit. Each is labelled with its identifier as its
+# unit, a value this list bounds.
+LOGS_SHIPPED_PROGRAMS="sudo su useradd usermod userdel groupadd groupmod groupdel passwd chpasswd chage gpasswd kernel"
+# The journal on disk, under its own limits, rather than in /run, where it
+# is lost at every reboot and the apiserver's access lines push out the
+# rest within a day. SystemMaxUse holds about two weeks of the host's
+# journal at its rate of late 2026, about 1.2G a day, nearly all of it
+# hangar-apiserver's; Loki keeps what Alloy ships 90 days.
+LOGS_JOURNALD_CONF=/etc/systemd/journald.conf.d/50-hangar.conf
+LOGS_JOURNAL_MAX_USE=16G
+LOGS_JOURNAL_KEEP_FREE=16G
+# The drop-in as journald was last restarted with it, for a run that died
+# between writing the file and restarting journald: the next one restarts.
+LOGS_JOURNALD_LOADED=$STATE_DIR/journald.loaded
 
 logs_unit_of() { printf 'hangar-%s\n' "$1"; }
 
@@ -186,9 +207,18 @@ logs_shipped_regex() {
 	for u in $LOGS_SHIPPED_UNITS; do printf '%s[.]service\n' "$u"; done | paste -sd'|' -
 }
 
+# logs_programs_regex is the programs Alloy keeps, as a regex of their
+# syslog identifiers.
+logs_programs_regex() {
+	local p
+	for p in $LOGS_SHIPPED_PROGRAMS; do printf '%s\n' "$p"; done | paste -sd'|' -
+}
+
 # Alloy's configuration. The labels it sets are the unit and the node, values
 # the platform defines: what a line says of a tenant stays in the line
-# (docs/decisions/monitoring.md).
+# (docs/decisions/monitoring.md). A line is kept for its unit or for its
+# program; a program's line is labelled with the program, whatever its
+# unit, so the unit label takes no value but these two lists'.
 logs_alloy_config() {
 	cat <<EOF
 // Written by deploy/host/steps/92-logs.sh.
@@ -196,14 +226,21 @@ loki.relabel "platform" {
   forward_to = []
 
   rule {
-    source_labels = ["__journal__systemd_unit"]
-    regex         = "$(logs_shipped_regex)"
+    source_labels = ["__journal__systemd_unit", "__journal_syslog_identifier"]
+    separator     = ";"
+    regex         = "($(logs_shipped_regex));.*|[^;]*;($(logs_programs_regex))"
     action        = "keep"
   }
 
   rule {
     source_labels = ["__journal__systemd_unit"]
     regex         = "(.+)[.]service"
+    target_label  = "unit"
+  }
+
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    regex         = "($(logs_programs_regex))"
     target_label  = "unit"
   }
 }
@@ -222,6 +259,35 @@ loki.write "local" {
 }
 EOF
 }
+
+# journald's drop-in: the journal on disk, where it outlives a reboot, and
+# no larger than LOGS_JOURNAL_MAX_USE nor leaving less than
+# LOGS_JOURNAL_KEEP_FREE free, whichever is smaller; journald drops its
+# oldest files to stay within both.
+logs_journald_config() {
+	cat <<EOF
+# Written by deploy/host/steps/92-logs.sh.
+[Journal]
+Storage=persistent
+SystemMaxUse=$LOGS_JOURNAL_MAX_USE
+SystemKeepFree=$LOGS_JOURNAL_KEEP_FREE
+EOF
+}
+
+logs_journald_loaded() { [ -f "$LOGS_JOURNALD_CONF" ] && cmp -s "$LOGS_JOURNALD_CONF" "$LOGS_JOURNALD_LOADED"; }
+
+# logs_journald_restart restarts journald with the drop-in and moves what
+# it kept in /run to disk. Programs that log to it reconnect on their own;
+# a line written during the restart may be lost.
+logs_journald_restart() {
+	systemctl restart systemd-journald.service &&
+		journalctl --flush &&
+		mkdir -p "$STATE_DIR" && cp "$LOGS_JOURNALD_CONF" "$LOGS_JOURNALD_LOADED"
+}
+
+# logs_journal_on_disk holds when journald writes the system journal under
+# /var/log/journal.
+logs_journal_on_disk() { [ -f "/var/log/journal/$(cat /etc/machine-id)/system.journal" ]; }
 
 logs_grafana_config() {
 	cat <<EOF
@@ -540,6 +606,14 @@ logs_config_problem() {
 logs_apply() {
 	local c u path mode gen arg before reload=0 problem
 
+	# The journal first: Alloy reads it wherever journald keeps it.
+	[ "$DRY_RUN" = 1 ] || [ -f "$LOGS_JOURNALD_CONF" ] || rm -f "$LOGS_JOURNALD_LOADED"
+	before=$CHANGES
+	put_file "$LOGS_JOURNALD_CONF" 644 "$(logs_journald_config)"
+	if [ "$CHANGES" != "$before" ] || ! logs_journald_loaded; then
+		run "restart systemd-journald with $LOGS_JOURNALD_CONF and flush the journal to /var/log/journal" logs_journald_restart
+	fi
+
 	for c in $LOGS_COMPONENTS; do
 		u=$(logs_unit_of "$c")
 		id -u "$u" >/dev/null 2>&1 ||
@@ -614,6 +688,11 @@ logs_apply() {
 
 logs_verify() {
 	local c units
+	check "journald drop-in $LOGS_JOURNALD_CONF, root's, 644" \
+		sh -c "[ \"\$(stat -c '%U %a' '$LOGS_JOURNALD_CONF')\" = 'root 644' ]"
+	check "journald drop-in $LOGS_JOURNALD_CONF as generated" generated_is "$LOGS_JOURNALD_CONF" logs_journald_config
+	check "journald restarted since $LOGS_JOURNALD_CONF changed" logs_journald_loaded
+	check "the system journal on disk, under /var/log/journal" logs_journal_on_disk
 	for c in $LOGS_COMPONENTS; do
 		check "$(logs_bin "$c") $(logs_pin "$c" VERSION) as pinned" logs_component_pinned "$c"
 		check "system user $(logs_unit_of "$c")" services_user_ok "$(logs_unit_of "$c")"

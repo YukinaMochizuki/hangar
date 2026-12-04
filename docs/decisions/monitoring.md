@@ -57,7 +57,19 @@ restart count.
   `hangar-apiserver`, `hangar-node` and `hangar-edge` (never a VM's unit) to
   Loki, which keeps 90 days on a dataset of its own; Grafana shows Loki and
   Prometheus. All three are on loopback, installed and checked like the
-  rest (`deploy/host/steps/92-logs.sh`). This is the operator's ad hoc view
+  rest (`deploy/host/steps/92-logs.sh`). Alloy also ships the host's own
+  security record: `ssh` and `systemd-logind`, and, by their syslog
+  identifier whatever unit runs them, `sudo`, `su`, the account tools
+  (`useradd`, `passwd`, …) and the kernel, each labelled with that
+  identifier as its unit. These lines name the operator's own commands and
+  the addresses that try to log in to the host; they are the operator's,
+  kept as long as the rest. Not `hangar-bootstrap`, whose output carries the
+  diff of every file it writes. The journal itself is on disk
+  (`Storage=persistent`, at most 16G), so a reboot no longer loses it and the
+  access lines no longer push the rest out within a day. All of it stays on
+  the host: a root on the host can still erase it, Loki's copy included,
+  which only shipping it off the host as it is written would prevent
+  (Consequences). This is the operator's ad hoc view
   of who uses the platform and how, live and over the last months: queries
   that change with the question, which the console's fixed queries would
   make a proto change each. Only the control plane is logged: what reaches
@@ -151,6 +163,12 @@ restart count.
 - The host keeps 90 days of who called the API, on what and from where.
   It is the operator's to read, by ssh alone; telling users so is the
   operator's too.
+- **The logs prove nothing after a root compromise.** The journal and Loki
+  are on the host they record, so whoever gains root there can erase or
+  rewrite both, and a quiet log after an incident is no evidence that
+  nothing happened. Only lines shipped off the host as they are written
+  survive that; doing so reopens "loopback only" and is decided when it is
+  added.
 - **Usage graphs for tenants are not on this path.** A tenant's machine
   numbers cannot go into Prometheus (no tenant in a label) nor into its
   status (`machine-placement.md`). They are a pipeline of their own: the
