@@ -1194,13 +1194,36 @@ restarting it and nothing else (`docs/decisions/monitoring.md`):
 | Service | Listens on | Does |
 |---|---|---|
 | `hangar-loki` | `127.0.0.1:3100` (gRPC `9095`) | Keeps the logs 90 days on `hangar/loki` (`/var/lib/hangar/loki`, quota 20G, its user's, 0700); its compactor deletes older ones |
-| `hangar-alloy` | `127.0.0.1:12345` | Reads the journal of `hangar-apiserver`, `hangar-node` and `hangar-edge`, never a VM's unit, and sends it to Loki labelled with the `unit` and the `node` (Alloy adds `job`, Loki `service_name`), never with what a line says. Where it has read to is in `/var/lib/hangar-alloy` |
+| `hangar-alloy` | `127.0.0.1:12345` | Reads the journal of `hangar-apiserver`, `hangar-node`, `hangar-edge`, `ssh` and `systemd-logind`, never a VM's unit, and the lines of `sudo`, `su`, the account tools and the kernel (`LOGS_SHIPPED_PROGRAMS`) whatever their unit, and sends them to Loki labelled with the `unit` (a program's lines with the program's name) and the `node` (Alloy adds `job`, Loki `service_name`), never with what a line says. Where it has read to is in `/var/lib/hangar-alloy` |
 | `hangar-grafana` | `127.0.0.1:3000` | Shows Loki and Prometheus, both provisioned as datasources, and the dashboards of `deploy/host/monitoring/grafana/` (*API activity*). Its database is `/var/lib/hangar-grafana`; Grafana itself is `/opt/hangar/grafana-<version>` |
 
 The configuration is in `/etc/hangar/logs/`. Before writing it the step has
 the installed `loki` (`-verify-config`) and `alloy validate` check it, and
 refuses what they refuse. node_exporter watches the three units, so one not
 active alerts as the others do.
+
+**The journal.** The step also writes
+`/etc/systemd/journald.conf.d/50-hangar.conf`: the journal on disk under
+`/var/log/journal` (`Storage=persistent`), at most 16G and leaving 16G
+free. Without it the journal is in `/run`, lost at every reboot, and the
+apiserver's access lines push everything else out within a day. When the
+file changes the step restarts `systemd-journald` and flushes what was in
+`/run` to disk; a line written during the restart may be lost. `verify.sh`
+checks the file and that `system.journal` is under `/var/log/journal`.
+`journalctl --disk-usage` tells how much it takes.
+
+**What happened on the host.** Logins, sudo and account changes are in Loki
+too, so they outlive the journal:
+
+```logql
+{unit="ssh"} |= "Accepted"
+{unit="sudo"} |= "COMMAND="
+{unit=~"useradd|usermod|userdel|groupadd|groupmod|groupdel|passwd|chpasswd|chage|gpasswd"}
+{unit="kernel"} |= "audit"
+```
+
+These records are on the host they describe: whoever gets root on it can
+erase them, Loki's copy included (`docs/decisions/monitoring.md`).
 
 The apiserver writes one access line to the journal per Connect call, as it
 ends: `msg=rpc`, the `procedure`, the `code`, `duration_ms`, `stream`, the

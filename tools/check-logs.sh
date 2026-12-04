@@ -57,8 +57,8 @@ trap 'rm -rf "$work"' EXIT
 )
 
 # No tenant in a label: Alloy sets the unit and the node, nothing else.
-labels=$(grep -oE 'target_label *= *"[^"]+"|labels *= *\{[^}]*\}' "$work/config.alloy")
-[ "$labels" = "$(printf '%s\n' 'target_label  = "unit"' 'labels        = {node = "node-01"}')" ] ||
+labels=$(grep -oE 'target_label *= *"[^"]+"|labels *= *\{[^}]*\}' "$work/config.alloy" | sort -u)
+[ "$labels" = "$(printf '%s\n' 'labels        = {node = "node-01"}' 'target_label  = "unit"')" ] ||
 	fail "Alloy sets labels other than unit and node: $labels"
 ! grep -q 'hangar-vm' "$work/config.alloy" || fail "Alloy ships a VM unit's journal"
 
