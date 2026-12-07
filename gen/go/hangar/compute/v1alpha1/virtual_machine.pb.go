@@ -737,7 +737,8 @@ func (*VirtualMachineRootDisk_Disk) isVirtualMachineRootDisk_Source() {}
 type VirtualMachineImageDisk struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Image *v1alpha11.ImageSource `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
-	// As a Disk's size; empty is 10Gi. It can grow but never shrink.
+	// As a Disk's size; empty is 10Gi. It can grow but never shrink. The
+	// root disk's size is set here alone: the Disk's own is refused.
 	Size          string                     `protobuf:"bytes,2,opt,name=size,proto3" json:"size,omitempty"`
 	DeletePolicy  VirtualMachineDeletePolicy `protobuf:"varint,3,opt,name=delete_policy,json=deletePolicy,proto3,enum=hangar.compute.v1alpha1.VirtualMachineDeletePolicy" json:"delete_policy,omitempty"`
 	unknownFields protoimpl.UnknownFields

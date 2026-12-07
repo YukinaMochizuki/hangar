@@ -67,7 +67,9 @@ export type DiskSpec = Message<"hangar.storage.v1alpha1.DiskSpec"> & {
    * A quantity in whole Gi, such as "20Gi", at least 1Gi; a size that is not
    * whole Gi is rounded up. It can grow but never shrink. A container sees
    * its volume grown while it runs; a VM sees a disk grown once it boots
-   * again. With grow set, the size the disk starts at.
+   * again. With grow set, the size the disk starts at. A root disk a live
+   * VM made from an image takes it from the VM's
+   * spec.root_disk.from_image.size alone.
    *
    * @generated from field: string size = 1;
    */

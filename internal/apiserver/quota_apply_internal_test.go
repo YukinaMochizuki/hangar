@@ -74,19 +74,9 @@ func TestAVMRootDiskCountsWhatItHolds(t *testing.T) {
 	_, err := s.backend(registry.Disk).Apply(user, quotaDisk("data", "10Gi", nil))
 	wantExhausted(t, err, `disk limit is 15Gi (plan "default") and it uses 14Gi; this would bring it to 24Gi`, "a data disk past what the root disk holds")
 
-	// Growing the root disk itself, sending back what get returned.
-	obj, err := s.backend(registry.Disk).Get(user, resource.Key{Project: "web", Name: rootDiskName("vm")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	d := obj.(*storagev1alpha1.Disk)
-	d.Spec.Size = "100Gi"
-	_, err = s.backend(registry.Disk).Apply(user, d)
-	wantExhausted(t, err, "this would bring it to 100Gi", "growing a VM's root disk directly")
-	// And from a manifest that carries no uid or annotation.
-	_, err = s.backend(registry.Disk).Apply(user, diskOf(rootDiskName("vm"), "100Gi", "ubuntu"))
-	wantExhausted(t, err, "this would bring it to 100Gi", "growing a VM's root disk from a manifest")
-	// Growing the VM's own size is checked as well.
+	// Growing the root disk itself is refused before quota, its size being
+	// the VM's (TestAVMsRootDiskGrowsOnlyThroughTheVM); through the VM it
+	// is checked against quota.
 	_, err = s.backend(registry.VirtualMachine).Apply(user, quotaVM("vm", "", "16Gi"))
 	wantExhausted(t, err, "this would bring it to 16Gi", "growing a VM's root disk through the VM")
 	if got := diskUsage(t, s); got != "14Gi" {

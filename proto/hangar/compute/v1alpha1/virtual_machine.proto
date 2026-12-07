@@ -139,7 +139,8 @@ message VirtualMachineRootDisk {
 // image.
 message VirtualMachineImageDisk {
   hangar.storage.v1alpha1.ImageSource image = 1 [(hangar.meta.v1.field).immutable = true];
-  // As a Disk's size; empty is 10Gi. It can grow but never shrink.
+  // As a Disk's size; empty is 10Gi. It can grow but never shrink. The
+  // root disk's size is set here alone: the Disk's own is refused.
   string size = 2;
   VirtualMachineDeletePolicy delete_policy = 3;
 }

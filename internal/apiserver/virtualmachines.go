@@ -277,9 +277,34 @@ func (s *Server) validateRootDisk(ctx context.Context, old proto.Message, vm *co
 			}
 			return err
 		}
-		return nil
+		return s.checkRootDiskShrink(ctx, old, vm, size)
 	}
 	return invalid("spec.root_disk is required: from_image, or a disk")
+}
+
+// checkRootDiskShrink refuses a VM, stored as old, a from_image.size of size
+// bytes below what the root disk made for it has on its node: its controller
+// could not write it to the disk, which never shrinks.
+func (s *Server) checkRootDiskShrink(ctx context.Context, old proto.Message, vm *computev1alpha1.VirtualMachine, size uint64) error {
+	o, ok := old.(*computev1alpha1.VirtualMachine)
+	if !ok || o.GetMetadata().GetUid() == "" {
+		return nil
+	}
+	key := resource.Key{Project: vm.GetMetadata().GetProject(), Name: rootDiskName(vm.GetMetadata().GetName())}
+	obj, err := s.get(ctx, registry.Disk, key)
+	if err != nil || obj == nil {
+		return err
+	}
+	d := obj.(*storagev1alpha1.Disk)
+	if d.GetMetadata().GetAnnotations()[RootDiskOf] != o.GetMetadata().GetUid() {
+		return nil
+	}
+	have, err := optionalBytes(d.GetStatus().GetSize())
+	if err == nil && wholeGi(size) < wholeGi(have) {
+		return invalid("spec.root_disk.from_image.size %s is smaller than the %s its root disk %s has; a disk can grow but never shrink",
+			cmp.Or(vm.GetSpec().GetRootDisk().GetFromImage().GetSize(), defaultVMRootSize), d.GetStatus().GetSize(), key.Name)
+	}
+	return nil
 }
 
 // imageDisk is the Disk a VM's spec asks to be made for it from an image.
@@ -414,6 +439,46 @@ func checkRootDiskOwner(ctx context.Context, s *Server, was, d *storagev1alpha1.
 			d.GetMetadata().GetName(), vm.GetMetadata().GetName()))
 	}
 	return nil
+}
+
+// checkRootDiskSize refuses a principal p other than the system a change of
+// the size of a root disk made for a VM that still lives and makes it from
+// an image: that VM's spec.root_disk.from_image.size is the disk's size,
+// which its controller writes back over any other
+// (docs/decisions/vm-boot.md, root disks).
+func checkRootDiskSize(ctx context.Context, s *Server, p auth.Principal, was, d *storagev1alpha1.Disk) error {
+	if p.Type == auth.System || was == nil {
+		return nil
+	}
+	uid := cmp.Or(was.GetMetadata().GetAnnotations()[RootDiskOf], d.GetMetadata().GetAnnotations()[RootDiskOf])
+	if uid == "" {
+		return nil
+	}
+	if !sizeChanged(was, d) {
+		return nil
+	}
+	objs, _, err := s.store.List(ctx, store.ListOptions{Kind: registry.VirtualMachine.Kind, Project: was.GetMetadata().GetProject()})
+	if err != nil {
+		return err
+	}
+	for _, o := range objs {
+		vm, ok := decodeVM(o)
+		if !ok || vm.GetMetadata().GetUid() != uid || vm.GetMetadata().GetDeleteTime() != nil ||
+			vm.GetSpec().GetRootDisk().GetFromImage() == nil || rootDiskName(vm.GetMetadata().GetName()) != was.GetMetadata().GetName() {
+			continue
+		}
+		return invalid("spec.size: disk %s is the root disk of virtual machine %q, which sets its size; change the virtual machine's spec.root_disk.from_image.size (now %s) instead",
+			was.GetMetadata().GetName(), vm.GetMetadata().GetName(), cmp.Or(vm.GetSpec().GetRootDisk().GetFromImage().GetSize(), defaultVMRootSize))
+	}
+	return nil
+}
+
+// sizeChanged says whether d asks for another size, in whole Gi, than was;
+// a size that does not parse is admission's to refuse, not a change.
+func sizeChanged(was, d *storagev1alpha1.Disk) bool {
+	before, errBefore := diskBytes(was.GetSpec())
+	after, errAfter := diskBytes(d.GetSpec())
+	return errBefore == nil && errAfter == nil && wholeGi(before) != wholeGi(after)
 }
 
 // ownsDisk says whether d carries an owner reference to vm.

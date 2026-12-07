@@ -116,6 +116,15 @@ booted kernels of their own, moved there too.
   reference added or dropped, unless the VM is live and its policy as it
   is now says so; VirtualMachine shares Disk's write lock, so the check
   and the delete read the same VM.
+- **A root disk made from an image is sized by its VM.** Its size is the
+  VM's `spec.root_disk.from_image.size`, which the VM's controller writes
+  to the Disk. While that VM lives, Disk admission refuses anyone else a
+  change of the Disk's `spec.size`, naming the field to change instead:
+  taken, it would only be written back. VM admission refuses a
+  `from_image.size` below what the disk holds on its node, as a Disk's
+  own shrink is refused, rather than leave the VM unable to write it. The
+  console's Grow on such a disk changes the VM. A root disk a VM names, or
+  one retained after its VM went, is sized as any Disk.
 - **Ready once its VM runs.** There is no agent in the guest to ask, so a
   VM's machine is Ready as soon as Cloud Hypervisor runs it; that the guest
   booted, or is reachable, is not known to the platform.

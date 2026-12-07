@@ -22,7 +22,7 @@ Hypervisor directly, without Kata or Kubernetes.
   level.
 - A `Container`'s root disk lives and dies with it: kept across restarts,
   rebuilt when the image changes. A `VirtualMachine`'s root disk is a durable
-  `Disk`.
+  `Disk`; one made from an image is sized through the VM (`vm-boot.md`).
 - A `VirtualMachine` boots its root disk's own operating system through
   firmware (`vm-boot.md`), not the platform kernel; its controller turns it
   into a machine `vm-<name>` whose boot is `firmware {root_disk}`, its root
