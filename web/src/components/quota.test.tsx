@@ -60,13 +60,35 @@ describe("a project's quota tiles", () => {
     render(<QuotaTiles tiles={tiles} loading={false} pool={{ planGi: 48, reservedGi: 10, ceilingGi: 51, capGi: 96 }} cpuPool={{ planCPU: 12, vcpus: 7, capCPU: 24, slowedPercent: 12 }} />);
     expect(document.body.textContent).toContain("51up to");
     expect(parseFloat(screen.getByTestId("memory-up-to").style.width)).toBeCloseTo((38 / 48) * 100, 1);
-    expect(document.body.textContent).toContain("slowed 12%");
-    expect(document.body.textContent).not.toContain("can add 5");
+    // Slowed within the plan, it still says what may be added, after the slowed share.
+    expect(screen.getAllByText("slowed 12% · can add 5")).toHaveLength(2);
     cleanup();
     render(<QuotaTiles tiles={computeTiles(plan, none, create(LimitsSchema, { memory: "0" }))} loading={false} pool={{ planGi: 48, reservedGi: 48, ceilingGi: 48, capGi: 96 }} />);
     for (const n of screen.getAllByText("up to 48 · 0 left")) expect(n.className).toContain("text-fail");
     // All of the plan reserved: the reserved part is the whole bar, red.
     expect(screen.queryByTestId("memory-up-to")).toBeNull();
+  });
+
+  it("keep saying what a pooled project may add once its vCPUs pass the plan's CPUs", () => {
+    // Plan 12 CPUs at 200%: 14 asked to run, 10 more may be added.
+    const tiles = computeTiles(plan, none, create(LimitsSchema, { machines: 6, cpu: "10", memory: "38Gi", disk: "240Gi" }));
+    render(<QuotaTiles tiles={tiles} loading={false} cpuPool={{ planCPU: 12, vcpus: 14, capCPU: 24 }} />);
+    const cpu = screen.getByTitle(/^Your machines share the 12 CPUs/);
+    expect(cpu.getAttribute("title")).toBe("Your machines share the 12 CPUs of your plan. This project may add 10 vCPUs more.");
+    expect(within(cpu).getAllByText("2 over plan · can add 10")).toHaveLength(2);
+    expect(cpu.textContent).not.toContain("%");
+    for (const n of within(cpu).getAllByText("2 over plan · can add 10")) expect(n.className).toContain("text-pending");
+    cleanup();
+    // Slowed too: both, and the title keeps what may be added after why it ran slower.
+    render(<QuotaTiles tiles={tiles} loading={false} cpuPool={{ planCPU: 12, vcpus: 14, capCPU: 24, slowedPercent: 12 }} />);
+    const slowed = screen.getByTitle(/^Your machines used all 12 CPUs/);
+    expect(slowed.getAttribute("title")).toBe("Your machines used all 12 CPUs of your plan for 12% of the last hour, so they ran slower. This project may add 10 vCPUs more.");
+    expect(within(slowed).getAllByText("2 over plan · slowed 12% · can add 10")).toHaveLength(2);
+    cleanup();
+    // At the cap: nothing more may be added, in red.
+    render(<QuotaTiles tiles={computeTiles(plan, none, create(LimitsSchema, { cpu: "0" }))} loading={false} cpuPool={{ planCPU: 12, vcpus: 24, capCPU: 24 }} />);
+    expect(screen.getByTitle(/^Your machines share/).getAttribute("title")).toBe("Your machines share the 12 CPUs of your plan. This project may add 0 vCPUs more.");
+    for (const n of screen.getAllByText("12 over plan · can add 0")) expect(n.className).toContain("text-fail");
   });
 
   it("say nothing of what is left without status.available, as a tenant's Overview has none", () => {
