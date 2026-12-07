@@ -10,9 +10,11 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
+import { VirtualMachineService, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { DiskAttachmentRole, DiskSchema, DiskService, DiskSpecSchema, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { ImageService, type Image } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
 import { readModifyWrite } from "@/lib/actions";
+import { vmDefaults } from "@/lib/machine-edit";
 import { createError } from "@/lib/create";
 import { refetchInterval, useMachines, type ListOpts, type MachineKind } from "@/lib/machines";
 import { formatNumber, quantityGiB } from "@/lib/quantity";
@@ -81,6 +83,23 @@ export function rootDiskOwner(d: Disk): string | undefined {
   const uid = d.metadata?.annotations[rootDiskOf];
   if (!uid) return undefined;
   return d.metadata?.ownerReferences.find((r) => r.uid === uid)?.name;
+}
+
+/**
+ * useSizedBy says which virtual machine sets a disk's size: the live one
+ * that made the disk from an image as its root disk, whose
+ * spec.root_disk.from_image.size the API holds the disk to, refusing any
+ * other (docs/decisions/vm-boot.md). Any other disk, none.
+ */
+export function useSizedBy(project: string): (d: Disk) => VirtualMachine | undefined {
+  const { held } = useMachines(project, "VirtualMachine");
+  return (d) => {
+    const uid = d.metadata?.annotations[rootDiskOf];
+    if (!uid) return undefined;
+    const vm = held.find((m) => m.uid === uid);
+    if (!vm?.vm || vm.deleting || vm.vm.spec?.rootDisk?.source?.case !== "fromImage" || d.metadata?.name !== `${vm.name}-root`) return undefined;
+    return vm.vm;
+  };
 }
 
 /** diskImage is the platform image a disk was copied from, or undefined for a blank disk or one of a custom image. */
@@ -275,12 +294,34 @@ export function staleGrow(name: string, { sizeGi, shownGi }: GrowRequest, freshG
  * useGrowDisk sets a disk's size: it reads the disk, applies it back with
  * only spec.size changed at the version read, and reads again when it
  * changed in between. A read that makes the request stale applies nothing.
+ * A VM's own root disk, vm the VM, is sized through the VM: its
+ * spec.root_disk.from_image.size, changed the same way.
  */
-export function useGrowDisk(project: string, name: string) {
+export function useGrowDisk(project: string, name: string, vm?: string) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (req: GrowRequest) => {
+      if (vm) {
+        // A VM's own root disk takes its size from the VM alone.
+        const v = createClient(VirtualMachineService, transport);
+        await readModifyWrite(
+          async () => {
+            const { virtualMachine } = await v.getVirtualMachine({ project, name: vm });
+            if (!virtualMachine) throw new Error(`${vm} is gone.`);
+            return virtualMachine;
+          },
+          (o) => {
+            const root = o.spec?.rootDisk?.source;
+            if (root?.case !== "fromImage") throw new Error(`${vm} no longer makes ${name} from an image; nothing is applied.`);
+            const stale = staleGrow(name, req, quantityGiB(root.value.size || vmDefaults.disk));
+            if (stale) throw new Error(stale);
+            root.value.size = `${req.sizeGi}Gi`;
+          },
+          (o) => v.applyVirtualMachine({ virtualMachine: o }),
+        );
+        return;
+      }
       const c = createClient(DiskService, transport);
       await readModifyWrite(
         async () => {

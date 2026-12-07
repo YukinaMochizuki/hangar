@@ -2,7 +2,8 @@
 // and the disk dialogs (grow, delete), each the API's own call with
 // its error shown where it was asked for.
 
-import { toJson, type JsonValue } from "@bufbuild/protobuf";
+import { clone, toJson, type JsonValue } from "@bufbuild/protobuf";
+import { VirtualMachineSchema, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { DiskAttachmentRole, DiskPhase, DiskSchema, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import type { Image } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
 import { HardDrive } from "lucide-react";
@@ -15,6 +16,7 @@ import { Notice } from "@/components/notice";
 import { Button, StateText, type Tone } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { toYaml } from "@/lib/manifest";
+import { labelledYaml } from "@/lib/object-kinds";
 import { formatNumber, quantityGiB } from "@/lib/quantity";
 import {
   diskCustomImage,
@@ -29,6 +31,7 @@ import {
   useDeleteDisk,
   useGrowDisk,
   useMachineOwners,
+  useSizedBy,
 } from "@/lib/storage";
 
 const diskPhases: Record<number, { label: string; tone: Tone; pulse?: boolean }> = {
@@ -162,9 +165,17 @@ export function sizeFacts(d: Disk): string {
   return `Its node holds ${formatNumber(held)} GiB.`;
 }
 
+/** rootSizeYaml is VM vm as `hangar apply -f` takes it, its root disk asked at sizeGi. */
+function rootSizeYaml(vm: VirtualMachine, sizeGi: number): string {
+  const o = clone(VirtualMachineSchema, vm);
+  if (o.spec?.rootDisk?.source?.case === "fromImage") o.spec.rootDisk.source.value.size = `${sizeGi}Gi`;
+  return labelledYaml("vm", o);
+}
+
 /**
  * GrowDiskDialog sets a disk's size: larger to grow it, or back down to what
- * its node holds to withdraw a growth not yet granted. Applied at the
+ * its node holds to withdraw a growth not yet granted. A VM's own root disk
+ * is sized through the VM, which the API holds the disk to. Applied at the
  * version read; a stale read applies nothing (lib/storage.ts).
  */
 export function GrowDiskDialog({ d, image, open, onClose }: { d: Disk; image?: Image; open: boolean; onClose: () => void }) {
@@ -174,7 +185,9 @@ export function GrowDiskDialog({ d, image, open, onClose }: { d: Disk; image?: I
   const held = quantityGiB(d.status?.size);
   const floor = growFloorGiB(d, image);
   const [size, setSize] = useState(spec * 2);
-  const grow = useGrowDisk(project, name);
+  const sizedBy = useSizedBy(project)(d);
+  const vm = sizedBy?.metadata?.name;
+  const grow = useGrowDisk(project, name, vm);
   const machine = useMachineName(project, d.status?.machine ?? "");
   const imageFloor = diskImage(d) ? imageFloorGiB(image) : 1;
   // A disk that grows by itself grows by hand no further than its grow.max.
@@ -198,6 +211,12 @@ export function GrowDiskDialog({ d, image, open, onClose }: { d: Disk; image?: I
   };
   return (
     <Dialog open={open} onClose={close} title={`Grow disk ${name}`}>
+      {vm && (
+        <p className="mb-1">
+          Its size is set by virtual machine <MachineLink kind="VirtualMachine" name={vm} />: this changes the VM's
+          spec.root_disk.from_image.size, and the disk follows.
+        </p>
+      )}
       {d.status?.machine && <p className="mb-1">{growFacts(machine, d.status.attachment?.as === DiskAttachmentRole.VOLUME)}</p>}
       <p>{sizeFacts(d)}</p>
       <form
@@ -211,7 +230,7 @@ export function GrowDiskDialog({ d, image, open, onClose }: { d: Disk; image?: I
             <Input type="number" min={floor} value={size} onChange={(e) => setSize(Number(e.target.value))} className="w-32" />
           </FormField>
         </div>
-        <FormEquivalent yaml={diskYaml({ ...d, spec: { ...d.spec!, size: `${size}Gi` } })} />
+        <FormEquivalent yaml={sizedBy ? rootSizeYaml(sizedBy, size) : diskYaml({ ...d, spec: { ...d.spec!, size: `${size}Gi` } })} />
         {problem && <Notice tone="warning" title={problem} className="mt-3" />}
         {grow.error && (
           <Notice tone="error" title="Changing the size failed" className="mt-3">

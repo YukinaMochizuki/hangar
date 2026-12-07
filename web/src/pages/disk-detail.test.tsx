@@ -3,6 +3,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { clone, equals } from "@bufbuild/protobuf";
+import type { ApplyVirtualMachineRequest } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { DiskPhase, DiskSchema, type ApplyDiskRequest, type DeleteDiskRequest, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -106,6 +107,35 @@ describe("DiskDetail", () => {
     render(<DiskDetail name="models" />, { wrapper: withApi(api([d])) });
     await screen.findByText("Not placed yet");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("A VM's own root disk", () => {
+  const root = disk("postgres-root", { size: "20Gi", phase: DiskPhase.IN_USE, machine: "vm-postgres", rootOf: "postgres", image: "debian-13" });
+
+  it("says the VM sets its size, and grows it through the VM", async () => {
+    const vms: ApplyVirtualMachineRequest[] = [];
+    const disks: ApplyDiskRequest[] = [];
+    const a = api([root], { postgresFromImage: true, applyVM: (req) => vms.push(req), apply: (req) => (disks.push(req), { disk: req.disk, created: false }) });
+    render(<DiskDetail name="postgres-root" />, { wrapper: withApi(a) });
+    await screen.findByText(", which sets its size");
+    expect(screen.getByText("Size set by")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Grow" }));
+    const dialog = screen.getByRole("dialog", { name: /Grow disk/ });
+    await within(dialog).findByText(/this changes the VM's spec.root_disk.from_image.size/);
+    expect(within(dialog).getByText(/kind: VirtualMachine/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole("spinbutton"), { target: { value: "30" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Grow to 30 GiB" }));
+    await waitFor(() => expect(vms).toHaveLength(1));
+    const fi = vms[0]!.virtualMachine?.spec?.rootDisk?.source;
+    expect(fi?.case === "fromImage" && fi.value.size).toBe("30Gi");
+    expect(disks).toHaveLength(0);
+  });
+
+  it("grows the disk itself once no VM making it from an image sets its size", async () => {
+    render(<DiskDetail name="postgres-root" />, { wrapper: withApi(api([root])) });
+    await screen.findByRole("button", { name: "Grow" });
+    expect(screen.queryByText("Size set by")).toBeNull();
   });
 });
 

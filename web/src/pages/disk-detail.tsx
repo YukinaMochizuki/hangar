@@ -14,7 +14,7 @@ import { DiskSource, DiskState, diskYaml, MadeAs, UsedAs } from "@/components/st
 import { ConditionsCard, EquivalentCard, LabelsField } from "@/components/object";
 import { Card, CardHeader, Field } from "@/components/ui";
 import { date } from "@/lib/machines";
-import { diskFault, gib, growthBlocked, growthOf, rootDiskOwner, usedAs, useDisks } from "@/lib/storage";
+import { diskFault, gib, growthBlocked, growthOf, rootDiskOwner, usedAs, useDisks, useSizedBy } from "@/lib/storage";
 import { DiskSize } from "@/pages/disk-list";
 
 function Header({ d, set }: { d: Disk; set: ActionSet }) {
@@ -45,6 +45,7 @@ function Header({ d, set }: { d: Disk; set: ActionSet }) {
 
 function Summary({ d, set }: { d: Disk; set: ActionSet }) {
   const owner = rootDiskOwner(d);
+  const sizedBy = useSizedBy(d.metadata?.project ?? "")(d)?.metadata?.name;
   return (
     <Card>
       <CardHeader title="Summary" />
@@ -55,6 +56,14 @@ function Summary({ d, set }: { d: Disk; set: ActionSet }) {
         <Field label="Size">
           <DiskSize d={d} />
         </Field>
+        {sizedBy && (
+          <Field label="Size set by">
+            <span>
+              <MachineLink kind="VirtualMachine" name={sizedBy} />
+              <span className="text-muted">, which sets its size</span>
+            </span>
+          </Field>
+        )}
         {growthOf(d) && (
           <Field label="Growth">
             <span className="tabular">{growthOf(d)}</span>

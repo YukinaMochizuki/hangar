@@ -6,7 +6,12 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { MachinePhase, MachineSchema, MachineService } from "@hangar/api/hangar/compute/v1alpha1/machine_pb";
 import { ContainerService } from "@hangar/api/hangar/compute/v1alpha1/container_pb";
-import { VirtualMachineRunState, VirtualMachineSchema, VirtualMachineService } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
+import {
+  VirtualMachineRunState,
+  VirtualMachineSchema,
+  VirtualMachineService,
+  type ApplyVirtualMachineRequest,
+} from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { AccountService } from "@hangar/api/hangar/iam/v1alpha1/account_pb";
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
 import {
@@ -142,9 +147,14 @@ export function customImage(name: string, o: Partial<{ disk: string; state: Cust
   });
 }
 
-/** The machines a test's disks can be attached to: VM postgres (Machine vm-postgres), and those a Fake adds by name with whether each is stopped. */
-function vmsAndMachines(deleting: boolean, more: Record<string, boolean>) {
-  const vms = [create(VirtualMachineSchema, { metadata: { name: "postgres", project }, spec: {} })];
+/**
+ * The machines a test's disks can be attached to: VM postgres (Machine
+ * vm-postgres, uid uid-postgres, its root disk made from an image when
+ * fromImage), and those a Fake adds by name with whether each is stopped.
+ */
+function vmsAndMachines(deleting: boolean, more: Record<string, boolean>, fromImage: boolean) {
+  const spec = fromImage ? { rootDisk: { source: { case: "fromImage" as const, value: { image: { name: "debian-13" }, size: "20Gi" } } } } : {};
+  const vms = [create(VirtualMachineSchema, { metadata: { name: "postgres", project, uid: "uid-postgres" }, spec })];
   const machines = [
     create(MachineSchema, {
       metadata: {
@@ -189,6 +199,10 @@ export type Fake = {
   applyCustomImage?: (req: ApplyCustomImageRequest) => { customImage?: CustomImage; created: boolean };
   /** VMs besides postgres, by name, each with whether it is stopped; VM x runs as Machine vm-x with root disk x-root. */
   vms?: Record<string, boolean>;
+  /** Whether VM postgres makes its root disk from an image, which then sets the size of a disk made for it. */
+  postgresFromImage?: boolean;
+  /** Sees each ApplyVirtualMachine; GetVirtualMachine finds the VMs above. */
+  applyVM?: (req: ApplyVirtualMachineRequest) => void;
 };
 
 /**
@@ -196,7 +210,7 @@ export type Fake = {
  * Machine vm-postgres, and answering which permissions the caller holds.
  */
 export function storageApi(f: Fake) {
-  const { vms, machines } = vmsAndMachines(!!f.machineDeleting, f.vms ?? {});
+  const { vms, machines } = vmsAndMachines(!!f.machineDeleting, f.vms ?? {}, !!f.postgresFromImage);
   return fakeApi((r) => {
     r.service(DiskService, {
       listDisks: () => (f.disks ? f.disks() : { items: [] }),
@@ -230,7 +244,18 @@ export function storageApi(f: Fake) {
       deleteCustomImage: () => ({}),
     });
     r.service(MachineService, { listMachines: () => ({ items: machines }) });
-    r.service(VirtualMachineService, { listVirtualMachines: () => ({ items: vms }) });
+    r.service(VirtualMachineService, {
+      listVirtualMachines: () => ({ items: vms }),
+      getVirtualMachine: (req) => {
+        const vm = vms.find((v) => v.metadata?.name === req.name);
+        if (!vm) throw new ConnectError(`virtual machine ${req.name} not found`, Code.NotFound);
+        return { virtualMachine: vm };
+      },
+      applyVirtualMachine: (req) => {
+        f.applyVM?.(req);
+        return { virtualMachine: req.virtualMachine, created: false };
+      },
+    });
     r.service(ContainerService, { listContainers: () => ({ items: [] }) });
     r.service(ProjectService, { listProjects: () => ({ items: [] }) });
     r.service(TenantService, { listTenants: () => ({ items: [] }) });
