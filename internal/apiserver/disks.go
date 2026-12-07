@@ -65,7 +65,7 @@ func diskHeld(d *storagev1alpha1.Disk) (uint64, error) {
 // the disk as it is: it may not go below what the disk has on its node, so a
 // growth that never took effect can be withdrawn, and a disk not yet made can
 // still shrink.
-func validateDisk(ctx context.Context, s *Server, _ auth.Principal, old, obj proto.Message) error {
+func validateDisk(ctx context.Context, s *Server, p auth.Principal, old, obj proto.Message) error {
 	d := obj.(*storagev1alpha1.Disk)
 	size, err := diskBytes(d.GetSpec())
 	if err != nil {
@@ -92,6 +92,9 @@ func validateDisk(ctx context.Context, s *Server, _ auth.Principal, old, obj pro
 		return err
 	}
 	if err := checkRootDiskOwner(ctx, s, was, d); err != nil {
+		return err
+	}
+	if err := checkRootDiskSize(ctx, s, p, was, d); err != nil {
 		return err
 	}
 	if was == nil {

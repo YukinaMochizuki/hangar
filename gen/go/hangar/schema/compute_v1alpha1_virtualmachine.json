@@ -106,7 +106,7 @@
           "$ref": "#/$defs/hangar.storage.v1alpha1.ImageSource"
         },
         "size": {
-          "description": "As a Disk's size; empty is 10Gi. It can grow but never shrink.",
+          "description": "As a Disk's size; empty is 10Gi. It can grow but never shrink. The root disk's size is set here alone: the Disk's own is refused.",
           "type": "string"
         }
       },

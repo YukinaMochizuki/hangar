@@ -373,7 +373,8 @@ export type VirtualMachineImageDisk = Message<"hangar.compute.v1alpha1.VirtualMa
   image?: ImageSource | undefined;
 
   /**
-   * As a Disk's size; empty is 10Gi. It can grow but never shrink.
+   * As a Disk's size; empty is 10Gi. It can grow but never shrink. The
+   * root disk's size is set here alone: the Disk's own is refused.
    *
    * @generated from field: string size = 2;
    */

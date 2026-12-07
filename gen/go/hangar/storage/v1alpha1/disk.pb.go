@@ -221,7 +221,9 @@ type DiskSpec struct {
 	// A quantity in whole Gi, such as "20Gi", at least 1Gi; a size that is not
 	// whole Gi is rounded up. It can grow but never shrink. A container sees
 	// its volume grown while it runs; a VM sees a disk grown once it boots
-	// again. With grow set, the size the disk starts at.
+	// again. With grow set, the size the disk starts at. A root disk a live
+	// VM made from an image takes it from the VM's
+	// spec.root_disk.from_image.size alone.
 	Size string `protobuf:"bytes,1,opt,name=size,proto3" json:"size,omitempty"`
 	// What the disk holds when it is made.
 	Source *DiskSource `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`

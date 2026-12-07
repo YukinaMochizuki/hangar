@@ -218,7 +218,7 @@
           "description": "Set, the disk grows by itself while a running container mounts it, as it fills, up to grow.max; unset, it never does. The size it has grown to is status.size. See docs/decisions/disk-autogrow.md."
         },
         "size": {
-          "description": "A quantity in whole Gi, such as \"20Gi\", at least 1Gi; a size that is not whole Gi is rounded up. It can grow but never shrink. A container sees its volume grown while it runs; a VM sees a disk grown once it boots again. With grow set, the size the disk starts at.",
+          "description": "A quantity in whole Gi, such as \"20Gi\", at least 1Gi; a size that is not whole Gi is rounded up. It can grow but never shrink. A container sees its volume grown while it runs; a VM sees a disk grown once it boots again. With grow set, the size the disk starts at. A root disk a live VM made from an image takes it from the VM's spec.root_disk.from_image.size alone.",
           "type": "string"
         },
         "source": {
