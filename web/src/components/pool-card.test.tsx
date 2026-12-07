@@ -127,7 +127,7 @@ describe("the pool card", () => {
     render(<PoolCard tenant="acme" />, { wrapper: withApi(api(() => acme())) });
     await waitFor(() => expect(segments()).toHaveLength(4));
     expect(segment("worker").querySelector('[data-mark="killed"]')).toBeTruthy();
-    expect(segment("worker").getAttribute("aria-label")).toBe("worker, stopped for memory, 0.4 GiB in use, 0.5 GiB reserved");
+    expect(segment("worker").getAttribute("aria-label")).toBe("worker, stopped for memory, 0.4 GiB in use, 0.5 GiB reserved, up to 2 GiB");
     expect(segment("batch").querySelector('[data-mark="stuck"]')).toBeTruthy();
     expect(segment("web").querySelector("[data-mark]")).toBeNull();
     cleanup();
@@ -430,6 +430,79 @@ describe("the pool card", () => {
       fireEvent.pointerLeave(segments()[5], { pointerType: "mouse" });
       fireEvent.pointerEnter(segments()[9], { pointerType: "mouse" });
       await waitFor(() => expect(screen.getByRole("tooltip").style.left).toBe("66px"));
+    });
+  });
+
+  describe("a card too narrow for its whole memory line", () => {
+    // jsdom lays nothing out: the card's memory line is as wide as its text at
+    // 6 px a character, in a box of boxWidth; every other box is 0 wide.
+    let boxWidth = 0;
+    const line = (el: HTMLElement) => el.classList.contains("truncate") && el.classList.contains("whitespace-nowrap");
+    beforeEach(() => {
+      Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return line(this) ? (this.textContent ?? "").length * 6 : 0;
+        },
+      });
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+        configurable: true,
+        get(this: HTMLElement) {
+          return line(this) ? boxWidth : 0;
+        },
+      });
+    });
+    afterEach(() => {
+      for (const k of ["scrollWidth", "clientWidth"]) delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+    });
+
+    // openclaw, a VM of 16 GiB reserving 4 and using 4.6; db Dedicated.
+    const over = () =>
+      acme({
+        machines: [
+          machine("web", "openclaw", 16, 4, 6, { kind: "VirtualMachine", inUseBytes: gi(4.6) }),
+          machine("web", "lean", 8, 2, 2, { inUseBytes: gi(1.5) }),
+          machine("web", "db", 1, 1, 1, { inUseBytes: gi(0.6) }),
+        ],
+      });
+    const memoryLine = async (name: string, width: number) => {
+      boxWidth = width;
+      render(<PoolCard tenant="acme" />, { wrapper: withApi(api(over)) });
+      await waitFor(() => expect(segments()).toHaveLength(3));
+      fireEvent.pointerEnter(segment(name), { pointerType: "mouse" });
+      return [...screen.getByRole("tooltip").querySelectorAll("span")].find(line)!.textContent;
+    };
+    const fits = (text: string) => text.length * 6;
+
+    it("keeps an over-reserved machine's limit, dropping its reserved figure first", async () => {
+      const shorter = "4.6 in use · 0.6 over reserved · up to 16 GiB";
+      // Too narrow for the bare line with its reserved figure, wide enough without it.
+      expect(await memoryLine("openclaw", fits(shorter))).toBe(shorter);
+    });
+
+    it("keeps an over-reserved machine's limit past what it borrows", async () => {
+      const shortest = "4.6 in use · up to 16 GiB";
+      expect(await memoryLine("openclaw", fits(shortest))).toBe(shortest);
+    });
+
+    it("keeps a machine within its reservation's limit", async () => {
+      // lean's bare line, 1.5 in use · 2 reserved · up to 8 GiB, does not fit; without its reserved figure it does.
+      const shorter = "1.5 in use · up to 8 GiB";
+      expect(await memoryLine("lean", fits(shorter))).toBe(shorter);
+    });
+
+    it("gives a Dedicated machine no limit, as before", async () => {
+      expect(await memoryLine("db", fits("0.6 GiB in use · 1 GiB Dedicated"))).toBe("0.6 GiB in use · 1 GiB Dedicated");
+      cleanup();
+      expect(await memoryLine("db", fits("0.6 GiB in use"))).toBe("0.6 GiB in use");
+    });
+
+    it("names a Shared machine's limit to a screen reader, and no limit for a Dedicated one", async () => {
+      boxWidth = 1000;
+      render(<PoolCard tenant="acme" />, { wrapper: withApi(api(over)) });
+      await waitFor(() => expect(segments()).toHaveLength(3));
+      expect(segment("openclaw").getAttribute("aria-label")).toBe("openclaw, 4.6 GiB in use, 4 GiB reserved, 0.6 GiB over reserved, up to 16 GiB");
+      expect(segment("db").getAttribute("aria-label")).not.toContain("up to");
     });
   });
 });

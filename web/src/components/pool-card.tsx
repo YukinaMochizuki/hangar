@@ -165,11 +165,19 @@ function MemoryLine({ e }: { e: PoolEntry }) {
   const [use, useBare] =
     e.inUseGi !== undefined ? [`${gib(e.inUseGi)} in use`, `${n(e.inUseGi)} in use`] : e.nowGi !== undefined ? [`holds ${gib(e.nowGi)}`, `holds ${n(e.nowGi)}`] : [undefined, undefined];
   const whole = [use, reserved, borrowed, upTo].filter(Boolean).join(" · ");
-  // Shorter, the units go but the last's, then what it may grow to, then all but its use.
+  // Shorter, the units go but the last's; then a Shared machine keeps what it may grow to past its reserved figure.
   const bare = [useBare, dedicated(e) ? reserved : `${n(e.reservedGi)} reserved`, borrowed && `${n(s.borrowedGi)} over reserved`, upTo]
     .filter(Boolean)
     .join(" · ");
-  const texts = [whole, bare, [use, borrowed ?? reserved].filter(Boolean).join(" · "), use ?? reserved];
+  const texts = upTo
+    ? [
+        whole,
+        bare,
+        [useBare, borrowed && `${n(s.borrowedGi)} over reserved`, upTo].filter(Boolean).join(" · "),
+        [useBare, upTo].filter(Boolean).join(" · "),
+        use ?? reserved,
+      ]
+    : [whole, bare, [use, reserved].filter(Boolean).join(" · "), use ?? reserved];
   const from = e.inUseGi !== undefined ? undefined : e.nowGi !== undefined ? "Size from what it holds" : "Size from its reservation";
   return (
     <>
@@ -249,7 +257,8 @@ function segmentLabel(s: Segment): string {
   const state = s.e.killedAt ? ", stopped for memory" : s.e.stuckSince ? ", not sharing memory" : "";
   // Its guest's use only when it says it.
   const use = s.e.inUseGi !== undefined ? `, ${gib(s.e.inUseGi)} in use` : "";
-  return `${s.e.name}${state}${use}, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} over reserved` : ""}`;
+  const upTo = dedicated(s.e) ? "" : `, up to ${gib(s.e.memoryGi)}`;
+  return `${s.e.name}${state}${use}, ${gib(s.reservedGi)} reserved${s.borrowedGi > 0 ? `, ${gib(s.borrowedGi)} over reserved` : ""}${upTo}`;
 }
 
 /** A segment's fills: muted for other projects, tinted for a marked machine. */
