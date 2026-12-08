@@ -101,6 +101,13 @@ func TestViolations(t *testing.T) {
 			want: "must be lowercase letters",
 		},
 		{
+			name: "plural starting with a digit",
+			mutate: func(f *descriptorpb.FileDescriptorProto) {
+				setOptions(message(f, "Container"), func(o *metav1.ResourceOptions) { o.Plural = "4containers" })
+			},
+			want: "must be lowercase letters",
+		},
+		{
 			name: "short name taken by another kind",
 			mutate: func(f *descriptorpb.FileDescriptorProto) {
 				setOptions(message(f, "Container"), func(o *metav1.ResourceOptions) { o.ShortNames = []string{"proj"} })

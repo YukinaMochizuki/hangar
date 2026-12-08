@@ -145,7 +145,19 @@
       "description": "NetworkSpec is the network's address space.",
       "properties": {
         "ipv4Cidr": {
-          "description": "IPv4 range machines get addresses from, such as \"10.0.0.0/24\": a private (RFC 1918) range between /16 and /28. Networks may overlap each other. The first usable address is the network's gateway.",
+          "description": "IPv4 range machines get addresses from, such as \"10.0.0.0/24\". On a NAT network it is a private (RFC 1918) range between /16 and /28, and networks may overlap each other. On a ROUTED network it is a range between /16 and /29 inside one of its pool's spec.cidrs, which no other routed network overlaps. The first usable address is the network's gateway.",
+          "type": "string"
+        },
+        "ipv4Pool": {
+          "description": "Name of the IPv4Pool a ROUTED network's range is drawn from; set only on a ROUTED network. Only a project whose tenant the pool lists in spec.tenants may draw from it.",
+          "type": "string"
+        },
+        "routing": {
+          "description": "How the network's machines reach outside it over IPv4. Unset is NAT. The \"default\" network is always NAT. See docs/decisions/routed-networks.md.\n\n- NETWORK_ROUTING_NAT: Machines hold private addresses, which the host translates to its own on the way out; nothing outside can open a connection to them.\n- NETWORK_ROUTING_ROUTED: Machines hold addresses of the company network the network's IPv4Pool is part of, delivered with no translation: other hosts of that network reach them directly, as their security groups allow.",
+          "enum": [
+            "NETWORK_ROUTING_NAT",
+            "NETWORK_ROUTING_ROUTED"
+          ],
           "type": "string"
         }
       },

@@ -24,10 +24,34 @@ message Network {
 
 // NetworkSpec is the network's address space.
 message NetworkSpec {
-  // IPv4 range machines get addresses from, such as "10.0.0.0/24": a private
-  // (RFC 1918) range between /16 and /28. Networks may overlap each other.
-  // The first usable address is the network's gateway.
+  // IPv4 range machines get addresses from, such as "10.0.0.0/24". On a NAT
+  // network it is a private (RFC 1918) range between /16 and /28, and
+  // networks may overlap each other. On a ROUTED network it is a range
+  // between /16 and /29 inside one of its pool's spec.cidrs, which no other
+  // routed network overlaps. The first usable address is the network's
+  // gateway.
   string ipv4_cidr = 1 [(hangar.meta.v1.field).immutable = true];
+  // How the network's machines reach outside it over IPv4. Unset is NAT.
+  // The "default" network is always NAT. See
+  // docs/decisions/routed-networks.md.
+  NetworkRouting routing = 2 [(hangar.meta.v1.field).immutable = true];
+  // Name of the IPv4Pool a ROUTED network's range is drawn from; set only
+  // on a ROUTED network. Only a project whose tenant the pool lists in
+  // spec.tenants may draw from it.
+  string ipv4_pool = 3 [(hangar.meta.v1.field).immutable = true];
+}
+
+// NetworkRouting is how a network's machines reach outside it over IPv4.
+enum NetworkRouting {
+  // Treated as NAT.
+  NETWORK_ROUTING_UNSPECIFIED = 0;
+  // Machines hold private addresses, which the host translates to its own
+  // on the way out; nothing outside can open a connection to them.
+  NETWORK_ROUTING_NAT = 1;
+  // Machines hold addresses of the company network the network's IPv4Pool
+  // is part of, delivered with no translation: other hosts of that network
+  // reach them directly, as their security groups allow.
+  NETWORK_ROUTING_ROUTED = 2;
 }
 
 // NetworkStatus is what the apiserver assigned to the network.

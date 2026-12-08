@@ -192,6 +192,16 @@ var (
 		Message:    (*v1alpha13.EndpointService)(nil).ProtoReflect().Type(),
 		Service:    "hangar.network.v1alpha1.EndpointServiceService",
 	}
+	IPv4Pool = Resource{
+		Group:      "network",
+		Version:    "v1alpha1",
+		Kind:       "IPv4Pool",
+		Plural:     "ipv4pools",
+		ShortNames: []string{"ip4pool"},
+		Scope:      v1.Scope_SCOPE_GLOBAL,
+		Message:    (*v1alpha13.IPv4Pool)(nil).ProtoReflect().Type(),
+		Service:    "hangar.network.v1alpha1.IPv4PoolService",
+	}
 	Network = Resource{
 		Group:      "network",
 		Version:    "v1alpha1",
@@ -341,6 +351,7 @@ var All = []Resource{
 	Address,
 	CustomDomain,
 	EndpointService,
+	IPv4Pool,
 	Network,
 	NetworkEndpoint,
 	PortForward,

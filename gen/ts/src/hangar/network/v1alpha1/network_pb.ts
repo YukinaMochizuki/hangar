@@ -2,8 +2,8 @@
 // @generated from file hangar/network/v1alpha1/network.proto (package hangar.network.v1alpha1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Condition, EventType, ObjectMeta } from "../../meta/v1/meta_pb";
 import { file_hangar_meta_v1_meta } from "../../meta/v1/meta_pb";
 import { file_hangar_meta_v1_options } from "../../meta/v1/options_pb";
@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/network/v1alpha1/network.proto.
  */
 export const file_hangar_network_v1alpha1_network: GenFile = /*@__PURE__*/
-  fileDesc("CiVoYW5nYXIvbmV0d29yay92MWFscGhhMS9uZXR3b3JrLnByb3RvEhdoYW5nYXIubmV0d29yay52MWFscGhhMSLmAQoHTmV0d29yaxITCgthcGlfdmVyc2lvbhgBIAEoCRIMCgRraW5kGAIgASgJEiwKCG1ldGFkYXRhGAMgASgLMhouaGFuZ2FyLm1ldGEudjEuT2JqZWN0TWV0YRIyCgRzcGVjGAQgASgLMiQuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29ya1NwZWMSNgoGc3RhdHVzGAUgASgLMiYuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29ya1N0YXR1czoeirUYGgoHTmV0d29yaxIIbmV0d29ya3MaA25ldCABIigKC05ldHdvcmtTcGVjEhkKCWlwdjRfY2lkchgBIAEoCUIGirUYAggBInEKDU5ldHdvcmtTdGF0dXMSGwoTb2JzZXJ2ZWRfZ2VuZXJhdGlvbhgBIAEoAxItCgpjb25kaXRpb25zGAIgAygLMhkuaGFuZ2FyLm1ldGEudjEuQ29uZGl0aW9uEhQKDHRyYW5zaXRfaXB2NBgDIAEoCSIyChFHZXROZXR3b3JrUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEgwKBG5hbWUYAiABKAkiRwoSR2V0TmV0d29ya1Jlc3BvbnNlEjEKB25ldHdvcmsYASABKAsyIC5oYW5nYXIubmV0d29yay52MWFscGhhMS5OZXR3b3JrImUKE0xpc3ROZXR3b3Jrc1JlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIWCg5sYWJlbF9zZWxlY3RvchgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCSJyChRMaXN0TmV0d29ya3NSZXNwb25zZRIvCgVpdGVtcxgBIAMoCzIgLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLk5ldHdvcmsSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhAKCHJldmlzaW9uGAMgASgDImYKFFdhdGNoTmV0d29ya3NSZXF1ZXN0Eg8KB3Byb2plY3QYASABKAkSFgoObGFiZWxfc2VsZWN0b3IYAiABKAkSFgoOc2luY2VfcmV2aXNpb24YAyABKAMSDQoFbW92ZXMYBCABKAginwEKFVdhdGNoTmV0d29ya3NSZXNwb25zZRInCgR0eXBlGAEgASgOMhkuaGFuZ2FyLm1ldGEudjEuRXZlbnRUeXBlEjEKB25ldHdvcmsYAiABKAsyIC5oYW5nYXIubmV0d29yay52MWFscGhhMS5OZXR3b3JrEhAKCHJldmlzaW9uGAMgASgDEhgKEHByZXZpb3VzX3Byb2plY3QYBCABKAkiXQoTQXBwbHlOZXR3b3JrUmVxdWVzdBIxCgduZXR3b3JrGAEgASgLMiAuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29yaxITCgtjcmVhdGVfb25seRgCIAEoCCJsChRBcHBseU5ldHdvcmtSZXNwb25zZRIxCgduZXR3b3JrGAEgASgLMiAuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29yaxIQCgh3YXJuaW5ncxgCIAMoCRIPCgdjcmVhdGVkGAMgASgIInsKFERlbGV0ZU5ldHdvcmtSZXF1ZXN0Eg8KB3Byb2plY3QYASABKAkSDAoEbmFtZRgCIAEoCRImChlleHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uGAMgASgDSACIAQFCHAoaX2V4cGVjdGVkX3Jlc291cmNlX3ZlcnNpb24iSgoVRGVsZXRlTmV0d29ya1Jlc3BvbnNlEjEKB25ldHdvcmsYASABKAsyIC5oYW5nYXIubmV0d29yay52MWFscGhhMS5OZXR3b3JrIrkBChpVcGRhdGVOZXR3b3JrU3RhdHVzUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEgwKBG5hbWUYAiABKAkSNgoGc3RhdHVzGAMgASgLMiYuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29ya1N0YXR1cxImChlleHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uGAQgASgDSACIAQFCHAoaX2V4cGVjdGVkX3Jlc291cmNlX3ZlcnNpb24iUAobVXBkYXRlTmV0d29ya1N0YXR1c1Jlc3BvbnNlEjEKB25ldHdvcmsYASABKAsyIC5oYW5nYXIubmV0d29yay52MWFscGhhMS5OZXR3b3JrMrYFCg5OZXR3b3JrU2VydmljZRJlCgpHZXROZXR3b3JrEiouaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuR2V0TmV0d29ya1JlcXVlc3QaKy5oYW5nYXIubmV0d29yay52MWFscGhhMS5HZXROZXR3b3JrUmVzcG9uc2USawoMTGlzdE5ldHdvcmtzEiwuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTGlzdE5ldHdvcmtzUmVxdWVzdBotLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkxpc3ROZXR3b3Jrc1Jlc3BvbnNlEnAKDVdhdGNoTmV0d29ya3MSLS5oYW5nYXIubmV0d29yay52MWFscGhhMS5XYXRjaE5ldHdvcmtzUmVxdWVzdBouLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLldhdGNoTmV0d29ya3NSZXNwb25zZTABEmsKDEFwcGx5TmV0d29yaxIsLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkFwcGx5TmV0d29ya1JlcXVlc3QaLS5oYW5nYXIubmV0d29yay52MWFscGhhMS5BcHBseU5ldHdvcmtSZXNwb25zZRJuCg1EZWxldGVOZXR3b3JrEi0uaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuRGVsZXRlTmV0d29ya1JlcXVlc3QaLi5oYW5nYXIubmV0d29yay52MWFscGhhMS5EZWxldGVOZXR3b3JrUmVzcG9uc2USgAEKE1VwZGF0ZU5ldHdvcmtTdGF0dXMSMy5oYW5nYXIubmV0d29yay52MWFscGhhMS5VcGRhdGVOZXR3b3JrU3RhdHVzUmVxdWVzdBo0Lmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLlVwZGF0ZU5ldHdvcmtTdGF0dXNSZXNwb25zZUL7AQobY29tLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExQgxOZXR3b3JrUHJvdG9QAVpQZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvbmV0d29yay92MWFscGhhMTtuZXR3b3JrdjFhbHBoYTGiAgNITliqAhdIYW5nYXIuTmV0d29yay5WMWFscGhhMcoCF0hhbmdhclxOZXR3b3JrXFYxYWxwaGEx4gIjSGFuZ2FyXE5ldHdvcmtcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhlIYW5nYXI6Ok5ldHdvcms6OlYxYWxwaGExYgZwcm90bzM", [file_hangar_meta_v1_meta, file_hangar_meta_v1_options]);
+  fileDesc("CiVoYW5nYXIvbmV0d29yay92MWFscGhhMS9uZXR3b3JrLnByb3RvEhdoYW5nYXIubmV0d29yay52MWFscGhhMSLmAQoHTmV0d29yaxITCgthcGlfdmVyc2lvbhgBIAEoCRIMCgRraW5kGAIgASgJEiwKCG1ldGFkYXRhGAMgASgLMhouaGFuZ2FyLm1ldGEudjEuT2JqZWN0TWV0YRIyCgRzcGVjGAQgASgLMiQuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29ya1NwZWMSNgoGc3RhdHVzGAUgASgLMiYuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29ya1N0YXR1czoeirUYGgoHTmV0d29yaxIIbmV0d29ya3MaA25ldCABIoUBCgtOZXR3b3JrU3BlYxIZCglpcHY0X2NpZHIYASABKAlCBoq1GAIIARJACgdyb3V0aW5nGAIgASgOMicuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29ya1JvdXRpbmdCBoq1GAIIARIZCglpcHY0X3Bvb2wYAyABKAlCBoq1GAIIASJxCg1OZXR3b3JrU3RhdHVzEhsKE29ic2VydmVkX2dlbmVyYXRpb24YASABKAMSLQoKY29uZGl0aW9ucxgCIAMoCzIZLmhhbmdhci5tZXRhLnYxLkNvbmRpdGlvbhIUCgx0cmFuc2l0X2lwdjQYAyABKAkiMgoRR2V0TmV0d29ya1JlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIMCgRuYW1lGAIgASgJIkcKEkdldE5ldHdvcmtSZXNwb25zZRIxCgduZXR3b3JrGAEgASgLMiAuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29yayJlChNMaXN0TmV0d29ya3NSZXF1ZXN0Eg8KB3Byb2plY3QYASABKAkSFgoObGFiZWxfc2VsZWN0b3IYAiABKAkSEQoJcGFnZV9zaXplGAMgASgFEhIKCnBhZ2VfdG9rZW4YBCABKAkicgoUTGlzdE5ldHdvcmtzUmVzcG9uc2USLwoFaXRlbXMYASADKAsyIC5oYW5nYXIubmV0d29yay52MWFscGhhMS5OZXR3b3JrEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAyJmChRXYXRjaE5ldHdvcmtzUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEhYKDmxhYmVsX3NlbGVjdG9yGAIgASgJEhYKDnNpbmNlX3JldmlzaW9uGAMgASgDEg0KBW1vdmVzGAQgASgIIp8BChVXYXRjaE5ldHdvcmtzUmVzcG9uc2USJwoEdHlwZRgBIAEoDjIZLmhhbmdhci5tZXRhLnYxLkV2ZW50VHlwZRIxCgduZXR3b3JrGAIgASgLMiAuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29yaxIQCghyZXZpc2lvbhgDIAEoAxIYChBwcmV2aW91c19wcm9qZWN0GAQgASgJIl0KE0FwcGx5TmV0d29ya1JlcXVlc3QSMQoHbmV0d29yaxgBIAEoCzIgLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLk5ldHdvcmsSEwoLY3JlYXRlX29ubHkYAiABKAgibAoUQXBwbHlOZXR3b3JrUmVzcG9uc2USMQoHbmV0d29yaxgBIAEoCzIgLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLk5ldHdvcmsSEAoId2FybmluZ3MYAiADKAkSDwoHY3JlYXRlZBgDIAEoCCJ7ChREZWxldGVOZXR3b3JrUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEgwKBG5hbWUYAiABKAkSJgoZZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbhgDIAEoA0gAiAEBQhwKGl9leHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uIkoKFURlbGV0ZU5ldHdvcmtSZXNwb25zZRIxCgduZXR3b3JrGAEgASgLMiAuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29yayK5AQoaVXBkYXRlTmV0d29ya1N0YXR1c1JlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIMCgRuYW1lGAIgASgJEjYKBnN0YXR1cxgDIAEoCzImLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLk5ldHdvcmtTdGF0dXMSJgoZZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbhgEIAEoA0gAiAEBQhwKGl9leHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uIlAKG1VwZGF0ZU5ldHdvcmtTdGF0dXNSZXNwb25zZRIxCgduZXR3b3JrGAEgASgLMiAuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTmV0d29yaypmCg5OZXR3b3JrUm91dGluZxIfChtORVRXT1JLX1JPVVRJTkdfVU5TUEVDSUZJRUQQABIXChNORVRXT1JLX1JPVVRJTkdfTkFUEAESGgoWTkVUV09SS19ST1VUSU5HX1JPVVRFRBACMrYFCg5OZXR3b3JrU2VydmljZRJlCgpHZXROZXR3b3JrEiouaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuR2V0TmV0d29ya1JlcXVlc3QaKy5oYW5nYXIubmV0d29yay52MWFscGhhMS5HZXROZXR3b3JrUmVzcG9uc2USawoMTGlzdE5ldHdvcmtzEiwuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTGlzdE5ldHdvcmtzUmVxdWVzdBotLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkxpc3ROZXR3b3Jrc1Jlc3BvbnNlEnAKDVdhdGNoTmV0d29ya3MSLS5oYW5nYXIubmV0d29yay52MWFscGhhMS5XYXRjaE5ldHdvcmtzUmVxdWVzdBouLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLldhdGNoTmV0d29ya3NSZXNwb25zZTABEmsKDEFwcGx5TmV0d29yaxIsLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkFwcGx5TmV0d29ya1JlcXVlc3QaLS5oYW5nYXIubmV0d29yay52MWFscGhhMS5BcHBseU5ldHdvcmtSZXNwb25zZRJuCg1EZWxldGVOZXR3b3JrEi0uaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuRGVsZXRlTmV0d29ya1JlcXVlc3QaLi5oYW5nYXIubmV0d29yay52MWFscGhhMS5EZWxldGVOZXR3b3JrUmVzcG9uc2USgAEKE1VwZGF0ZU5ldHdvcmtTdGF0dXMSMy5oYW5nYXIubmV0d29yay52MWFscGhhMS5VcGRhdGVOZXR3b3JrU3RhdHVzUmVxdWVzdBo0Lmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLlVwZGF0ZU5ldHdvcmtTdGF0dXNSZXNwb25zZUL7AQobY29tLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExQgxOZXR3b3JrUHJvdG9QAVpQZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvbmV0d29yay92MWFscGhhMTtuZXR3b3JrdjFhbHBoYTGiAgNITliqAhdIYW5nYXIuTmV0d29yay5WMWFscGhhMcoCF0hhbmdhclxOZXR3b3JrXFYxYWxwaGEx4gIjSGFuZ2FyXE5ldHdvcmtcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhlIYW5nYXI6Ok5ldHdvcms6OlYxYWxwaGExYgZwcm90bzM", [file_hangar_meta_v1_meta, file_hangar_meta_v1_options]);
 
 /**
  * Network is a private network inside a project: its own address space and
@@ -63,13 +63,34 @@ export const NetworkSchema: GenMessage<Network> = /*@__PURE__*/
  */
 export type NetworkSpec = Message<"hangar.network.v1alpha1.NetworkSpec"> & {
   /**
-   * IPv4 range machines get addresses from, such as "10.0.0.0/24": a private
-   * (RFC 1918) range between /16 and /28. Networks may overlap each other.
-   * The first usable address is the network's gateway.
+   * IPv4 range machines get addresses from, such as "10.0.0.0/24". On a NAT
+   * network it is a private (RFC 1918) range between /16 and /28, and
+   * networks may overlap each other. On a ROUTED network it is a range
+   * between /16 and /29 inside one of its pool's spec.cidrs, which no other
+   * routed network overlaps. The first usable address is the network's
+   * gateway.
    *
    * @generated from field: string ipv4_cidr = 1;
    */
   ipv4Cidr: string;
+
+  /**
+   * How the network's machines reach outside it over IPv4. Unset is NAT.
+   * The "default" network is always NAT. See
+   * docs/decisions/routed-networks.md.
+   *
+   * @generated from field: hangar.network.v1alpha1.NetworkRouting routing = 2;
+   */
+  routing: NetworkRouting;
+
+  /**
+   * Name of the IPv4Pool a ROUTED network's range is drawn from; set only
+   * on a ROUTED network. Only a project whose tenant the pool lists in
+   * spec.tenants may draw from it.
+   *
+   * @generated from field: string ipv4_pool = 3;
+   */
+  ipv4Pool: string;
 };
 
 /**
@@ -426,6 +447,43 @@ export type UpdateNetworkStatusResponse = Message<"hangar.network.v1alpha1.Updat
  */
 export const UpdateNetworkStatusResponseSchema: GenMessage<UpdateNetworkStatusResponse> = /*@__PURE__*/
   messageDesc(file_hangar_network_v1alpha1_network, 14);
+
+/**
+ * NetworkRouting is how a network's machines reach outside it over IPv4.
+ *
+ * @generated from enum hangar.network.v1alpha1.NetworkRouting
+ */
+export enum NetworkRouting {
+  /**
+   * Treated as NAT.
+   *
+   * @generated from enum value: NETWORK_ROUTING_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Machines hold private addresses, which the host translates to its own
+   * on the way out; nothing outside can open a connection to them.
+   *
+   * @generated from enum value: NETWORK_ROUTING_NAT = 1;
+   */
+  NAT = 1,
+
+  /**
+   * Machines hold addresses of the company network the network's IPv4Pool
+   * is part of, delivered with no translation: other hosts of that network
+   * reach them directly, as their security groups allow.
+   *
+   * @generated from enum value: NETWORK_ROUTING_ROUTED = 2;
+   */
+  ROUTED = 2,
+}
+
+/**
+ * Describes the enum hangar.network.v1alpha1.NetworkRouting.
+ */
+export const NetworkRoutingSchema: GenEnum<NetworkRouting> = /*@__PURE__*/
+  enumDesc(file_hangar_network_v1alpha1_network, 0);
 
 /**
  * NetworkService manages networks.

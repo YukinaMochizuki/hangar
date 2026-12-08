@@ -1,0 +1,256 @@
+{
+  "$defs": {
+    "hangar.meta.v1.Condition": {
+      "additionalProperties": false,
+      "description": "Condition is one observed aspect of an object's state, such as \"Ready\".",
+      "properties": {
+        "lastTransitionTime": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "message": {
+          "description": "Human-readable detail.",
+          "type": "string"
+        },
+        "observedGeneration": {
+          "description": "The generation this condition was computed from.",
+          "format": "int64",
+          "pattern": "^-?[0-9]+$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "reason": {
+          "description": "CamelCase machine-readable cause of the last transition.",
+          "type": "string"
+        },
+        "status": {
+          "description": "ConditionStatus is the state of a condition.",
+          "enum": [
+            "CONDITION_STATUS_TRUE",
+            "CONDITION_STATUS_FALSE",
+            "CONDITION_STATUS_UNKNOWN"
+          ],
+          "type": "string"
+        },
+        "type": {
+          "description": "CamelCase, such as \"Ready\".",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "hangar.meta.v1.ObjectMeta": {
+      "additionalProperties": false,
+      "description": "ObjectMeta is the metadata every resource carries. Users set name, project, labels and annotations; everything else is owned by the system. See docs/decisions/apply-semantics.md.",
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Keys under a *.hangarlab.cloud/ prefix are reserved for the system.",
+          "type": "object"
+        },
+        "createTime": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "deleteTime": {
+          "description": "Set when deletion was requested and finalizers are still pending.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "finalizers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "generation": {
+          "description": "Incremented on every change to spec.",
+          "format": "int64",
+          "pattern": "^-?[0-9]+$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Keys under a *.hangarlab.cloud/ prefix are reserved for the system.",
+          "type": "object"
+        },
+        "name": {
+          "description": "DNS-1123 label, unique within the project (or the platform, for global kinds). An Invitation's is an email instead.",
+          "type": "string"
+        },
+        "ownerReferences": {
+          "items": {
+            "$ref": "#/$defs/hangar.meta.v1.OwnerReference"
+          },
+          "type": "array"
+        },
+        "project": {
+          "description": "Empty for global kinds.",
+          "type": "string"
+        },
+        "resourceVersion": {
+          "description": "Store revision of the last write to this object.",
+          "format": "int64",
+          "pattern": "^-?[0-9]+$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "uid": {
+          "description": "UUIDv7, assigned at creation.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "hangar.meta.v1.OwnerReference": {
+      "additionalProperties": false,
+      "description": "OwnerReference points at the object that owns this one. An owner is in the same project, a global object, or, for a global object, one in the project the reference names; when it is deleted, its dependents are garbage collected.",
+      "properties": {
+        "apiVersion": {
+          "type": "string"
+        },
+        "controller": {
+          "description": "The owner is the controller responsible for this object.",
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "project": {
+          "description": "The owner's project, when the owner is project-scoped and this object is global, as a RoleBinding owned by the ServiceToken it names. Empty otherwise.",
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "hangar.network.v1alpha1.IPv4PoolSpec": {
+      "additionalProperties": false,
+      "description": "IPv4PoolSpec is the pool's addresses, how the company network reaches them, and who may draw from it.",
+      "properties": {
+        "allowMail": {
+          "description": "Lets the pool's machines send to TCP ports 25 and 465 beyond the host, which is otherwise refused.",
+          "type": "boolean"
+        },
+        "announce": {
+          "description": "How the company network reaches the pool's addresses.\n\n- IPV4_POOL_ANNOUNCE_STATIC_ROUTE: The company's router routes the pool's ranges to the uplink address of the pool's one node.\n- IPV4_POOL_ANNOUNCE_PROXY_ARP: The ranges are part of the LAN the nodes' uplinks are on, outside its DHCP range, and a node answers ARP for each address of the pool in use on it.",
+          "enum": [
+            "IPV4_POOL_ANNOUNCE_STATIC_ROUTE",
+            "IPV4_POOL_ANNOUNCE_PROXY_ARP"
+          ],
+          "type": "string"
+        },
+        "cidrs": {
+          "description": "The ranges the company set aside for Hangar, such as \"10.20.0.0/22\", each /8 to /29. No other pool's ranges overlap them, and none touches 0.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16 or 224.0.0.0/3, multicast and above. A change that leaves a routed network's range outside them is refused.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "displayName": {
+          "description": "What people choosing a pool see, such as \"Office LAN\".",
+          "type": "string"
+        },
+        "nodes": {
+          "description": "Names the Nodes whose uplink reaches the company network: routed machines of the pool run only there. A STATIC_ROUTE pool names exactly one; a PROXY_ARP pool naming none is reached from every node.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tenants": {
+          "description": "Names the Tenants whose projects may make routed networks from the pool; empty lets only platform administrators. Taking a tenant off the list leaves the networks it has made.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "hangar.network.v1alpha1.IPv4PoolStatus": {
+      "additionalProperties": false,
+      "description": "IPv4PoolStatus is what the pool's ranges hold.",
+      "properties": {
+        "allocated": {
+          "description": "The ranges routed networks hold, such as \"10.20.0.0/28\", in address order; which project's or network's each is, is not said.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "conditions": {
+          "description": "Ready says whether the status counts the pool's current spec.",
+          "items": {
+            "$ref": "#/$defs/hangar.meta.v1.Condition"
+          },
+          "type": "array"
+        },
+        "freeAddresses": {
+          "description": "How many addresses of spec.cidrs no routed network holds.",
+          "format": "int64",
+          "pattern": "^-?[0-9]+$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        },
+        "observedGeneration": {
+          "format": "int64",
+          "pattern": "^-?[0-9]+$",
+          "type": [
+            "integer",
+            "string"
+          ]
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "IPv4Pool is a block of a company network's IPv4 addresses that ROUTED Networks draw their ranges from: their machines hold those addresses directly, with no NAT, and the company's other hosts reach them as their security groups allow. Platform administrators define the pools; the people of the tenants a pool lists read it. No pool exists until an administrator applies one. See docs/decisions/routed-networks.md.",
+  "properties": {
+    "apiVersion": {
+      "const": "network.hangarlab.cloud/v1alpha1",
+      "type": "string"
+    },
+    "kind": {
+      "const": "IPv4Pool",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/hangar.meta.v1.ObjectMeta"
+    },
+    "spec": {
+      "$ref": "#/$defs/hangar.network.v1alpha1.IPv4PoolSpec"
+    },
+    "status": {
+      "$ref": "#/$defs/hangar.network.v1alpha1.IPv4PoolStatus",
+      "readOnly": true
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata"
+  ],
+  "title": "IPv4Pool",
+  "type": "object"
+}
