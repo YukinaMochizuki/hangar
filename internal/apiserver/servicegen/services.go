@@ -47,6 +47,7 @@ func Mount(mux *http.ServeMux, backends Backends, opts ...connect.HandlerOption)
 	mux.Handle(networkv1alpha1connect.NewAddressServiceHandler(&addressService{b: backends(registry.Address)}, opts...))
 	mux.Handle(networkv1alpha1connect.NewCustomDomainServiceHandler(&customDomainService{b: backends(registry.CustomDomain)}, opts...))
 	mux.Handle(networkv1alpha1connect.NewEndpointServiceServiceHandler(&endpointServiceService{b: backends(registry.EndpointService)}, opts...))
+	mux.Handle(networkv1alpha1connect.NewIPv4PoolServiceHandler(&iPv4PoolService{b: backends(registry.IPv4Pool)}, opts...))
 	mux.Handle(networkv1alpha1connect.NewNetworkServiceHandler(&networkService{b: backends(registry.Network)}, opts...))
 	mux.Handle(networkv1alpha1connect.NewNetworkEndpointServiceHandler(&networkEndpointService{b: backends(registry.NetworkEndpoint)}, opts...))
 	mux.Handle(networkv1alpha1connect.NewPortForwardServiceHandler(&portForwardService{b: backends(registry.PortForward)}, opts...))
@@ -1065,6 +1066,73 @@ func (s *endpointServiceService) UpdateEndpointServiceStatus(ctx context.Context
 		return nil, err
 	}
 	return connect.NewResponse(&v1alpha13.UpdateEndpointServiceStatusResponse{EndpointService: obj.(*v1alpha13.EndpointService)}), nil
+}
+
+type iPv4PoolService struct {
+	b resource.Backend
+}
+
+func (s *iPv4PoolService) GetIPv4Pool(ctx context.Context, req *connect.Request[v1alpha13.GetIPv4PoolRequest]) (*connect.Response[v1alpha13.GetIPv4PoolResponse], error) {
+	obj, err := s.b.Get(ctx, resource.Key{Name: req.Msg.GetName()})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1alpha13.GetIPv4PoolResponse{Ipv4Pool: obj.(*v1alpha13.IPv4Pool)}), nil
+}
+
+func (s *iPv4PoolService) ListIPv4Pools(ctx context.Context, req *connect.Request[v1alpha13.ListIPv4PoolsRequest]) (*connect.Response[v1alpha13.ListIPv4PoolsResponse], error) {
+	res, err := s.b.List(ctx, resource.ListOptions{LabelSelector: req.Msg.GetLabelSelector(), PageSize: req.Msg.GetPageSize(), PageToken: req.Msg.GetPageToken()})
+	if err != nil {
+		return nil, err
+	}
+	out := &v1alpha13.ListIPv4PoolsResponse{NextPageToken: res.NextPageToken, Revision: res.Revision}
+	for _, item := range res.Items {
+		out.Items = append(out.Items, item.(*v1alpha13.IPv4Pool))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (s *iPv4PoolService) WatchIPv4Pools(ctx context.Context, req *connect.Request[v1alpha13.WatchIPv4PoolsRequest], stream *connect.ServerStream[v1alpha13.WatchIPv4PoolsResponse]) error {
+	opts := resource.WatchOptions{LabelSelector: req.Msg.GetLabelSelector(), SinceRevision: req.Msg.GetSinceRevision()}
+	return s.b.Watch(ctx, opts, func(ev resource.Event) error {
+		out := &v1alpha13.WatchIPv4PoolsResponse{Type: ev.Type, Revision: ev.Revision}
+		if ev.Object != nil {
+			out.Ipv4Pool = ev.Object.(*v1alpha13.IPv4Pool)
+		}
+		return stream.Send(out)
+	})
+}
+
+func (s *iPv4PoolService) ApplyIPv4Pool(ctx context.Context, req *connect.Request[v1alpha13.ApplyIPv4PoolRequest]) (*connect.Response[v1alpha13.ApplyIPv4PoolResponse], error) {
+	in := req.Msg.GetIpv4Pool()
+	if in == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("ipv4_pool is required"))
+	}
+	apply := s.b.Apply
+	if req.Msg.GetCreateOnly() {
+		apply = s.b.Create
+	}
+	res, err := apply(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1alpha13.ApplyIPv4PoolResponse{Ipv4Pool: res.Object.(*v1alpha13.IPv4Pool), Warnings: res.Warnings, Created: res.Created}), nil
+}
+
+func (s *iPv4PoolService) DeleteIPv4Pool(ctx context.Context, req *connect.Request[v1alpha13.DeleteIPv4PoolRequest]) (*connect.Response[v1alpha13.DeleteIPv4PoolResponse], error) {
+	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1alpha13.DeleteIPv4PoolResponse{Ipv4Pool: obj.(*v1alpha13.IPv4Pool)}), nil
+}
+
+func (s *iPv4PoolService) UpdateIPv4PoolStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateIPv4PoolStatusRequest]) (*connect.Response[v1alpha13.UpdateIPv4PoolStatusResponse], error) {
+	obj, err := s.b.UpdateStatus(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.GetStatus(), req.Msg.ExpectedResourceVersion)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1alpha13.UpdateIPv4PoolStatusResponse{Ipv4Pool: obj.(*v1alpha13.IPv4Pool)}), nil
 }
 
 type networkService struct {
