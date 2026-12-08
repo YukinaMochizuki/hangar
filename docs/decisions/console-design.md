@@ -1486,6 +1486,80 @@ Overview reads the platform and each node has a page of its own.
   retried at once; the pages ask again every 30 s (charts every 60 s), as
   lists do.
 
+### Routed networks and IPv4 pools
+
+Settled with the owner on screenshots of mock data before the pages read the
+API (`routed-networks.md`).
+
+- **Platform › IPv4 pools** is a list, `/platform/ipv4-pools`, a pool's
+  page, `/platform/ipv4-pools/<pool>`, and a form,
+  `/platform/new/ipv4-pool` and `/platform/ipv4-pools/<pool>/edit`
+  (`web/src/pages/ipv4-pools.tsx`, `web/src/lib/ipv4-pools.ts`). The pages
+  ask `TestPermissions` at the platform, as the Nodes pages do: without
+  `network.ipv4pools.list` they state the refusal and read no pool; New
+  IPv4 pool and Edit show only with `.apply`, Delete only with `.delete`.
+  The sidebar and the palette ("Platform › IPv4 pools", after Nodes) list
+  the page only once the answer holds `.list`.
+- **The list** says per pool its display name over its name, its ranges,
+  how the company network reaches it ("Static route" or "Proxy ARP"), its
+  nodes ("All nodes" for none), its tenants counted with their names under
+  them ("Platform administrators only" for none), and its addresses
+  allocated of all with a bar and what is free, from its ranges and
+  `status.allocated`. With no pool it says that until one exists every
+  network is private (NAT).
+- **A pool's page** has a Summary (ranges, how it is reached with what that
+  means in a line, nodes, tenants as badges, outbound mail as "TCP 25 and
+  465 blocked" or "open", created, UID); **What the company network needs**,
+  stated as facts of its mode rather than as steps: for a static route a
+  row per range of destination, next hop (the node's uplink address, the
+  `status.shared_ipv4` its Node reports, "not reported" when empty) and
+  node; for proxy ARP the ranges to keep outside DHCP and each node that
+  answers ARP with its uplink address. Then **Allocations**: a pool's
+  status names its ranges alone, so whose each is comes from listing every
+  project's networks (`ListNetworks` with no project, which only a platform
+  administrator sees whole), those ROUTED from this pool, each row its
+  range and size, `tenant / project`, the network as a link, and its
+  machines counted as a network's page counts them, from every project's
+  Machines; then the free blocks of the pool, each as large as it aligns.
+  Its Conditions card, an Addresses card with the bar, and the manifest
+  and `hangar get|delete ipv4pool` close it.
+- **The form** has six numbered sections: ranges (a row each, its size
+  beside it, "+ Range"), how the company network reaches it (two choice
+  cards), nodes (a card per node with its place and uplink; one for a
+  static route, any for proxy ARP, none being every node), tenants (chips,
+  and "Add a tenant…" from the tenants the caller sees), outbound mail (a
+  box to tick) and the name with a display name. New is one create-only
+  apply, refusing a name in the list before it is sent; Edit applies the
+  pool as read with the form's spec, at its resource version, so a newer
+  pool answers Aborted and the form says the pool changed after the page
+  opened and offers Reload. Edit states, before sending, a change that
+  would leave a routed network's range outside the pool. The manifest
+  names `announce` by its full enum name.
+- **Delete** asks for the name typed; while the pool's status lists any
+  allocated range the fact stands above the button, "2 networks use this
+  pool.", and the button is off, as the API refuses it.
+- **New network offers an Addressing choice** — Private (NAT), chosen
+  first, or Company network (routed) — only while `ListIPv4Pools` answers
+  a pool, which for a project's member is a pool listing one of their
+  tenants (`spec.tenants` cleared). Company network shows the pool (its
+  display name, name and free addresses), a size (/29 to /24, a size with
+  no free block off) and the range, the pool's first free block of that
+  size suggested and editable; a range outside the pool or across another
+  routed network's is stated before sending. A notice says the company
+  network reaches the machines only where a security group lets it in.
+  The manifest carries `routing: NETWORK_ROUTING_ROUTED` and `ipv4Pool`.
+- **A routed network is marked "Routed · <pool>"** beside its range in the
+  list and in its page's head; the list's description becomes "IPv4
+  networks, private or on the company network" while a pool or a routed
+  network exists. Its Summary adds Addressing: Company network (routed),
+  its pool, and that it is reachable from the company network through the
+  pool's display name, what gets in being what its security groups let in.
+  Editing its labels applies it as read, so `routing` and `ipv4_pool`,
+  immutable, go back unchanged.
+- **A machine's interface on a routed network** carries a "company
+  network" tag beside its IPv4 in the Networking card, from the project's
+  networks.
+
 ### Billing
 
 Settled with the owner on screenshots of a dev apiserver's own statements,
