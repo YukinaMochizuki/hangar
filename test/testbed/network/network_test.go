@@ -956,6 +956,19 @@ func TestLeavesOthersAndNothing(t *testing.T) {
 	// Of another type than the driver's veths, under their prefix.
 	const prefixed = "hnvpn0"
 	t.Cleanup(func() { _ = exec.Command("ip", "link", "del", prefixed).Run() })
+	// The decoys go with the test: the masquerade of 100.64.0.0/10 would
+	// otherwise NAT what later tests send between networks.
+	t.Cleanup(func() {
+		for _, args := range [][]string{
+			{"nft", "delete", "table", "ip", decoyPrefix},
+			{"nft", "delete", "table", "inet", decoyPrefix},
+			{"ip", "link", "del", decoyPrefix + "0"},
+			{"ip", "link", "del", decoyPrefix + "1"},
+			{"ip", "netns", "del", decoyPrefix},
+		} {
+			_ = exec.Command(args[0], args[1:]...).Run()
+		}
+	})
 	for _, args := range [][]string{
 		{"ip", "link", "add", prefixed, "type", "dummy"},
 		{"ip", "netns", "add", decoyPrefix},

@@ -181,6 +181,16 @@ func TestARoutedNetworksEndpointIsSeenFromItsTransit(t *testing.T) {
 	whoServer(t, a1, "a1", "tcp/22", "udp/53")
 	es := []driver.Endpoint{endpointTo(routedNet, driver.TCP, "203.0.113.7", a1, 22, 1024), endpointTo(routedNet, driver.UDP, "203.0.113.7", a1, 53, 1025)}
 	ensureEndpoints(t, d, es...)
+	t.Cleanup(func() {
+		// What NATs the connection on its way: every table of the host and
+		// of both namespaces.
+		if t.Failed() {
+			t.Logf("root:\n%s", run(t, "nft", "list", "ruleset"))
+			for _, n := range []driver.NetworkSpec{routedNet, netA} {
+				t.Logf("%s:\n%s", n.UID, run(t, "ip", "netns", "exec", hostnet.NamespaceOf(n.UID), "nft", "list", "ruleset"))
+			}
+		}
+	})
 	ep := netip.MustParseAddr("203.0.113.7")
 	for _, proto := range []string{"tcp", "udp"} {
 		port := map[string]uint16{"tcp": 22, "udp": 53}[proto]
