@@ -1,0 +1,153 @@
+//go:build testbed
+
+package network
+
+import (
+	"fmt"
+	"net/netip"
+	"os/exec"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/vishvananda/netlink"
+
+	"github.com/YukinaMochizuki/hangar/internal/node/driver"
+	"github.com/YukinaMochizuki/hangar/internal/node/driver/hostnet"
+	"github.com/YukinaMochizuki/hangar/internal/secgroup"
+)
+
+// routedPort is where a routed guest serves, for the company router to
+// reach.
+const routedPort = 7070
+
+// upstreamConnects says whether a new TCP connection from the upstream to
+// addr gets its echo, within a few tries: a proxy ARP answer comes after a
+// random delay of up to the uplink's proxy_delay.
+func upstreamConnects(addr netip.Addr, port int) bool {
+	script := fmt.Sprintf(`import socket
+s=socket.create_connection((%q,%d),timeout=1.5); s.sendall(b"hi"); assert s.recv(2)==b"hi"`, addr, port)
+	for range 3 {
+		if exec.Command("ip", "netns", "exec", upstreamNS, "python3", "-c", script).Run() == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// TestRoutedNetworksReachTheCompanyNetwork: the upstream stands in for a
+// company router, which reaches a pool announced by static route by its
+// route to the host, and one announced by proxy ARP, carved from the
+// subnet it shares with the host, by asking for each address. In both, a
+// guest on a routed network holds its pool address: it reaches the router
+// as that address, and the router reaches it once its groups let the
+// router in, and not before; the host answers ARP for a proxy ARP pool's
+// live address alone; and a released address stops answering, its route
+// and proxy entry gone.
+func TestRoutedNetworksReachTheCompanyNetwork(t *testing.T) {
+	t.Cleanup(func() {
+		// The upstream counts the routed guests' addresses as foreign; the
+		// tests after this one start from none.
+		count(t, upstreamNS, "foreign")
+	})
+	static := driver.RoutedPool{Prefixes: []netip.Prefix{netip.MustParsePrefix("203.0.113.0/27")}, Announce: driver.StaticRoute}
+	proxied := driver.RoutedPool{Prefixes: []netip.Prefix{netip.MustParsePrefix("198.51.100.128/26")}, Announce: driver.ProxyARP}
+	// The company router routes the static pool to the host.
+	run(t, "ip", "-n", upstreamNS, "route", "add", static.Prefixes[0].String(), "via", hostAddr)
+	t.Cleanup(func() {
+		_ = exec.Command("ip", "-n", upstreamNS, "route", "del", static.Prefixes[0].String()).Run()
+	})
+
+	d := newDriver(t, hostnet.Config{Uplink: upstreamLink, PublicIPv4: netip.MustParseAddr(hostAddr)})
+	if err := d.EnsureRoutedPools(t.Context(), []driver.RoutedPool{static, proxied}); err != nil {
+		t.Fatal(err)
+	}
+	up, err := netlink.LinkByName(upstreamLink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		net  driver.NetworkSpec
+		pool driver.RoutedPool
+	}{
+		{"static route", driver.NetworkSpec{UID: "routed-s", CIDR: netip.MustParsePrefix("203.0.113.0/28"),
+			Transit: netip.MustParsePrefix("100.64.0.0/31"), Routed: true}, static},
+		{"proxy ARP", driver.NetworkSpec{UID: "routed-p", CIDR: netip.MustParsePrefix("198.51.100.128/28"),
+			Transit: netip.MustParsePrefix("100.64.0.2/31"), Routed: true}, proxied},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			nic := ensure(t, d, []driver.NetworkSpec{c.net}, nic("r1", c.net, 2))[0]
+			addr := nic.Address.Addr()
+			// Out as anything; in, nothing yet.
+			if err := d.EnsureFirewall(t.Context(), c.net.UID, []driver.InterfacePolicy{
+				{MachineUID: nic.MachineUID, Name: nic.Name, Policy: secgroup.Policy{EgressAll: true}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			g := newGuest(t, nic)
+			echoServer(t, g, routedPort)
+			run(t, "ip", "-n", upstreamNS, "neigh", "flush", "dev", "tbupx")
+
+			if got, err := g.seenAs(); err != nil || got != addr.String() {
+				t.Errorf("the guest reaches the router as %q (%v), want its own %s", got, err, addr)
+			}
+			if upstreamConnects(addr, routedPort) {
+				t.Errorf("the router reaches %s:%d with no group letting it in", addr, routedPort)
+			}
+			if err := d.EnsureFirewall(t.Context(), c.net.UID, []driver.InterfacePolicy{{
+				MachineUID: nic.MachineUID, Name: nic.Name, Policy: secgroup.Policy{EgressAll: true, Ingress: []secgroup.Rule{{
+					Protocol: secgroup.TCP, Ports: []secgroup.PortRange{{From: routedPort, To: routedPort}},
+					Peers: []netip.Prefix{netip.MustParsePrefix(upstreamAddr + "/32")},
+				}}},
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			if !upstreamConnects(addr, routedPort) {
+				t.Errorf("the router does not reach %s:%d once a group lets it in", addr, routedPort)
+			}
+			r := routing(t, d)
+			if r.Routes[addr] != c.net.UID {
+				t.Errorf("%s is routed to %q, want %s", addr, r.Routes[addr], c.net.UID)
+			}
+			if c.pool.Announce == driver.ProxyARP {
+				// The router learnt the address at the host's MAC, from the
+				// host's proxy answer.
+				out := run(t, "ip", "-n", upstreamNS, "neigh", "show", addr.String(), "dev", "tbupx")
+				if !strings.Contains(out, up.Attrs().HardwareAddr.String()) {
+					t.Errorf("the router holds %s as %q, want the host's MAC %s", addr, out, up.Attrs().HardwareAddr)
+				}
+				if !slices.Contains(r.ProxyARP, addr) {
+					t.Errorf("no proxy entry for %s: %v", addr, r.ProxyARP)
+				}
+			} else if !slices.Contains(r.Unreachable, static.Prefixes[0]) {
+				t.Errorf("no unreachable route of %s: %v", static.Prefixes[0], r.Unreachable)
+			}
+
+			// Released, the address answers no more.
+			g.unplug()
+			if err := d.DeleteInterfaces(t.Context(), nic.MachineUID); err != nil {
+				t.Fatal(err)
+			}
+			r = routing(t, d)
+			if _, ok := r.Routes[addr]; ok || slices.Contains(r.ProxyARP, addr) {
+				t.Errorf("%s still routed (%v) or answered for (%v)", addr, r.Routes, r.ProxyARP)
+			}
+			run(t, "ip", "-n", upstreamNS, "neigh", "flush", "dev", "tbupx")
+			time.Sleep(time.Second)
+			if upstreamConnects(addr, routedPort) {
+				t.Errorf("the router still reaches %s once released", addr)
+			}
+			if err := d.DeleteNetwork(t.Context(), c.net.UID); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	if err := d.EnsureRoutedPools(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if r := routing(t, d); len(r.Unreachable) != 0 || len(r.ProxyARP) != 0 {
+		t.Errorf("with no pools the host still has unreachable routes %v and proxy entries %v", r.Unreachable, r.ProxyARP)
+	}
+}
