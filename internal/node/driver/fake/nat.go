@@ -56,7 +56,9 @@ func (d network) FollowNAT(ctx context.Context, h driver.NATHandler) error {
 
 // Connect has the interface's machine open a TCP connection from srcPort to
 // dst out of the host, as both NATs of a real one would carry it, and
-// returns the source dst sees. Each FollowNAT is told of it.
+// returns the source dst sees. Each FollowNAT is told of it. A routed
+// network's is not NATed, so dst sees the interface's own address, and no
+// FollowNAT is told.
 func (h *Host) Connect(nic driver.Interface, srcPort uint16, dst netip.AddrPort) (netip.AddrPort, error) {
 	h.mu.Lock()
 	n, ok := h.networks[nic.NetworkUID]
@@ -67,6 +69,10 @@ func (h *Host) Connect(nic driver.Interface, srcPort uint16, dst netip.AddrPort)
 	if i, ok := h.interfaces[nic.MachineUID][nic.Name]; !ok || i.NetworkUID != nic.NetworkUID || i.Address != nic.Address {
 		h.mu.Unlock()
 		return netip.AddrPort{}, fmt.Errorf("machine %s has no %s on network %s at %s", nic.MachineUID, nic.Name, nic.NetworkUID, nic.Address)
+	}
+	if n.Routed {
+		h.mu.Unlock()
+		return netip.AddrPortFrom(nic.Address.Addr(), srcPort), nil
 	}
 	h.natPort++
 	public := netip.AddrPortFrom(PublicIPv4, 30000+h.natPort%30000)

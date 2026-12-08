@@ -125,6 +125,9 @@ type Host struct {
 	// there. The NAT part runs only with it, and a Network that is a
 	// driver.NATFlows.
 	Connect func(t *testing.T, nic driver.Interface, srcPort uint16) (dst, seen netip.AddrPort)
+	// Routing reads how the host routes its routed networks' IPv4; the
+	// routed networks part runs only with it.
+	Routing func(t *testing.T) Routing
 	// TailscaleDisk says the hypervisor gives containers the tailscale
 	// disk; the tailnet disk part runs only with it.
 	TailscaleDisk bool
@@ -183,6 +186,8 @@ func Run(t *testing.T, fresh func(t *testing.T) Host) {
 	part("port forwards", portForwards, func(h Host) bool { return nets(h) && h.SharedIPv4.IsValid() })
 	part("no port forwards", noPortForwards, func(h Host) bool { return nets(h) && !h.SharedIPv4.IsValid() })
 	part("network endpoints", networkEndpoints, nets)
+	part("routed pools", routedPools, nets)
+	part("routed networks", routedNetworks, func(h Host) bool { return nets(h) && h.Routing != nil })
 	part("network IPv6", networkIPv6, func(h Host) bool { return nets(h) && h.IPv6Prefix.IsValid() })
 	part("network without IPv6", networkWithoutIPv6, func(h Host) bool { return nets(h) && !h.IPv6Prefix.IsValid() })
 	part("hypervisor", hypervisor, vms)

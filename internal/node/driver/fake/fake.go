@@ -196,6 +196,9 @@ type Host struct {
 	// order, which endpointWrites counts the changes of.
 	endpoints      []driver.Endpoint
 	endpointWrites int
+	// routedPools are the routed pools in force, as NormalRoutedPools puts
+	// them.
+	routedPools []driver.RoutedPool
 	// natFollowers are the FollowNATs under way; natPort the last public
 	// port handed out.
 	natFollowers map[*natFollower]bool

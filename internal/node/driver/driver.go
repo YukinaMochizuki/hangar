@@ -593,6 +593,22 @@ type Network interface {
 	// Endpoints reads back from the host the endpoints in force, in the order
 	// SortEndpoints puts them.
 	Endpoints(ctx context.Context) ([]Endpoint, error)
+
+	// EnsureRoutedPools makes the host carry exactly these pools' addresses
+	// into its routed networks (NetworkSpec.Routed), replacing the whole set
+	// at once; what is already as wanted is not written. Connections from the
+	// uplink to a routed interface's address, and from one pool's address to
+	// another's on the host, are let in for its security groups to judge;
+	// mail leaves only from a pool with AllowMail; a pool announced by
+	// proxy ARP has the uplink answer ARP for each routed interface's
+	// address in it, and one announced by static route has its prefixes
+	// routed nowhere but to those addresses. A set CheckRoutedPools refuses
+	// is refused whole, and what the host carries is left as it was. The
+	// pools last ensured stay in force while networks come and go.
+	EnsureRoutedPools(ctx context.Context, pools []RoutedPool) error
+	// RoutedPools reads back from the host the pools in force, as
+	// NormalRoutedPools puts them.
+	RoutedPools(ctx context.Context) ([]RoutedPool, error)
 }
 
 // SharedPortsFrom is the first port a network's TCP and UDP leave the
@@ -808,6 +824,120 @@ type NetworkSpec struct {
 	// Transit is the network's /31 to the host; the host takes the first
 	// address.
 	Transit netip.Prefix
+	// Routed networks' interfaces send and receive as their own IPv4
+	// addresses, of a RoutedPool, with no NAT: each is routed from the host
+	// to its network as a /32. Others' leave as their transit address.
+	Routed bool `json:",omitempty"`
+}
+
+// Announce is how the network a host's uplink is on learns to send a
+// RoutedPool's addresses to the host.
+type Announce int
+
+const (
+	// StaticRoute is a route of the pool to the host on the network's
+	// router: the host routes the pool's addresses no routed interface holds
+	// nowhere, so they do not loop back to the router.
+	StaticRoute Announce = iota + 1
+	// ProxyARP has the host answer ARP on the uplink for each address of the
+	// pool a routed interface holds, the pool being part of the uplink's
+	// own network.
+	ProxyARP
+)
+
+func (a Announce) String() string {
+	switch a {
+	case StaticRoute:
+		return "static route"
+	case ProxyARP:
+		return "proxy ARP"
+	}
+	return fmt.Sprintf("announce %d", int(a))
+}
+
+// RoutedPool is IPv4 the host's routed networks draw their ranges from.
+type RoutedPool struct {
+	Prefixes []netip.Prefix
+	Announce Announce
+	// AllowMail lets the pool's addresses connect to TCP 25 and 465, which
+	// no other machine may (docs/decisions/networking.md, "Abuse
+	// protection").
+	AllowMail bool
+}
+
+// notRoutable are the IPv4 ranges no RoutedPool may touch: the transit
+// range, link-local and the metadata address, "this network", loopback,
+// and multicast and above.
+var notRoutable = []netip.Prefix{
+	netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("169.254.0.0/16"), netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("224.0.0.0/3"),
+}
+
+// CheckRoutedPools refuses a set of pools no host holds: one of no prefix
+// or of no known Announce, a prefix that is not a masked IPv4 prefix or
+// touches what notRoutable holds, or two prefixes that overlap, of one pool
+// or two.
+func CheckRoutedPools(pools []RoutedPool) error {
+	var seen []netip.Prefix
+	for i, p := range pools {
+		if len(p.Prefixes) == 0 {
+			return fmt.Errorf("routed pool %d has no prefix", i)
+		}
+		if p.Announce != StaticRoute && p.Announce != ProxyARP {
+			return fmt.Errorf("routed pool %d: %s is neither a static route nor proxy ARP", i, p.Announce)
+		}
+		for _, x := range p.Prefixes {
+			if !x.IsValid() || !x.Addr().Is4() || x != x.Masked() {
+				return fmt.Errorf("routed pool %d: %s is not a masked IPv4 prefix", i, x)
+			}
+			for _, n := range notRoutable {
+				if n.Overlaps(x) {
+					return fmt.Errorf("routed pool %d: %s overlaps %s", i, x, n)
+				}
+			}
+			for _, s := range seen {
+				if s.Overlaps(x) {
+					return fmt.Errorf("routed pool %d: %s overlaps %s", i, x, s)
+				}
+			}
+			seen = append(seen, x)
+		}
+	}
+	return nil
+}
+
+// NormalRoutedPools is the set of pools as RoutedPools reads it back: the
+// host keeps no pool apart from another of the same Announce and
+// AllowMail, so those are one, with their prefixes in address order; the
+// pools are by Announce, then without AllowMail first. None is nil.
+func NormalRoutedPools(pools []RoutedPool) []RoutedPool {
+	type key struct {
+		announce Announce
+		mail     bool
+	}
+	by := map[key][]netip.Prefix{}
+	for _, p := range pools {
+		k := key{p.Announce, p.AllowMail}
+		by[k] = append(by[k], p.Prefixes...)
+	}
+	var out []RoutedPool
+	for k, ps := range by {
+		ps = slices.Clone(ps)
+		slices.SortFunc(ps, func(a, b netip.Prefix) int {
+			return cmp.Or(a.Addr().Compare(b.Addr()), cmp.Compare(a.Bits(), b.Bits()))
+		})
+		out = append(out, RoutedPool{Prefixes: slices.Compact(ps), Announce: k.announce, AllowMail: k.mail})
+	}
+	slices.SortFunc(out, func(a, b RoutedPool) int {
+		m := func(p RoutedPool) int {
+			if p.AllowMail {
+				return 1
+			}
+			return 0
+		}
+		return cmp.Or(cmp.Compare(a.Announce, b.Announce), cmp.Compare(m(a), m(b)))
+	})
+	return out
 }
 
 // Interface is one machine interface.

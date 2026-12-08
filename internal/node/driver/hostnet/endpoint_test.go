@@ -27,7 +27,7 @@ var (
 // whatever its veth's index; with or without a shared address.
 func TestEndpointsAreLetAcrossNetworks(t *testing.T) {
 	for _, shared := range []netip.Addr{{}, netip.MustParseAddr("192.0.2.2")} {
-		rules := forwardOf(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), shared)).rules
+		rules := forwardOf(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), shared, nil)).rules
 		across := slices.IndexFunc(rules, func(r ruleSpec) bool { return strings.HasPrefix(r.says, "from a network into another") })
 		replies := slices.IndexFunc(rules, func(r ruleSpec) bool { return r.says == "only replies into a network" })
 		if across < 0 || replies < 0 || across > replies {
@@ -102,7 +102,7 @@ func TestEndpointRulesReadBack(t *testing.T) {
 		t.Errorf("the service's rule reads back as %+v (%t)", m, ok)
 	}
 	// A rule of another table is no endpoint.
-	if _, ok := decodeEndpointRule(&nftables.Rule{Exprs: forwardOf(t, rootChains("eth0", netip.Addr{}, netip.Addr{})).rules[0].exprs}); ok {
+	if _, ok := decodeEndpointRule(&nftables.Rule{Exprs: forwardOf(t, rootChains("eth0", netip.Addr{}, netip.Addr{}, nil)).rules[0].exprs}); ok {
 		t.Error("a rule of ip hangar reads back as an endpoint")
 	}
 }

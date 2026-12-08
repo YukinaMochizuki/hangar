@@ -53,7 +53,7 @@ func snatOf(r ruleSpec) (to netip.Addr, from, through uint16, proto byte, ok boo
 // while the front door stays at the host's own address.
 func TestTheNetworksLeaveAsTheSharedAddress(t *testing.T) {
 	public, shared := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
-	chains := rootChains("eth0", public, shared)
+	chains := rootChains("eth0", public, shared, nil)
 	rules := postroutingOf(t, chains).rules
 	if len(rules) != 3 {
 		t.Fatalf("%d postrouting rules, want 3", len(rules))
@@ -73,7 +73,7 @@ func TestTheNetworksLeaveAsTheSharedAddress(t *testing.T) {
 		t.Error("a rule SNATs to the host's own address")
 	}
 	// The front door is where it was, at the host's own address alone.
-	if got, want := comments(t, []chainSpec{inputOf(t, chains)}), comments(t, []chainSpec{inputOf(t, rootChains("eth0", public, netip.Addr{}))}); !slices.Equal(got, want) {
+	if got, want := comments(t, []chainSpec{inputOf(t, chains)}), comments(t, []chainSpec{inputOf(t, rootChains("eth0", public, netip.Addr{}, nil))}); !slices.Equal(got, want) {
 		t.Errorf("input rules with a shared address %q, want those without %q", got, want)
 	}
 }
@@ -82,7 +82,7 @@ func TestTheNetworksLeaveAsTheSharedAddress(t *testing.T) {
 // before there was one.
 func TestWithoutASharedAddressTheNetworksLeaveAsThePublicOne(t *testing.T) {
 	public := netip.MustParseAddr("192.0.2.1")
-	rules := postroutingOf(t, rootChains("eth0", public, netip.Addr{})).rules
+	rules := postroutingOf(t, rootChains("eth0", public, netip.Addr{}, nil)).rules
 	if len(rules) != 1 {
 		t.Fatalf("%d postrouting rules, want 1", len(rules))
 	}

@@ -2,9 +2,10 @@
 // on the host, joined to the root namespace by a veth pair on its transit
 // /31, with a bridge holding its gateway and the metadata address, a
 // persistent tap per machine interface bound to its MAC and address, and
-// IPv4 SNAT in two layers; with an IPv6 prefix, each interface's public
-// /128 is routed to it and answered for on the uplink by proxy NDP. It
-// keeps no state: what it made is read back
+// IPv4 SNAT in two layers, or, on a routed network, each interface's /32
+// routed to it; with an IPv6 prefix, each interface's public /128 is routed
+// to it and answered for on the uplink by proxy NDP. It keeps no state:
+// what it made is read back
 // from links named with its Prefix, their aliases, and its nft tables, and
 // it changes nothing else. Host settings it relies on, such
 // as IPv4 forwarding, are deploy/host's, not the driver's. See
@@ -68,7 +69,8 @@ type Driver struct {
 	changes chan struct{}
 	// watches are by network uid; "" is the root namespace's.
 	watches map[string]*watch
-	// stopPoll ends the polling of proxy entries.
+	// stopPoll ends the polling of proxy entries, of IPv6 and of routed
+	// pools'.
 	stopPoll chan struct{}
 	// natJoins are what each FollowNAT holds, with what releases it.
 	natMu    sync.Mutex
@@ -116,9 +118,7 @@ func New(cfg Config) (*Driver, error) {
 		d.closeLocked()
 		return nil, err
 	}
-	if cfg.IPv6Prefix.IsValid() {
-		go d.pollProxies(d.stopPoll)
-	}
+	go d.pollProxies(d.stopPoll)
 	return d, nil
 }
 
@@ -164,7 +164,11 @@ func (d *Driver) EnsureNetwork(_ context.Context, n driver.NetworkSpec) error {
 	if err := d.rewatch(""); err != nil {
 		return err
 	}
-	if err := d.ensureRoot(); err != nil {
+	pools, err := d.routedPools()
+	if err != nil {
+		return err
+	}
+	if err := d.ensureRoot(pools); err != nil {
 		return err
 	}
 	ns, err := ensureNS(n.UID)
@@ -189,7 +193,7 @@ func (d *Driver) EnsureNetwork(_ context.Context, n driver.NetworkSpec) error {
 		return err
 	}
 
-	host, inner, err := d.ensureVeth(n.UID, ns, h)
+	host, inner, err := d.ensureVeth(vethMeta{Network: n.UID, Routed: n.Routed}, ns, h)
 	if err != nil {
 		return fmt.Errorf("network %s: veth: %w", n.UID, err)
 	}
@@ -217,7 +221,7 @@ func (d *Driver) EnsureNetwork(_ context.Context, n driver.NetworkSpec) error {
 	if err != nil {
 		return err
 	}
-	if err := ensureTable(conn, nftables.TableFamilyIPv4, nsChains(n.CIDR, nsTransit)); err != nil {
+	if err := ensureTable(conn, nftables.TableFamilyIPv4, nsChains(n.CIDR, nsTransit, n.Routed)); err != nil {
 		return fmt.Errorf("network %s: %w", n.UID, err)
 	}
 	if err := ensureNamedTable(conn, nftables.TableFamilyINet, LimitTable, limitChains()); err != nil {
@@ -233,17 +237,33 @@ func (d *Driver) EnsureNetwork(_ context.Context, n driver.NetworkSpec) error {
 	if err := ensureBinding(ns, h, d.cfg.IPv6Prefix); err != nil {
 		return err
 	}
+	if err := d.syncIPv4(pools, nil); err != nil {
+		return err
+	}
 	return d.syncIPv6()
 }
 
-// ensureRoot makes the root namespace's table, and removes veths the driver
-// did not finish making.
-func (d *Driver) ensureRoot() error {
+// syncAddrs routes the interfaces' addresses as they are now, of both
+// families, with the routed pools in force.
+func (d *Driver) syncAddrs() error {
+	pools, err := d.routedPools()
+	if err != nil {
+		return err
+	}
+	if err := d.syncIPv4(pools, nil); err != nil {
+		return err
+	}
+	return d.syncIPv6()
+}
+
+// ensureRoot makes the root namespace's table, with the routed pools' rules,
+// and removes veths the driver did not finish making.
+func (d *Driver) ensureRoot(pools []driver.RoutedPool) error {
 	conn, err := newConn()
 	if err != nil {
 		return err
 	}
-	if err := ensureTable(conn, nftables.TableFamilyIPv4, rootChains(d.cfg.Uplink, d.cfg.PublicIPv4, d.cfg.SharedIPv4)); err != nil {
+	if err := ensureTable(conn, nftables.TableFamilyIPv4, rootChains(d.cfg.Uplink, d.cfg.PublicIPv4, d.cfg.SharedIPv4, pools)); err != nil {
 		return err
 	}
 	if d.cfg.IPv6Prefix.IsValid() {
@@ -268,9 +288,11 @@ func (d *Driver) ensureRoot() error {
 	return nil
 }
 
-// ensureVeth returns the network's veth pair, making it again unless both
-// ends are there and joined to each other.
-func (d *Driver) ensureVeth(uid string, ns netns.NsHandle, h *netlink.Handle) (host, inner netlink.Link, err error) {
+// ensureVeth returns the network's veth pair, with meta as the root end's
+// alias, making it again unless both ends are there and joined to each
+// other.
+func (d *Driver) ensureVeth(meta vethMeta, ns netns.NsHandle, h *netlink.Handle) (host, inner netlink.Link, err error) {
+	uid := meta.Network
 	hosts, err := d.vethsOf(uid)
 	if err != nil {
 		return nil, nil, err
@@ -292,7 +314,16 @@ func (d *Driver) ensureVeth(uid string, ns netns.NsHandle, h *netlink.Handle) (h
 				return nil, nil, err
 			}
 		}
-		if host, inner, err = d.makeVeth(uid, ns, h); err != nil {
+		if host, inner, err = d.makeVeth(meta, ns, h); err != nil {
+			return nil, nil, err
+		}
+	}
+	alias, err := encodeAlias(meta)
+	if err != nil {
+		return nil, nil, err
+	}
+	if host.Attrs().Alias != alias {
+		if err := d.root.LinkSetAlias(host, alias); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -316,7 +347,8 @@ func ensureMAC(h *netlink.Handle, l netlink.Link, mac net.HardwareAddr) error {
 	return h.LinkSetHardwareAddr(l, mac)
 }
 
-func (d *Driver) makeVeth(uid string, ns netns.NsHandle, h *netlink.Handle) (host, inner netlink.Link, err error) {
+func (d *Driver) makeVeth(meta vethMeta, ns netns.NsHandle, h *netlink.Handle) (host, inner netlink.Link, err error) {
+	uid := meta.Network
 	links, err := d.root.LinkList()
 	if err != nil {
 		return nil, nil, err
@@ -327,7 +359,7 @@ func (d *Driver) makeVeth(uid string, ns netns.NsHandle, h *netlink.Handle) (hos
 	if err != nil {
 		return nil, nil, err
 	}
-	alias, err := encodeAlias(vethMeta{Network: uid})
+	alias, err := encodeAlias(meta)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -452,8 +484,9 @@ func (d *Driver) Networks(context.Context) ([]driver.NetworkSpec, error) {
 		return nil, err
 	}
 	for _, l := range links {
-		if uid, ok := decodeVeth(l.Attrs().Alias); ok && isVeth(l) {
-			s := spec(uid)
+		if m, ok := decodeVethMeta(l.Attrs().Alias); ok && isVeth(l) {
+			s := spec(m.Network)
+			s.Routed = m.Routed
 			if p, ok, err := addrOf(d.root, l); err != nil {
 				return nil, err
 			} else if ok {
@@ -587,15 +620,23 @@ func (d *Driver) DeleteNetwork(_ context.Context, networkUID string) error {
 	}); err != nil {
 		return err
 	}
+	pools, err := d.routedPools()
+	if err != nil {
+		return err
+	}
+	if err := d.syncIPv4(pools, nil); err != nil {
+		return err
+	}
 	if err := d.syncIPv6(); err != nil {
 		return err
 	}
-	return d.deleteRootIfUnused()
+	return d.deleteRootIfUnused(pools)
 }
 
-// deleteRootIfUnused removes the root namespace's table once no network is
-// left to use it.
-func (d *Driver) deleteRootIfUnused() error {
+// deleteRootIfUnused removes the root namespace's tables once no network is
+// left to use them; the ip table stays while it holds pools, the routed
+// pools in force, which only it keeps.
+func (d *Driver) deleteRootIfUnused(pools []driver.RoutedPool) error {
 	uids, err := namespaces()
 	if err != nil || len(uids) > 0 {
 		return err
@@ -621,6 +662,9 @@ func (d *Driver) deleteRootIfUnused() error {
 	}
 	if err := deleteNamedTable(conn, nftables.TableFamilyIPv4, EndpointTable); err != nil {
 		return err
+	}
+	if len(pools) > 0 {
+		return nil
 	}
 	return deleteTable(conn, nftables.TableFamilyIPv4)
 }
@@ -743,6 +787,16 @@ func (d *Driver) EnsureInterface(_ context.Context, i driver.Interface) (driver.
 	if !cidr.Contains(i.Address.Addr()) {
 		return driver.Interface{}, fmt.Errorf("machine %s's %s: %s is outside network %s (%s)", i.MachineUID, i.Name, i.Address, i.NetworkUID, cidr)
 	}
+	// A routed address is the uplink's network's, where the host's own is.
+	if routed, err := d.routedNetworks(); err != nil {
+		return driver.Interface{}, err
+	} else if routed[i.NetworkUID] {
+		if held, err := d.uplinkHolds(i.Address.Addr()); err != nil {
+			return driver.Interface{}, err
+		} else if held {
+			return driver.Interface{}, fmt.Errorf("machine %s's %s: %s is the host's own address", i.MachineUID, i.Name, i.Address.Addr())
+		}
+	}
 	if i.IPv6.IsValid() {
 		if !d.cfg.IPv6Prefix.Contains(i.IPv6) {
 			return driver.Interface{}, fmt.Errorf("machine %s's %s: %s is not of the host's IPv6 prefix %s", i.MachineUID, i.Name, i.IPv6, d.cfg.IPv6Prefix)
@@ -846,7 +900,7 @@ func (d *Driver) EnsureInterface(_ context.Context, i driver.Interface) (driver.
 	if err := ensureUp(h, link); err != nil {
 		return driver.Interface{}, err
 	}
-	if err := d.syncIPv6(); err != nil {
+	if err := d.syncAddrs(); err != nil {
 		return driver.Interface{}, err
 	}
 	i.Device = link.Attrs().Name
@@ -973,7 +1027,7 @@ func (d *Driver) DeleteInterfaces(_ context.Context, machineUID string) error {
 	if len(mine) == 0 {
 		return nil
 	}
-	return d.syncIPv6()
+	return d.syncAddrs()
 }
 
 // rebind binds the taps of a network's namespace as they are now.

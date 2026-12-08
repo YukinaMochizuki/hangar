@@ -161,7 +161,7 @@ func TestANetworkForwardsToItsMachine(t *testing.T) {
 // and the forward table DNATed and marked as a forward's, and only that.
 func TestForwardsAreLetIntoANetwork(t *testing.T) {
 	public, shared := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
-	rules := forwardOf(t, rootChains("eth0", public, shared)).rules
+	rules := forwardOf(t, rootChains("eth0", public, shared, nil)).rules
 	in := slices.IndexFunc(rules, func(r ruleSpec) bool { return strings.HasPrefix(r.says, "forwards from") })
 	replies := slices.IndexFunc(rules, func(r ruleSpec) bool { return r.says == "only replies into a network" })
 	if in < 0 || replies < 0 || in > replies {
@@ -196,7 +196,7 @@ func TestForwardsAreLetIntoANetwork(t *testing.T) {
 		t.Errorf("the NAT log's tag %#x has the forwards' bit %#x", natMarkTag, forwardMark)
 	}
 	// Without a shared address there is nothing to let in.
-	if slices.ContainsFunc(forwardOf(t, rootChains("eth0", public, netip.Addr{})).rules, func(r ruleSpec) bool {
+	if slices.ContainsFunc(forwardOf(t, rootChains("eth0", public, netip.Addr{}, nil)).rules, func(r ruleSpec) bool {
 		return strings.HasPrefix(r.says, "forwards from")
 	}) {
 		t.Error("the forward chain lets forwards in without a shared address")
@@ -224,11 +224,11 @@ func TestNoRuleTakesAConntrackDirection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tables := map[string][]chainSpec{
-		"ip hangar":                     rootChains("eth0", netip.Addr{}, netip.Addr{}),
-		"ip hangar, public":             rootChains("eth0", public, netip.Addr{}),
-		"ip hangar, shared":             rootChains("eth0", public, shared),
+		"ip hangar":                     rootChains("eth0", netip.Addr{}, netip.Addr{}, nil),
+		"ip hangar, public":             rootChains("eth0", public, netip.Addr{}, nil),
+		"ip hangar, shared":             rootChains("eth0", public, shared, nil),
 		"ip6 hangar":                    rootChains6("eth0", prefix, netip.MustParseAddr("2001:db8:0:1::1")),
-		"a namespace's ip hangar":       nsChains(netip.MustParsePrefix("10.0.0.0/24"), netip.MustParseAddr("100.64.0.1")),
+		"a namespace's ip hangar":       nsChains(netip.MustParsePrefix("10.0.0.0/24"), netip.MustParseAddr("100.64.0.1"), false),
 		"a namespace's ip6 hangar":      nsChains6(prefix),
 		"inet hangar_limit":             limitChains(),
 		"ip hangar_forward":             forwardChains("eth0", shared, []rootForward{{proto: driver.TCP, port: 10022, to: netip.MustParseAddr("100.64.0.1")}}),
@@ -282,7 +282,7 @@ func TestForwardRulesReadBack(t *testing.T) {
 		t.Errorf("the namespace's rule reads back as %+v to %s (%t)", k, to, ok)
 	}
 	// A rule of another table is no forward.
-	if _, _, ok := decodeForward(&nftables.Rule{Exprs: forwardOf(t, rootChains("eth0", netip.Addr{}, netip.Addr{})).rules[0].exprs}); ok {
+	if _, _, ok := decodeForward(&nftables.Rule{Exprs: forwardOf(t, rootChains("eth0", netip.Addr{}, netip.Addr{}, nil)).rules[0].exprs}); ok {
 		t.Error("a rule of ip hangar reads back as a forward")
 	}
 }
