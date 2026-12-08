@@ -103,7 +103,8 @@ export type IPv4PoolSpec = Message<"hangar.network.v1alpha1.IPv4PoolSpec"> & {
   /**
    * Names the Tenants whose projects may make routed networks from the
    * pool; empty lets only platform administrators. Taking a tenant off the
-   * list leaves the networks it has made.
+   * list leaves the networks it has made. Anyone but a platform
+   * administrator reads here only the listed tenants they are in.
    *
    * @generated from field: repeated string tenants = 5;
    */

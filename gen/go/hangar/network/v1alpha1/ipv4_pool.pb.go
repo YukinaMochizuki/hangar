@@ -180,7 +180,8 @@ type IPv4PoolSpec struct {
 	Nodes []string `protobuf:"bytes,4,rep,name=nodes,proto3" json:"nodes,omitempty"`
 	// Names the Tenants whose projects may make routed networks from the
 	// pool; empty lets only platform administrators. Taking a tenant off the
-	// list leaves the networks it has made.
+	// list leaves the networks it has made. Anyone but a platform
+	// administrator reads here only the listed tenants they are in.
 	Tenants []string `protobuf:"bytes,5,rep,name=tenants,proto3" json:"tenants,omitempty"`
 	// Lets the pool's machines send to TCP ports 25 and 465 beyond the host,
 	// which is otherwise refused.

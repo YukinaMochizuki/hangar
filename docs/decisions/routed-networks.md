@@ -69,9 +69,11 @@ Not taken:
   (`network.ipv4pools.apply`, `.delete`, held at the platform as
   `MachineSize`'s are). The people of a tenant a pool lists, anywhere in
   the tenant, get, list and watch it, which the console's create form needs
-  to suggest free ranges (the kind's `readableBy`); `spec.tenants` is
-  cleared from what they read, so no tenant learns which others share a
-  pool. Node agents read every pool.
+  to suggest free ranges (the kind's `readableBy`). Of `spec.tenants`
+  they read only the tenants through which they read the pool, those
+  they are in: a person of two tenants sees which of theirs a pool
+  serves, and no one learns of a tenant not theirs that shares it. Root
+  and node agents read the whole list, and node agents read every pool.
 - **A pool's admission**: each range is an IPv4 range of /8 to /29; no two
   pools' ranges overlap; none touches 0.0.0.0/8, 100.64.0.0/10 (the
   transit links), 127.0.0.0/8, 169.254.0.0/16 (the metadata service) or

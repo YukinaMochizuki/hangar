@@ -377,14 +377,23 @@ func readsIPv4Pool(s *Server, p auth.Principal, permission string, obj proto.Mes
 	return false, true
 }
 
-// hidePoolTenants clears which tenants a pool lets in from whoever reads
-// it but at the platform: one tenant's people learn nothing of the others.
+// hidePoolTenants leaves, of the tenants a pool lets in, only those
+// through which p reads it (readsIPv4Pool), for whoever reads it but at
+// the platform: a person of two tenants sees which of theirs it serves,
+// and no one learns of a tenant not theirs.
 func hidePoolTenants(s *Server, p auth.Principal, obj proto.Message) {
 	pool := obj.(*networkv1alpha1.IPv4Pool)
-	if pool.GetSpec() == nil || s.authz.Allowed(p, authz.Permission(registry.IPv4Pool, authz.Get), authz.Target{}) {
+	get := authz.Permission(registry.IPv4Pool, authz.Get)
+	if pool.GetSpec() == nil || s.authz.Allowed(p, get, authz.Target{}) {
 		return
 	}
-	pool.Spec.Tenants = nil
+	var theirs []string
+	for _, t := range pool.GetSpec().GetTenants() {
+		if s.authz.AllowedInProjectsOf(p, get, t) {
+			theirs = append(theirs, t)
+		}
+	}
+	pool.Spec.Tenants = theirs
 }
 
 // mayDrawFromAnyPool reports whether p may make a routed network on any

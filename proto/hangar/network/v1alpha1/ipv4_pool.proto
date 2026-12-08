@@ -44,7 +44,8 @@ message IPv4PoolSpec {
   repeated string nodes = 4;
   // Names the Tenants whose projects may make routed networks from the
   // pool; empty lets only platform administrators. Taking a tenant off the
-  // list leaves the networks it has made.
+  // list leaves the networks it has made. Anyone but a platform
+  // administrator reads here only the listed tenants they are in.
   repeated string tenants = 5;
   // Lets the pool's machines send to TCP ports 25 and 465 beyond the host,
   // which is otherwise refused.

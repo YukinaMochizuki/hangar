@@ -152,71 +152,82 @@ func TestOnlyPlatformRootWritesIPv4Pools(t *testing.T) {
 }
 
 // TestIPv4PoolReaders: a pool is read by the people of the tenants it
-// lists, anywhere in them, and by root and every node; who else it lists
-// is root's and the nodes' alone to read.
+// lists, anywhere in them, and by root and every node. Of the tenants it
+// lists, each reader sees those it reads the pool through, so a person of
+// two sees which of theirs it serves; root and the nodes see them all.
 func TestIPv4PoolReaders(t *testing.T) {
 	t.Parallel()
 	s, system, user := running(t)
 	root := asRoot(t, s, system)
 	bob := otherTenant(t, s)
+	bind := func(email, name, role string, scope *iamv1alpha1.BindingScope) context.Context {
+		t.Helper()
+		if _, err := s.backend(registry.RoleBinding).Apply(system, &iamv1alpha1.RoleBinding{
+			Metadata: &metav1.ObjectMeta{Name: name},
+			Spec: &iamv1alpha1.RoleBindingSpec{
+				Subject: &iamv1alpha1.Subject{Subject: &iamv1alpha1.Subject_User{User: email}},
+				Role:    role,
+				Scope:   scope,
+			},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return auth.WithPrincipal(system, auth.Principal{Type: auth.User, ID: email})
+	}
+	web := &iamv1alpha1.BindingScope{Target: &iamv1alpha1.BindingScope_Project{Project: "web"}}
 	addMember(t, s, "viewer@example.com")
-	if _, err := s.backend(registry.RoleBinding).Apply(system, &iamv1alpha1.RoleBinding{
-		Metadata: &metav1.ObjectMeta{Name: "web-viewer"},
-		Spec: &iamv1alpha1.RoleBindingSpec{
-			Subject: &iamv1alpha1.Subject{Subject: &iamv1alpha1.Subject_User{User: "viewer@example.com"}},
-			Role:    "project.viewer",
-			Scope:   &iamv1alpha1.BindingScope{Target: &iamv1alpha1.BindingScope_Project{Project: "web"}},
-		},
-	}); err != nil {
+	viewer := bind("viewer@example.com", "web-viewer", "project.viewer", web)
+	addMember(t, s, "dual@example.com")
+	bind("dual@example.com", "web-dual", "project.viewer", web)
+	dual := bind("dual@example.com", "other-dual", "tenant.viewer", &iamv1alpha1.BindingScope{Target: &iamv1alpha1.BindingScope_Tenant{Tenant: "other"}})
+	// A tenant none of them is in.
+	if _, err := s.backend(registry.Tenant).Apply(system, &tenancyv1alpha1.Tenant{Metadata: &metav1.ObjectMeta{Name: "third"}}); err != nil {
 		t.Fatal(err)
 	}
-	viewer := auth.WithPrincipal(system, auth.Principal{Type: auth.User, ID: "viewer@example.com"})
 	both := ipv4Pool("both", "10.20.0.0/22")
-	both.Spec.Tenants = []string{"acme", "other"}
+	both.Spec.Tenants = []string{"acme", "other", "third"}
 	applyPool(t, s, root, both)
 	theirs := ipv4Pool("theirs", "10.30.0.0/22")
-	theirs.Spec.Tenants = []string{"other"}
+	theirs.Spec.Tenants = []string{"other", "third"}
 	applyPool(t, s, root, theirs)
 	applyPool(t, s, root, &networkv1alpha1.IPv4Pool{
 		Metadata: &metav1.ObjectMeta{Name: "roots"},
 		Spec:     &networkv1alpha1.IPv4PoolSpec{DisplayName: "Lab", Cidrs: []string{"10.40.0.0/22"}, Announce: proxyARP},
 	})
 	b := s.backend(registry.IPv4Pool)
-	list := func(ctx context.Context) (names []string, tenants [][]string) {
+	list := func(ctx context.Context) map[string][]string {
 		t.Helper()
 		res, err := b.List(ctx, resource.ListOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
+		out := map[string][]string{}
 		for _, o := range res.Items {
 			p := o.(*networkv1alpha1.IPv4Pool)
-			names = append(names, p.GetMetadata().GetName())
-			tenants = append(tenants, p.GetSpec().GetTenants())
+			out[p.GetMetadata().GetName()] = p.GetSpec().GetTenants()
 		}
-		return names, tenants
+		return out
 	}
+	all := map[string][]string{"both": {"acme", "other", "third"}, "theirs": {"other", "third"}, "roots": nil}
 	for who, tt := range map[string]struct {
-		ctx         context.Context
-		names       []string
-		seesTenants bool
+		ctx  context.Context
+		want map[string][]string
 	}{
-		"acme's owner":           {user, []string{"both"}, false},
-		"a viewer of acme's web": {viewer, []string{"both"}, false},
-		"other's owner":          {bob, []string{"both", "theirs"}, false},
-		"root":                   {root, []string{"both", "roots", "theirs"}, true},
-		"a node":                 {asNode(system, "node-1"), []string{"both", "roots", "theirs"}, true},
+		"acme's owner":                 {user, map[string][]string{"both": {"acme"}}},
+		"a viewer of acme's web":       {viewer, map[string][]string{"both": {"acme"}}},
+		"other's owner":                {bob, map[string][]string{"both": {"other"}, "theirs": {"other"}}},
+		"a viewer of web and of other": {dual, map[string][]string{"both": {"acme", "other"}, "theirs": {"other"}}},
+		"root":                         {root, all},
+		"a node":                       {asNode(system, "node-1"), all},
 	} {
-		names, tenants := list(tt.ctx)
-		if !slices.Equal(names, tt.names) {
-			t.Errorf("%s lists %v; want %v", who, names, tt.names)
+		got := list(tt.ctx)
+		if len(got) != len(tt.want) {
+			t.Errorf("%s lists %v; want %v", who, got, tt.want)
+			continue
 		}
-		for i, ts := range tenants {
-			if names[i] == "roots" {
-				// It lists none.
-				continue
-			}
-			if got := len(ts) > 0; got != tt.seesTenants {
-				t.Errorf("%s reads pool %s with spec.tenants %v", who, names[i], ts)
+		for name, ts := range tt.want {
+			if g, ok := got[name]; !ok || !slices.Equal(g, ts) {
+				t.Errorf("%s reads pool %s with spec.tenants %v; want %v", who, name, g, ts)
 			}
 		}
 	}
@@ -224,8 +235,12 @@ func TestIPv4PoolReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ts := got.(*networkv1alpha1.IPv4Pool).GetSpec().GetTenants(); len(ts) != 0 {
-		t.Errorf("acme's owner gets pool both with spec.tenants %v", ts)
+	if ts := got.(*networkv1alpha1.IPv4Pool).GetSpec().GetTenants(); !slices.Equal(ts, []string{"acme"}) {
+		t.Errorf("acme's owner gets pool both with spec.tenants %v; want [acme]", ts)
+	}
+	// What one reader is answered changes nothing another reads.
+	if got := list(root)["both"]; !slices.Equal(got, all["both"]) {
+		t.Errorf("after others read it, root reads pool both with spec.tenants %v", got)
 	}
 	for _, name := range []string{"theirs", "roots", "nowhere"} {
 		_, err := b.Get(user, resource.Key{Name: name})
@@ -235,7 +250,8 @@ func TestIPv4PoolReaders(t *testing.T) {
 	wantCodeOf(t, err, connect.CodePermissionDenied, "a viewer making a pool")
 
 	// A watch sends what a list would, and with what a list holds: a change
-	// to theirs is not acme's to see; one to both is, without its tenants.
+	// to theirs is not acme's to see; one to both is, with acme alone of its
+	// tenants.
 	since, err := s.store.Revision(system)
 	if err != nil {
 		t.Fatal(err)
@@ -258,8 +274,8 @@ func TestIPv4PoolReaders(t *testing.T) {
 	applyPool(t, s, root, both)
 	select {
 	case p := <-seen:
-		if p.GetMetadata().GetName() != "both" || len(p.GetSpec().GetTenants()) != 0 {
-			t.Errorf("acme's owner's watch sent pool %s with spec.tenants %v; want both, with none",
+		if p.GetMetadata().GetName() != "both" || !slices.Equal(p.GetSpec().GetTenants(), []string{"acme"}) {
+			t.Errorf("acme's owner's watch sent pool %s with spec.tenants %v; want both, with [acme]",
 				p.GetMetadata().GetName(), p.GetSpec().GetTenants())
 		}
 	case err := <-watched:
@@ -272,7 +288,7 @@ func TestIPv4PoolReaders(t *testing.T) {
 	// Taking acme off the list takes its read.
 	both.Spec.Tenants = []string{"other"}
 	applyPool(t, s, root, both)
-	if names, _ := list(user); len(names) != 0 {
+	if names := list(user); len(names) != 0 {
 		t.Errorf("acme's owner, off every list, lists %v", names)
 	}
 }

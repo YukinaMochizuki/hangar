@@ -569,7 +569,8 @@ func hooksFor(r registry.Resource) kindHooks {
 		}
 	case registry.IPv4Pool.Kind:
 		// Platform administrators keep the pools; the people of the tenants
-		// a pool lists read it, though not which tenants it lists. Its
+		// a pool lists read it, and of the tenants it lists only their own
+		// (hidePoolTenants). Its
 		// writes hold ipv4Pools, as a routed network's apply does: its
 		// ranges are checked against the other pools and the routed
 		// networks drawing from it (docs/decisions/routed-networks.md).
