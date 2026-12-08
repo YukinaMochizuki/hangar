@@ -223,6 +223,11 @@ type kindHooks struct {
 	// warn, if set, returns what the caller of a successful apply should
 	// know about the stored object, which the answer carries as warnings.
 	warn func(s *Server, obj proto.Message) []string
+	// immutableAlike, if set, returns obj, or a copy, with what means the
+	// same written one way, for comparing the stored and the applied
+	// object's immutable fields alone: an enum's unset value and the value
+	// it stands for. The object is stored as applied.
+	immutableAlike func(obj proto.Message) proto.Message
 }
 
 func projectTarget(_ *Server, key resource.Key, _ proto.Message, _ bool) authz.Target {
@@ -363,7 +368,11 @@ func hooksFor(r registry.Resource) kindHooks {
 			systemManaged: true,
 			nodeOf:        func(obj proto.Message) string { return obj.(*computev1alpha1.Machine).GetSpec().GetNode() },
 			writeLocks:    only(attachLock),
-			forNode:       machineForNode,
+			// A placed one's apply holds ipv4Pools too: its routed networks'
+			// pools are checked against its node, and a pool's nodes against
+			// it.
+			applyLocks: machinePoolLock,
+			forNode:    machineForNode,
 		}
 	case registry.Disk.Kind:
 		// A disk's node reports on it once the scheduler has bound it there.
@@ -555,6 +564,8 @@ func hooksFor(r registry.Resource) kindHooks {
 			finalizers:   []string{NetworkInUseFinalizer},
 			writeLocks:   only(attachLock),
 			applyLocks:   routedNetworkLock,
+			// NAT routing is what unset means, either way.
+			immutableAlike: networkImmutableAlike,
 		}
 	case registry.IPv4Pool.Kind:
 		// Platform administrators keep the pools; the people of the tenants
@@ -1254,6 +1265,9 @@ func validateMachine(ctx context.Context, s *Server, _ auth.Principal, old, obj 
 	}
 	meta := obj.(*computev1alpha1.Machine).GetMetadata()
 	if err := s.checkAttaching(ctx, meta, oldSpec, spec); err != nil {
+		return err
+	}
+	if err := s.checkRoutedPlacement(ctx, meta.GetProject(), oldSpec, spec); err != nil {
 		return err
 	}
 	if err := s.checkHeldDisks(ctx, meta.GetProject(), "machine "+meta.GetName(), computeapi.MachineDisks(spec),

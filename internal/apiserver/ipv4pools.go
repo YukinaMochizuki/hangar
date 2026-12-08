@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	networkv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
@@ -165,7 +166,107 @@ func validateIPv4Pool(ctx context.Context, s *Server, _ auth.Principal, old, obj
 		return failedPrecondition("spec.cidrs would leave the ranges of routed networks %s outside the pool; delete those networks first",
 			strings.Join(outside, ", "))
 	}
+	return s.checkPoolNodesKept(ctx, spec.GetNodes(), nets)
+}
+
+// checkPoolNodesKept refuses a pool's nodes leaving out the node of a
+// placed machine, live or being deleted, with an interface on one of nets,
+// the pool's routed networks: a machine never moves. Naming no node leaves
+// every one.
+func (s *Server) checkPoolNodesKept(ctx context.Context, nodes []string, nets []*networkv1alpha1.Network) error {
+	if len(nodes) == 0 || len(nets) == 0 {
+		return nil
+	}
+	ons := map[resource.Key]bool{}
+	for _, n := range nets {
+		ons[resource.Key{Project: n.GetMetadata().GetProject(), Name: n.GetMetadata().GetName()}] = true
+	}
+	objs, _, err := s.store.List(ctx, store.ListOptions{Kind: registry.Machine.Kind})
+	if err != nil {
+		return err
+	}
+	var left []string
+	for _, o := range objs {
+		m, ok := decodeMachine(o)
+		if !ok {
+			return fmt.Errorf("decode machine %s/%s", o.Project, o.Name)
+		}
+		node := m.GetSpec().GetNode()
+		if node == "" || slices.Contains(nodes, node) {
+			continue
+		}
+		if slices.ContainsFunc(m.GetSpec().GetInterfaces(), func(nic *computev1alpha1.MachineInterface) bool {
+			return ons[resource.Key{Project: o.Project, Name: nic.GetNetwork()}]
+		}) {
+			left = append(left, machineWords(m)+" on node "+node)
+		}
+	}
+	if len(left) > 0 {
+		return failedPrecondition("spec.nodes would leave out %s, on its routed networks; a machine never moves, so delete those first",
+			strings.Join(left, ", "))
+	}
 	return nil
+}
+
+// machineWords names a machine as project/kind/name of what it runs as,
+// the Container, VirtualMachine or FileShare that owns it, or as the
+// Machine itself without one.
+func machineWords(m *computev1alpha1.Machine) string {
+	meta := m.GetMetadata()
+	for _, r := range meta.GetOwnerReferences() {
+		if r.GetController() {
+			return meta.GetProject() + "/" + r.GetKind() + "/" + r.GetName()
+		}
+	}
+	return meta.GetProject() + "/" + registry.Machine.Kind + "/" + meta.GetName()
+}
+
+// machinePoolLock is a Machine's applyLocks: a placed machine's networks
+// are checked against their pools' nodes (checkRoutedPlacement), and a
+// pool's nodes against the placed machines (checkPoolNodesKept).
+func machinePoolLock(s *Server, obj proto.Message) []*sync.Mutex {
+	if obj.(*computev1alpha1.Machine).GetSpec().GetNode() == "" {
+		return nil
+	}
+	return []*sync.Mutex{&s.ipv4Pools}
+}
+
+// checkRoutedPlacement refuses a placed machine an interface on a routed
+// network whose pool does not name its node, as it is placed or as it
+// joins a network: a machine never moves. old is nil on create. The caller
+// holds s.ipv4Pools (machinePoolLock), as every pool's write does.
+func (s *Server) checkRoutedPlacement(ctx context.Context, project string, old, spec *computev1alpha1.MachineSpec) error {
+	node := spec.GetNode()
+	if node == "" {
+		return nil
+	}
+	networks := machineNetworks(spec)
+	if old.GetNode() == node && !slices.ContainsFunc(networks, func(n string) bool { return !slices.Contains(machineNetworks(old), n) }) {
+		return nil
+	}
+	r, why, err := s.routedNodes(ctx, project, networks)
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		return invalid("spec.interfaces: the machine is on node %s, and %s", node, why)
+	}
+	if !r.keeps(node) {
+		return invalid("spec.interfaces: the machine is on node %s, and its routed networks are on %s; a machine never moves", node, r)
+	}
+	return nil
+}
+
+// networkImmutableAlike reads a Network's NAT routing as unset, which it
+// means, for comparing immutable fields; what is stored is as applied.
+func networkImmutableAlike(obj proto.Message) proto.Message {
+	n := obj.(*networkv1alpha1.Network)
+	if n.GetSpec().GetRouting() != networkv1alpha1.NetworkRouting_NETWORK_ROUTING_NAT {
+		return obj
+	}
+	n = proto.Clone(n).(*networkv1alpha1.Network)
+	n.Spec.Routing = networkv1alpha1.NetworkRouting_NETWORK_ROUTING_UNSPECIFIED
+	return n
 }
 
 // checkPoolCIDRs parses a pool's ranges, refusing one that is not a

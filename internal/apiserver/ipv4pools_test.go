@@ -10,12 +10,14 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	iamv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/iam/v1alpha1"
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	networkv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
+	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/conditions"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/resource"
 	"github.com/YukinaMochizuki/hangar/internal/auth"
@@ -543,43 +545,48 @@ func TestRoutedMachinesRunOnThePoolsNodes(t *testing.T) {
 	})
 
 	// small has 1536Mi left: what does not fit there waits, though big has
-	// room.
-	applyCtr(t, s, user, onRouted("large", "office", 2048))
+	// room. It is on a pool of its own, which no placed machine holds to
+	// its node.
+	moving := ipv4Pool("moving", "10.40.0.0/24")
+	moving.Spec.Announce, moving.Spec.Nodes = staticRoute, []string{"small"}
+	applyPool(t, s, root, moving)
+	applyNet(t, s, user, routedNetwork("moving", "moving", "10.40.0.0/24"))
+	applyCtr(t, s, user, onRouted("large", "moving", 2048))
 	m := waitMachine(t, s, system, "ct-large", "told no node of its pool has room", func(m *computev1alpha1.Machine) bool {
 		return scheduled(m).GetStatus() == metav1.ConditionStatus_CONDITION_STATUS_FALSE
 	})
-	if msg := scheduled(m).GetMessage(); !strings.Contains(msg, "IPv4Pool office") || !strings.Contains(msg, "small") {
+	if msg := scheduled(m).GetMessage(); !strings.Contains(msg, "IPv4Pool moving") || !strings.Contains(msg, "small") {
 		t.Errorf("Scheduled says %q; want it to name the pool and its node", msg)
 	}
 
 	// The pool moved to a node that is not registered: nothing fits.
-	static.Spec.Nodes = []string{"gone"}
-	applyPool(t, s, root, static)
+	moving.Spec.Nodes = []string{"gone"}
+	applyPool(t, s, root, moving)
 	waitMachine(t, s, system, "ct-large", "told its pool's node is not registered", func(m *computev1alpha1.Machine) bool {
 		msg := scheduled(m).GetMessage()
-		return strings.Contains(msg, "IPv4Pool office") && strings.Contains(msg, "not registered")
+		return strings.Contains(msg, "IPv4Pool moving") && strings.Contains(msg, "not registered")
 	})
 	// And to big, where it fits: the machine waiting goes there.
-	static.Spec.Nodes = []string{"big"}
-	applyPool(t, s, root, static)
+	moving.Spec.Nodes = []string{"big"}
+	applyPool(t, s, root, moving)
 	waitMachine(t, s, system, "ct-large", "placed once its pool names a node with room", func(m *computev1alpha1.Machine) bool {
 		return m.GetSpec().GetNode() == "big" && scheduled(m).GetStatus() == metav1.ConditionStatus_CONDITION_STATUS_TRUE
 	})
 
 	// Two pools of no node in common leave nowhere.
-	static.Spec.Nodes = []string{"third"}
-	applyPool(t, s, root, static)
-	third := ipv4Pool("third-only", "10.50.0.0/24")
-	third.Spec.Nodes = []string{"small"}
-	applyPool(t, s, root, third)
-	applyNet(t, s, user, routedNetwork("lab", "third-only", "10.50.0.0/24"))
+	for pool, node := range map[string]string{"third-only": "third", "small-only": "small"} {
+		p := ipv4Pool(pool, map[string]string{"third-only": "10.50.0.0/24", "small-only": "10.60.0.0/24"}[pool])
+		p.Spec.Nodes = []string{node}
+		applyPool(t, s, root, p)
+		applyNet(t, s, user, routedNetwork(pool, pool, p.Spec.Cidrs[0]))
+	}
 	both := sized("both", 256)
-	both.Spec.Interfaces = []*computev1alpha1.NetworkInterface{{Network: "office"}, {Network: "lab"}}
+	both.Spec.Interfaces = []*computev1alpha1.NetworkInterface{{Network: "third-only"}, {Network: "small-only"}}
 	applyCtr(t, s, user, both)
 	waitMachine(t, s, system, "ct-both", "told its pools share no node", func(m *computev1alpha1.Machine) bool {
 		msg := scheduled(m).GetMessage()
 		return scheduled(m).GetStatus() == metav1.ConditionStatus_CONDITION_STATUS_FALSE &&
-			strings.Contains(msg, "office") && strings.Contains(msg, "third-only") && strings.Contains(msg, "none in common")
+			strings.Contains(msg, "third-only") && strings.Contains(msg, "small-only") && strings.Contains(msg, "none in common")
 	})
 }
 
@@ -602,5 +609,214 @@ func TestRoutedNodesOfAPoolGone(t *testing.T) {
 	_, why, err = s.routedNodes(system, "web", []string{"office"})
 	if err != nil || !strings.Contains(why, "IPv4Pool lan, which does not exist") {
 		t.Errorf("a machine of a pool gone: got %q, %v", why, err)
+	}
+}
+
+// TestAPoolKeepsTheNodesItsMachinesRunOn: a pool's nodes may not leave out
+// the node of a placed machine on one of its routed networks, naming the
+// machine and its node; naming no node, or more, is fine.
+func TestAPoolKeepsTheNodesItsMachinesRunOn(t *testing.T) {
+	t.Parallel()
+	s, system, user := controlled(t, "big", "small")
+	root := asRoot(t, s, system)
+	nodeWithRoom(t, s, system, "big", 8192)
+	nodeWithRoom(t, s, system, "small", 2048)
+	lan := ipv4Pool("lan", "10.20.0.0/22")
+	applyPool(t, s, root, lan)
+	applyNet(t, s, user, routedNetwork("office", "lan", "10.20.0.0/24"))
+	applyCtr(t, s, user, onRouted("api", "office", 512))
+	waitMachine(t, s, system, "ct-api", "placed where most room is, its pool naming no node", func(m *computev1alpha1.Machine) bool {
+		return m.GetSpec().GetNode() == "big"
+	})
+	pools := s.backend(registry.IPv4Pool)
+
+	lan.Spec.Nodes = []string{"small"}
+	_, err := pools.Apply(root, lan)
+	wantRefusal(t, err, connect.CodeFailedPrecondition, "web/Container/api on node big", "a pool naming nodes that leave out a machine's")
+	lan.Spec.Nodes = []string{"big", "small"}
+	applyPool(t, s, root, lan)
+	lan.Spec.Nodes = []string{"small"}
+	_, err = pools.Apply(root, lan)
+	wantRefusal(t, err, connect.CodeFailedPrecondition, "web/Container/api on node big", "a pool dropping a machine's node")
+	static := ipv4Pool("lan", "10.20.0.0/22")
+	static.Spec.Announce, static.Spec.Nodes = staticRoute, []string{"small"}
+	_, err = pools.Apply(root, static)
+	wantRefusal(t, err, connect.CodeFailedPrecondition, "web/Container/api on node big", "a pool made a static route to another node")
+	lan.Spec.Nodes = []string{"big"}
+	applyPool(t, s, root, lan)
+	lan.Spec.Nodes = nil
+	applyPool(t, s, root, lan)
+
+	// A machine being deleted is on its node until the node lets it go;
+	// once it is gone, the pool may leave its node.
+	if _, err := s.backend(registry.Container).Delete(user, resource.Key{Project: "web", Name: "api"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	m := waitMachine(t, s, system, "ct-api", "marked for deletion", func(m *computev1alpha1.Machine) bool {
+		return m.GetMetadata().GetDeleteTime() != nil
+	})
+	lan.Spec.Nodes = []string{"small"}
+	_, err = pools.Apply(root, lan)
+	wantRefusal(t, err, connect.CodeFailedPrecondition, "web/Container/api on node big", "a pool dropping the node of a machine being deleted")
+	reportMachine(t, s, system, m, computev1alpha1.MachinePhase_MACHINE_PHASE_STOPPED, m.GetMetadata().GetGeneration(),
+		&metav1.Condition{Type: MachineReleased, Status: metav1.ConditionStatus_CONDITION_STATUS_TRUE, Reason: "Cleaned"})
+	waitGone(t, s, system, registry.Machine, "ct-api")
+	applyPool(t, s, root, lan)
+}
+
+// TestAPlacedMachineJoinsOnlyARoutedNetworkOnItsNode: a placed machine
+// joining a routed network whose pool leaves out its node is refused, as a
+// placed container naming a disk on another node is, and its container
+// says so, naming the pool and the node.
+func TestAPlacedMachineJoinsOnlyARoutedNetworkOnItsNode(t *testing.T) {
+	t.Parallel()
+	s, system, user := controlled(t, "big", "small")
+	root := asRoot(t, s, system)
+	nodeWithRoom(t, s, system, "big", 8192)
+	nodeWithRoom(t, s, system, "small", 2048)
+	static := ipv4Pool("office", "10.20.0.0/22")
+	static.Spec.Announce, static.Spec.Nodes = staticRoute, []string{"small"}
+	applyPool(t, s, root, static)
+	applyPool(t, s, root, ipv4Pool("everywhere", "10.30.0.0/22"))
+	applyNet(t, s, user, routedNetwork("office", "office", "10.20.0.0/24"))
+	applyNet(t, s, user, routedNetwork("lan", "everywhere", "10.30.0.0/24"))
+	applyCtr(t, s, user, sized("api", 512))
+	waitMachine(t, s, system, "ct-api", "placed where most room is", func(m *computev1alpha1.Machine) bool {
+		return m.GetSpec().GetNode() == "big"
+	})
+
+	joins := func(networks ...string) *computev1alpha1.Container {
+		c := sized("api", 512)
+		for _, n := range networks {
+			c.Spec.Interfaces = append(c.Spec.Interfaces, &computev1alpha1.NetworkInterface{Network: n})
+		}
+		return c
+	}
+	applyCtr(t, s, user, joins(computeapi.DefaultNetwork, "office"))
+	c := waitContainer(t, s, system, "api", "refused its machine", func(c *computev1alpha1.Container) bool {
+		return containerReady(c).GetReason() == "MachineRefused"
+	})
+	if msg := containerReady(c).GetMessage(); !strings.Contains(msg, "node big") || !strings.Contains(msg, "IPv4Pool office") {
+		t.Errorf("Ready says %q; want it to name the node and the pool", msg)
+	}
+	if m := getMachine(t, s, system, resource.Key{Project: "web", Name: "ct-api"}); slices.Contains(machineNetworks(m.GetSpec()), "office") {
+		t.Errorf("the machine joined network office on node %s", m.GetSpec().GetNode())
+	}
+	// A pool naming no node takes it wherever it is.
+	applyCtr(t, s, user, joins(computeapi.DefaultNetwork, "lan"))
+	waitMachine(t, s, system, "ct-api", "on network lan", func(m *computev1alpha1.Machine) bool {
+		return slices.Contains(machineNetworks(m.GetSpec()), "lan") && m.GetSpec().GetNode() == "big"
+	})
+}
+
+// TestPoolNodesRacePlacements: a pool leaving out a node as a machine of
+// its network is placed there never lets both through.
+func TestPoolNodesRacePlacements(t *testing.T) {
+	t.Parallel()
+	s, system, user := running(t)
+	root := asRoot(t, s, system)
+	for i := range 10 {
+		pool, net := fmt.Sprintf("p%d", i), fmt.Sprintf("n%d", i)
+		p := ipv4Pool(pool, fmt.Sprintf("10.%d.0.0/24", 100+i))
+		applyPool(t, s, root, p)
+		applyNet(t, s, user, routedNetwork(net, pool, fmt.Sprintf("10.%d.0.0/24", 100+i)))
+		c := onRouted(fmt.Sprintf("c%d", i), net, 512)
+		applyCtr(t, s, user, c)
+		c = waitContainer(t, s, system, c.GetMetadata().GetName(), "stored", func(*computev1alpha1.Container) bool { return true })
+		m, err := s.ensureMachine(system, c, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		placed := proto.Clone(m).(*computev1alpha1.Machine)
+		placed.Spec.Node = "a"
+		p.Spec.Nodes = []string{"b"}
+		var wg sync.WaitGroup
+		var placeErr, poolErr error
+		wg.Go(func() { _, placeErr = s.backend(registry.Machine).Apply(system, placed) })
+		wg.Go(func() { _, poolErr = s.backend(registry.IPv4Pool).Apply(root, p) })
+		wg.Wait()
+		if placeErr == nil && poolErr == nil {
+			t.Errorf("pool %s left out node a as a machine of its network was placed there", pool)
+		}
+		if placeErr != nil && poolErr != nil {
+			t.Errorf("pool %s: both refused: %v; %v", pool, placeErr, poolErr)
+		}
+	}
+}
+
+// TestNATIsUnsetRouting: a network's routing left out and NAT are one, so
+// applying either over the other is no change of an immutable field; what
+// is applied is stored.
+func TestNATIsUnsetRouting(t *testing.T) {
+	t.Parallel()
+	s, system, user := running(t)
+	b := s.backend(registry.Network)
+	nat := func(name, cidr string) *networkv1alpha1.Network {
+		n := network(name, cidr)
+		n.Spec.Routing = networkv1alpha1.NetworkRouting_NETWORK_ROUTING_NAT
+		return n
+	}
+	applyNet(t, s, user, network("old", "10.1.0.0/24"))
+	if _, err := b.Apply(user, nat("old", "10.1.0.0/24")); err != nil {
+		t.Errorf("NAT applied over routing left out: %v", err)
+	}
+	if got := getNetwork(t, s, system, "old").GetSpec().GetRouting(); got != networkv1alpha1.NetworkRouting_NETWORK_ROUTING_NAT {
+		t.Errorf("stored routing %v; want NAT, as applied", got)
+	}
+	applyNet(t, s, user, nat("new", "10.2.0.0/24"))
+	if _, err := b.Apply(user, network("new", "10.2.0.0/24")); err != nil {
+		t.Errorf("routing left out applied over NAT: %v", err)
+	}
+	if got := getNetwork(t, s, system, "new").GetSpec().GetRouting(); got != networkv1alpha1.NetworkRouting_NETWORK_ROUTING_UNSPECIFIED {
+		t.Errorf("stored routing %v; want it left out, as applied", got)
+	}
+	// Default too: it is always NAT, written either way.
+	if _, err := b.Apply(system, nat(computeapi.DefaultNetwork, DefaultNetworkCIDR)); err != nil {
+		t.Errorf("the default network written NAT: %v", err)
+	}
+	// Routed is still another routing.
+	routed := network("new", "10.2.0.0/24")
+	routed.Spec.Routing = networkv1alpha1.NetworkRouting_NETWORK_ROUTING_ROUTED
+	_, err := b.Apply(user, routed)
+	wantRefusal(t, err, connect.CodeInvalidArgument, "spec.routing", "a NAT network made routed")
+}
+
+// TestAMoveLandsAPlacedMachineOnlyOnItsPoolsNodes: a move refuses a placed
+// machine whose interface would land on a routed network whose pool leaves
+// out its node, naming the pool and the node, and takes one whose pool
+// names no node.
+func TestAMoveLandsAPlacedMachineOnlyOnItsPoolsNodes(t *testing.T) {
+	t.Parallel()
+	s, system, user := moving(t)
+	root := asRoot(t, s, system)
+	stoppedTPMVM(t, s, system, user)
+	static := ipv4Pool("office", "10.20.0.0/22")
+	static.Spec.Announce, static.Spec.Nodes = staticRoute, []string{"n2"}
+	applyPool(t, s, root, static)
+	applyPool(t, s, root, ipv4Pool("everywhere", "10.30.0.0/22"))
+	for name, pool := range map[string]string{"office": "office", "lan": "everywhere"} {
+		n := routedNetwork(name, pool, map[string]string{"office": "10.20.0.0/24", "lan": "10.30.0.0/24"}[name])
+		n.Metadata.Project = "ops"
+		applyNet(t, s, user, n)
+	}
+	landOn := func(network string) *tenancyv1alpha1.MoveResponse {
+		t.Helper()
+		req := moveReq(true, "VirtualMachine/db", "Disk/db-root", "Disk/data")
+		req.Interfaces = []*tenancyv1alpha1.MoveInterface{{
+			Machine: &tenancyv1alpha1.MoveObject{Kind: "VirtualMachine", Name: "db"}, Interface: "eth0", Network: network,
+		}}
+		res, err := callMove(s, user, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	if res := landOn("office"); !slices.ContainsFunc(res.GetRefusals(), func(r string) bool {
+		return strings.Contains(r, "node n1") && strings.Contains(r, "IPv4Pool office")
+	}) {
+		t.Errorf("refusals %q, want one naming node n1 and IPv4Pool office", res.GetRefusals())
+	}
+	if res := landOn("lan"); len(res.GetRefusals()) != 0 {
+		t.Errorf("landing on a routed network of a pool naming no node: refused %q", res.GetRefusals())
 	}
 }

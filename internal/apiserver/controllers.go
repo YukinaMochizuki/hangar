@@ -899,11 +899,7 @@ func (s *Server) place(ctx context.Context, m *computev1alpha1.Machine) (*comput
 		}
 		extra = add(extra, wholeGi(b)*quantity.GiB)
 	}
-	var networks []string
-	for _, nic := range m.GetSpec().GetInterfaces() {
-		networks = append(networks, nic.GetNetwork())
-	}
-	routed, why, err := s.routedNodes(ctx, m.GetMetadata().GetProject(), networks)
+	routed, why, err := s.routedNodes(ctx, m.GetMetadata().GetProject(), machineNetworks(m.GetSpec()))
 	if err != nil || why != "" {
 		return nil, "", why, err
 	}
