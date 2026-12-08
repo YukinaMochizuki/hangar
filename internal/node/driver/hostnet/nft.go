@@ -203,6 +203,16 @@ func rootChains(uplink string, public, shared netip.Addr, pools []driver.RoutedP
 				says: fmt.Sprintf("nothing from %s in by %s", transitRange, uplink),
 				exprs: slices.Concat(matchIfname(expr.MetaKeyIIFNAME, uplink),
 					matchSaddr(netip.MustParsePrefix(transitRange)), []expr.Any{&expr.Verdict{Kind: expr.VerdictDrop}}),
+			}, {
+				// A routed interface's address stands for its machine in
+				// groups' peers, so none may come in from outside, as nft's
+				// "fib saddr oifname hnv*".
+				says: fmt.Sprintf("nothing in by %s from an address routed into a network", uplink),
+				exprs: slices.Concat(matchIfname(expr.MetaKeyIIFNAME, uplink), []expr.Any{
+					&expr.Fib{Register: 1, FlagSADDR: true, ResultOIFNAME: true},
+					&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: []byte(vethPrefix)},
+					&expr.Verdict{Kind: expr.VerdictDrop},
+				}),
 			}},
 		},
 		{

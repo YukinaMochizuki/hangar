@@ -369,6 +369,89 @@ func TestARoutedVethReadsBack(t *testing.T) {
 	}
 }
 
+// prerouted runs a packet in by iif from saddr, whose route back goes out
+// by back, through the prerouting chain of chains, and says whether it is
+// dropped.
+func prerouted(t *testing.T, chains []chainSpec, iif, saddr, back string) bool {
+	t.Helper()
+	i := slices.IndexFunc(chains, func(c chainSpec) bool { return c.name == "prerouting" })
+rules:
+	for _, r := range chains[i].rules {
+		var reg []byte
+		for _, e := range r.exprs {
+			switch e := e.(type) {
+			case *expr.Meta:
+				if e.Key != expr.MetaKeyIIFNAME {
+					t.Fatalf("%q: meta %v", r.says, e.Key)
+				}
+				reg = make([]byte, unix.IFNAMSIZ)
+				copy(reg, iif)
+			case *expr.Fib:
+				switch {
+				case e.ResultOIFNAME:
+					reg = make([]byte, unix.IFNAMSIZ)
+					copy(reg, back)
+				case e.ResultOIF:
+					// The strict reverse-path check of what comes in by a
+					// network: only routed back out of iif passes.
+					reg = make([]byte, 4)
+					if back == iif {
+						reg[0] = 1
+					}
+				}
+			case *expr.Payload:
+				reg = netip.MustParseAddr(saddr).AsSlice()
+			case *expr.Bitwise:
+				out := make([]byte, len(reg))
+				for i := range reg {
+					out[i] = reg[i]&e.Mask[i] ^ e.Xor[i]
+				}
+				reg = out
+			case *expr.Cmp:
+				if eq := bytes.Equal(reg[:len(e.Data)], e.Data); (e.Op == expr.CmpOpEq) != eq {
+					continue rules
+				}
+			case *expr.Verdict:
+				if e.Kind == expr.VerdictDrop {
+					return true
+				}
+				continue rules
+			default:
+				t.Fatalf("%q: expression %T", r.says, e)
+			}
+		}
+	}
+	return false
+}
+
+// TestNoRoutedSourceComesInByTheUplink: what comes in by the uplink from
+// an address routed back into a network, a routed interface's, is dropped
+// before conntrack, as one from the transit range is, so no host of the
+// company network passes as a routed machine in a group's peers; what is
+// routed back out of the uplink passes, and a network's own sends are
+// judged by the reverse-path check alone.
+func TestNoRoutedSourceComesInByTheUplink(t *testing.T) {
+	veth := vethPrefix + "000000000001"
+	for _, pools := range [][]driver.RoutedPool{nil, testPools} {
+		chains := rootChains("eth0", netip.Addr{}, netip.Addr{}, pools)
+		for _, c := range []struct {
+			what, iif, saddr, back string
+			dropped                bool
+		}{
+			{"a routed address in by the uplink", "eth0", "203.0.113.5", veth, true},
+			{"a company host in by the uplink", "eth0", "192.0.2.9", "eth0", false},
+			{"a transit address in by the uplink", "eth0", "100.64.0.3", veth, true},
+			{"a routed address from its own network", veth, "203.0.113.5", veth, false},
+			{"a routed address from another network", vethPrefix + "000000000002", "203.0.113.5", veth, true},
+			{"a routed address in by another link", "eth1", "203.0.113.5", veth, false},
+		} {
+			if got := prerouted(t, chains, c.iif, c.saddr, c.back); got != c.dropped {
+				t.Errorf("pools %v, %s: dropped %t, want %t", pools, c.what, got, c.dropped)
+			}
+		}
+	}
+}
+
 // TestUplinkGateways: the gateways of the routes by the uplink, multipath
 // ones' included, and none of another link's.
 func TestUplinkGateways(t *testing.T) {

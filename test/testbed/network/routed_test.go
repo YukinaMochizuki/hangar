@@ -203,6 +203,34 @@ func TestARoutedNetworksEndpointIsSeenFromItsTransit(t *testing.T) {
 	}
 }
 
+// TestNoRoutedSourceComesInByTheUplink: a datagram from the company network
+// forging a live routed address does not reach another routed guest whose
+// groups let that address in, where the router's own does.
+func TestNoRoutedSourceComesInByTheUplink(t *testing.T) {
+	d := routedDriver(t)
+	made := ensure(t, d, []driver.NetworkSpec{routedNet}, nic("r1", routedNet, 2), nic("r2", routedNet, 3))
+	r1 := newGuest(t, made[0])
+	forged := made[1].Address.Addr().String()
+	peer := func(a string) netip.Prefix { return netip.PrefixFrom(netip.MustParseAddr(a), 32) }
+	if err := d.EnsureFirewall(t.Context(), routedNet.UID, []driver.InterfacePolicy{{MachineUID: "r1", Name: "eth0", Policy: secgroup.Policy{
+		Ingress: []secgroup.Rule{{Protocol: secgroup.UDP, Ports: []secgroup.PortRange{{From: 5353, To: 5353}},
+			Peers: []netip.Prefix{peer(forged), peer(upstreamAddr)}}},
+		EgressAll: true,
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	stop := udpSources(t, r1, 5353)
+	run(t, "ip", "-n", upstreamNS, "addr", "add", forged+"/32", "dev", "tbupx")
+	t.Cleanup(func() { _ = exec.Command("ip", "-n", upstreamNS, "addr", "del", forged+"/32", "dev", "tbupx").Run() })
+	to := made[0].Address.Addr().String()
+	sendUDPFrom(t, forged, to, 5353)
+	sendUDPFrom(t, upstreamAddr, to, 5353)
+	got := stop()
+	if slices.Contains(got, forged) || !slices.Contains(got, upstreamAddr) {
+		t.Errorf("r1 took datagrams from %v: want %s's, the control, and none from the forged %s", got, upstreamAddr, forged)
+	}
+}
+
 // TestARoutedAddressIsNoGatewayOfTheHosts: an interface of a routed network
 // at the address of a gateway the host routes through by its uplink is
 // refused, as one at the host's own address is.
