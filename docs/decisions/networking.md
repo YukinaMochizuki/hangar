@@ -13,7 +13,9 @@ address.
 
 - **A simple VPC first**: `Network` (each project gets a `default`), each
   one user-chosen IPv4 range that may overlap other networks', multiple
-  NICs per machine, security groups, NAT egress, internal DNS
+  NICs per machine, security groups, NAT egress (or, for a routed network,
+  a company network's addresses with no NAT: `routed-networks.md`),
+  internal DNS
   (`<name>.<project>.hangar.internal`), and a metadata service at
   169.254.169.254. There is no `Subnet`:
   on one host without zones a subnet buys nothing another network does
@@ -76,7 +78,10 @@ address.
   pair on its transit link. IPv4 egress is two NATs: the namespace maps its
   range to its transit address, and the host maps 100.64.0.0/10 to the shared
   address, or the host's own without one ("The shared IPv4 address",
-  below). Overlapping tenant ranges never meet on the host.
+  below). Overlapping tenant ranges never meet on the host. A routed
+  network's IPv4 is not NATed at all: its range is a company network's,
+  overlapping no other routed network's, and each live address is routed
+  to its namespace (`routed-networks.md`).
 - **The network driver (`internal/node/driver/hostnet`) builds a node's
   side** with netlink and nftables, never by running `ip` or `nft`, and keeps
   no state: its namespaces and links are named with the prefix `hn` and its
@@ -106,6 +111,8 @@ address.
     replies. The exceptions are port forwards at the shared IPv4 address
     ("Port forwards", below), network endpoints, which reach one port of a
     machine of another network of the project (`endpoint-services.md`),
+    routed networks, whose IPv4 leaves and is reached as public IPv6 is,
+    with no NAT (`routed-networks.md`),
     and public IPv6: a new connection to a live /128 of one network from the
     internet or from another network on the host passes the host, and the
     receiving interface's security groups decide, as they would for the
@@ -115,8 +122,9 @@ address.
     stays blocked, the host stays unreachable but for the front door's
     ports at its public addresses, which anyone reaches, and a network sends only from its own /128s. Table
     `ip hangar` in the root namespace has eleven rules, thirteen with a
-    public address set and sixteen with a shared one too, however many
-    networks there are:
+    public address set and sixteen with a shared one too, and two more
+    with any IPv4Pool on the node, however many networks there are
+    (`routed-networks.md` has what routed networks add):
     - prerouting, before conntrack: from `hnv*`, drop a source not routed
       back out of the link it came in on (strict reverse path, `fib saddr .
       iif oif missing`), so a network sends only as its own transit address;
@@ -127,8 +135,12 @@ address.
       rules) and anything else as it is (a third); without one, to the
       configured public address (masqueraded if none is set);
     - forward, seven, eight with a shared address: from `hnv*`, drop TCP to
-      ports 25 and 465, and what conntrack finds invalid (the abuse
-      protection below); with a shared address, from the uplink into
+      ports 25 and 465 but from a pool that allows mail, and what
+      conntrack finds invalid (the abuse protection below); with a pool,
+      from the uplink into `hnv*`, accept a new connection to a pool
+      address, and from `hnv*` into `hnv*`, one between pool addresses,
+      each then judged by the receiving interface's groups; with a shared
+      address, from the uplink into
       `hnv*`, accept what the forward table DNATed and marked as a
       forward's (`ct status dnat ct mark & 0x40000000 == 0x40000000`),
       the port forwards' way in; from `hnv*` into `hnv*`, accept what the
@@ -140,7 +152,8 @@ address.
       bridges, VPNs and the like, and the host's DNAT into them, stay out
       of reach. With the rule before, no connection into a network exists
       whose replies could leave by another link. Last, mark a new
-      connection from `hnv*` with its veth (the NAT log, below);
+      connection from `hnv*` with a source of 100.64.0.0/10 with its veth
+      (the NAT log, below);
     - input: from `hnv*`, accept TCP to 80 and to 443 at the configured
       public address, the front door's ports, which anyone reaches there
       (two rules, none with no address set), then drop all but replies, so
@@ -172,7 +185,8 @@ address.
     make the gateway answer one; drop anything coming in by a tap's own
     stack, where the bridge passes frames for the 802.1D group addresses,
     past the bridge's hooks; and SNAT the range leaving `hn-up` to the
-    namespace's transit address. The namespace also sets its own strict
+    namespace's transit address, which a routed network has not, so three.
+    The namespace also sets its own strict
     reverse-path filter rather than inherit the host's default, and turns
     IPv6 off on its links. With an IPv6 prefix, IPv6 is turned on for the
     bridge and the veth's end alone, each with the one link-local address
@@ -674,8 +688,10 @@ address.
   exception by plan for now.
   - TCP from a network to ports 25 (SMTP) and 465 (SMTP over TLS) is
     dropped on the host, in the root tables' forward chains, over IPv4 and
-    IPv6. 587 (submission) stays open: it needs an account at the server,
-    so it sends no more spam than the account's owner lets it.
+    IPv6, but from the addresses of an IPv4Pool whose administrator set
+    `allow_mail` (`routed-networks.md`). 587 (submission) stays open: it
+    needs an account at the server, so it sends no more spam than the
+    account's owner lets it.
   - A network opens at most 100 new connections a second, after a burst of
     300, IPv4 and IPv6 together from one bucket: `inet hangar_limit` in its namespace drops a packet starting a
     connection out of `hn-up` past it. Only new connections count, so flows
@@ -689,9 +705,9 @@ address.
     Over IPv4 it held already, as the rule now says outright: an invalid
     packet is not NATed in the namespace, so it reaches the host from a
     machine's address, which the reverse-path filter drops.
-  - Every new IPv4 connection out of a network is logged, never with a
-    payload, and nothing of IPv6, where each machine is its own address
-    ("Public IPv6", above). A line holds `time`, `event` (`new`),
+  - Every new IPv4 connection out of a NAT network is logged, never with a
+    payload, and nothing of IPv6 or of a routed network, where each machine
+    is its own address ("Public IPv6", above, and `routed-networks.md`). A line holds `time`, `event` (`new`),
     `proto`, `public_ip` and `public_port` (the source the internet sees),
     `dst_ip` and `dst_port`, `project`, `network` and `network_uid`,
     `machine` (its name in the project) and `machine_uid`, `inner_ip` and
