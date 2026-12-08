@@ -139,9 +139,11 @@ Not taken:
   host, from its veth's link alias, and the pools in force from the root
   table's rules, which stays while it holds any; pools of the same
   `announce` and `allow_mail` read back as one:
-  - A routed network's namespace has no SNAT out of `hn-up` (three rules
-    in its `ip hangar` where a NAT network has four); its prerouting rules
-    and `inet hangar_limit` stay.
+  - A routed network's namespace does not SNAT its range out of `hn-up`:
+    its one SNAT rule takes what its endpoint table marked to its transit
+    address, so a service sees a routed network's endpoint connections as
+    a NAT network's (`endpoint-services.md`); its prerouting rules and
+    `inet hangar_limit` stay.
   - In the root namespace each live routed /32 is routed through the
     network's transit address to its `hnv*`, derived from the taps' aliases
     as each /128 is; with PROXY_ARP it also has an uplink proxy entry.
@@ -156,10 +158,20 @@ Not taken:
     other as their groups allow; the mail rules drop TCP 25 and 465
     from `hnv*` unless the source is in a pool that sets `allow_mail`; and
     the NAT log's mark is set only for a source in 100.64.0.0/10, since
-    routed traffic is not NATed, as IPv6 is not logged. Postrouting,
-    prerouting and input are unchanged: the SNATs match only 100.64.0.0/10,
-    the strict reverse-path check passes on the /32 routes, and a source of
-    100.64.0.0/10 from the uplink is still dropped.
+    routed traffic is not NATed, as IPv6 is not logged. Postrouting and
+    input are unchanged: the SNATs match only 100.64.0.0/10. In
+    prerouting the strict reverse-path check passes on the /32 routes, a
+    source of 100.64.0.0/10 from the uplink is still dropped, and so is a
+    source from the uplink that is routed back out of an `hnv*` link, a
+    live routed address, which a group's peer trusts as its machine's: a
+    company host cannot send as one. Public IPv6 has no such check yet: a
+    host on the uplink's link can send as a live /128.
+  - A pool must hold no company host's address, the router's least: the
+    driver refuses an interface at the host's own uplink address or at a
+    gateway of its routes by the uplink, whose /32 would take the host's
+    way to it; any other company host in a pool is out of reach of the
+    host and its machines, a static route's pool being routed nowhere but
+    to the addresses in use, and an address in use to its machine.
   - A NAT network still cannot reach a routed address on the same host:
     its traffic arrives from a transit address, which a group's `network`
     peer trusts as a network endpoint's (`endpoint-services.md`), so letting

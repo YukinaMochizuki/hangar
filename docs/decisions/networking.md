@@ -106,8 +106,9 @@ address.
     the hash of the key and a counter. The link alias holds the uid, and for
     a tap the interface as ensured; listing reads it back from there.
   - **Default deny around the networks**: a
-    network's traffic leaves only as an address of its range, NATed, and only
-    to the internet; nothing reaches a network or the host from one but
+    NAT network's traffic leaves only as an address of its range, NATed,
+    and a routed network's as its interfaces' own addresses, and only by
+    the uplink; nothing reaches a network or the host from one but
     replies. The exceptions are port forwards at the shared IPv4 address
     ("Port forwards", below), network endpoints, which reach one port of a
     machine of another network of the project (`endpoint-services.md`),
@@ -118,20 +119,26 @@ address.
     receiving interface's security groups decide, as they would for the
     same packet from anywhere; a public address is no more trusted from a
     neighbouring network than from anywhere else, and the host is not the
-    one place it cannot be reached from. Private IPv4 between networks
-    stays blocked, the host stays unreachable but for the front door's
+    one place it cannot be reached from. Routed networks reach each other
+    the same way, from a pool address to a pool address; IPv4 between NAT
+    networks, and from a NAT network to a routed one, stays blocked, the
+    host stays unreachable but for the front door's
     ports at its public addresses, which anyone reaches, and a network sends only from its own /128s. Table
-    `ip hangar` in the root namespace has eleven rules, thirteen with a
-    public address set and sixteen with a shared one too, however many
+    `ip hangar` in the root namespace has twelve rules, fourteen with a
+    public address set and seventeen with a shared one too, however many
     networks there are; with routed pools on the node, one more for each
     pool range and four more, a jump and the three rules of the regular
     chain `routed_across` (`routed-networks.md` has what routed networks
     add):
     - prerouting, before conntrack: from `hnv*`, drop a source not routed
       back out of the link it came in on (strict reverse path, `fib saddr .
-      iif oif missing`), so a network sends only as its own transit address;
-      from the uplink, drop a source of 100.64.0.0/10, which a group's
-      `network` peer trusts as a network's (`endpoint-services.md`);
+      iif oif missing`), so a NAT network sends only as its own transit
+      address and a routed one only as its live interfaces' addresses,
+      each routed to its veth; from the uplink, drop a source of
+      100.64.0.0/10, which a group's `network` peer trusts as a network's
+      (`endpoint-services.md`), and a source routed back out of an `hnv*`
+      link (`fib saddr oifname`), a routed interface's address, which a
+      group's peer trusts as that machine's (`routed-networks.md`);
     - postrouting: 100.64.0.0/10 leaving the uplink is SNATed to the
       shared address, TCP and UDP from its ports 32768 to 65535 (two
       rules) and anything else as it is (a third); without one, to the
@@ -189,7 +196,9 @@ address.
     make the gateway answer one; drop anything coming in by a tap's own
     stack, where the bridge passes frames for the 802.1D group addresses,
     past the bridge's hooks; and SNAT the range leaving `hn-up` to the
-    namespace's transit address, which a routed network has not, so three.
+    namespace's transit address, where a routed network SNATs there only
+    what its endpoint table marked (`ct mark & 0x20000000`), so its
+    endpoints' connections are seen from its transit address too.
     The namespace also sets its own strict
     reverse-path filter rather than inherit the host's default, and turns
     IPv6 off on its links. With an IPv6 prefix, IPv6 is turned on for the
