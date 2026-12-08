@@ -611,6 +611,17 @@ type Network interface {
 	RoutedPools(ctx context.Context) ([]RoutedPool, error)
 }
 
+// Uplink is a Network driver that can say which IPv4 address the host
+// itself holds on its uplink, the next hop a company router routes a
+// pool announced by static route to.
+type Uplink interface {
+	// UplinkIPv4 is the host's own IPv4 address on its uplink: the public
+	// address it was given, when the uplink holds it, else the uplink's
+	// first global one; never the shared address nor one no longer
+	// preferred. Invalid for none.
+	UplinkIPv4(ctx context.Context) (netip.Addr, error)
+}
+
 // SharedPortsFrom is the first port a network's TCP and UDP leave the
 // shared address from; Forward.Port is below it, so a port at the shared
 // address is either a machine's connection out or a forward into one,

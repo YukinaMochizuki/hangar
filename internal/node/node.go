@@ -306,6 +306,11 @@ type Agent struct {
 	// endpointTrigger its network endpoints, and routedPoolTrigger its
 	// routed pools.
 	forwardTrigger, endpointTrigger, routedPoolTrigger chan struct{}
+	// reportTrigger has the node reported before its next heartbeat, as
+	// when the host's uplink address changed from uplinkReported, the last
+	// reported.
+	reportTrigger  chan struct{}
+	uplinkReported atomic.Value
 	// machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl,
 	// endpointsCtl, routedPoolsCtl and customImagesCtl are the controllers
 	// Run runs with drivers.
@@ -479,6 +484,7 @@ func New(cfg Config) (*Agent, error) {
 	a.forwardTrigger = make(chan struct{}, 1)
 	a.endpointTrigger = make(chan struct{}, 1)
 	a.routedPoolTrigger = make(chan struct{}, 1)
+	a.reportTrigger = make(chan struct{}, 1)
 	a.diskTrigger = make(chan struct{}, 1)
 	a.captureTrigger = make(chan struct{}, 1)
 	a.wakes = map[string]time.Time{}
@@ -630,6 +636,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.Chan():
+		case <-a.reportTrigger:
 		}
 	}
 }
@@ -670,6 +677,9 @@ func (a *Agent) followHost(ctx context.Context) {
 		notify(a.forwardTrigger)
 		notify(a.endpointTrigger)
 		notify(a.routedPoolTrigger)
+		if had, _ := a.uplinkReported.Load().(string); a.uplinkIPv4(ctx, had) != had {
+			notify(a.reportTrigger)
+		}
 	})
 	go forward(a.cfg.Drivers.Hypervisor.Changes(), func() {})
 	// An image made ready is looked at as soon as it is.
@@ -775,6 +785,8 @@ func (a *Agent) report(ctx context.Context) error {
 	if a.cfg.SharedIPv4.IsValid() {
 		status.SharedIpv4 = a.cfg.SharedIPv4.String()
 	}
+	status.UplinkIpv4 = a.uplinkIPv4(ctx, status.GetUplinkIpv4())
+	a.uplinkReported.Store(status.GetUplinkIpv4())
 	// Uploads take a place to stage them and a converter.
 	status.CustomImageUploads = a.stager != nil
 	status.Placement = placement(a.hardware(n.GetStatus().GetPlacement()), a.cfg.Placement)
@@ -786,6 +798,28 @@ func (a *Agent) report(ctx context.Context) error {
 		Name: a.cfg.Name, Status: status,
 	}))
 	return err
+}
+
+// uplinkIPv4 is the address the host holds on its uplink, as the network
+// driver reads it, empty with a driver that cannot tell; a failed read
+// keeps had, what was last reported.
+func (a *Agent) uplinkIPv4(ctx context.Context, had string) string {
+	if a.cfg.Drivers == nil {
+		return ""
+	}
+	up, ok := a.cfg.Drivers.Network.(driver.Uplink)
+	if !ok {
+		return ""
+	}
+	addr, err := up.UplinkIPv4(ctx)
+	if err != nil {
+		a.cfg.Log.Warn("reading the uplink's address", "error", err)
+		return had
+	}
+	if !addr.IsValid() {
+		return ""
+	}
+	return addr.String()
 }
 
 // Version is the agent's build.

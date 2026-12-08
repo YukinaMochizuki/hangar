@@ -340,7 +340,10 @@ address.
     /64 of `HANGAR_IPV6_ADDR`), IPv6 forwarding and proxy NDP on the uplink
     (it refuses to make a network with a prefix otherwise), nftables in the kernel, `/run/netns` shared with the
     agent's mount namespace, no networkd config matching `hn*` links, and no
-    host firewall dropping forwarded traffic to or from `hnv*`.
+    host firewall dropping forwarded traffic to or from `hnv*`. The agent
+    reports the IPv6 prefix and the shared address it was given, and the
+    IPv4 address the host holds on its uplink as the driver reads it
+    (`NodeStatus.uplink_ipv4`, `routed-networks.md`).
   - **The node serves each network from inside its namespace**
     (`internal/node/netsvc`): the driver opens a service's socket on a
     thread in the namespace, bound to `hn-br` before its address, so of

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	networkv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
@@ -82,6 +83,28 @@ func TestRoutedPoolsReachTheHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.waitPools("the deleted pool gone", office)
+}
+
+// TestTheNodeReportsItsUplinkAddress: the node reports the address its
+// host holds on its uplink, follows it when it changes, and reports none
+// once the host has none.
+func TestTheNodeReportsItsUplinkAddress(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	reported := func(want string) {
+		t.Helper()
+		testutil.Eventually(t, "the node reporting uplink address "+want, func() (bool, string) {
+			n, ok := get[*computev1alpha1.Node](w, registry.Node, apiservertest.Node)
+			return ok && n.GetStatus().GetUplinkIpv4() == want, fmt.Sprint(n.GetStatus().GetUplinkIpv4())
+		})
+	}
+	reported("")
+	w.host.SetUplinkIPv4(netip.MustParseAddr("10.20.0.5"))
+	reported("10.20.0.5")
+	w.host.SetUplinkIPv4(netip.MustParseAddr("10.20.0.6"))
+	reported("10.20.0.6")
+	w.host.SetUplinkIPv4(netip.Addr{})
+	reported("")
 }
 
 // TestARoutedNetworkIsNotNATed: a container on a ROUTED network has the

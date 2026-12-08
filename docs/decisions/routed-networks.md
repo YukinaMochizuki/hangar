@@ -121,7 +121,12 @@ Not taken:
     root namespace for each range, of route protocol 104, by which the
     driver knows its own, so a packet for an address in no use is
     answered with ICMP unreachable rather than looping between the node and
-    the router. One pool is one node; more nodes take a pool each.
+    the router. One pool is one node; more nodes take a pool each. The
+    node reports that address, the router's next hop, as
+    `NodeStatus.uplink_ipv4`: its `--public-ipv4` when its uplink holds
+    it, else the uplink's first global IPv4, never the shared address nor
+    any other no longer preferred; read at each heartbeat and as soon as
+    the network driver sees it change, empty while there is none.
   - **PROXY_ARP**: the ranges are part of the company LAN the nodes'
     uplinks are on, kept out of its DHCP range. A node adds an uplink proxy
     neighbour entry (`ip neigh add proxy`, by netlink) for each live /32 on

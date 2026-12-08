@@ -18,6 +18,27 @@ func (h *Host) SetSharedIPv4(a netip.Addr) {
 	h.sharedIPv4 = a
 }
 
+var _ driver.Uplink = network{}
+
+// SetUplinkIPv4 gives the host the address it holds on its uplink, as
+// UplinkIPv4 reads it, and says so on Changes, as the real driver's watch
+// of the uplink's addresses does; an invalid one takes it away.
+func (h *Host) SetUplinkIPv4(a netip.Addr) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.uplinkIPv4 = a
+	signal(h.netChange)
+}
+
+func (d network) UplinkIPv4(context.Context) (netip.Addr, error) {
+	d.h.mu.Lock()
+	defer d.h.mu.Unlock()
+	if d.h.netErr != nil {
+		return netip.Addr{}, d.h.netErr
+	}
+	return d.h.uplinkIPv4, nil
+}
+
 func (d network) EnsureForwards(_ context.Context, forwards []driver.Forward) error {
 	d.h.mu.Lock()
 	defer d.h.mu.Unlock()
