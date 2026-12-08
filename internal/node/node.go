@@ -302,13 +302,14 @@ type Agent struct {
 	// among them, which netTrigger has checked again.
 	netsvc     *netServices
 	netTrigger chan struct{}
-	// forwardTrigger has the host's port forwards ensured again, and
-	// endpointTrigger its network endpoints.
-	forwardTrigger, endpointTrigger chan struct{}
+	// forwardTrigger has the host's port forwards ensured again,
+	// endpointTrigger its network endpoints, and routedPoolTrigger its
+	// routed pools.
+	forwardTrigger, endpointTrigger, routedPoolTrigger chan struct{}
 	// machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl,
-	// endpointsCtl and customImagesCtl are the controllers Run runs with
-	// drivers.
-	machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl, endpointsCtl, customImagesCtl *controller.Controller
+	// endpointsCtl, routedPoolsCtl and customImagesCtl are the controllers
+	// Run runs with drivers.
+	machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl, endpointsCtl, routedPoolsCtl, customImagesCtl *controller.Controller
 	// sweeps counts the sweeps sweepLoop has finished.
 	sweeps atomic.Int64
 	// cpuRead is how the last read of the host's CPU went; only report
@@ -477,6 +478,7 @@ func New(cfg Config) (*Agent, error) {
 	}
 	a.forwardTrigger = make(chan struct{}, 1)
 	a.endpointTrigger = make(chan struct{}, 1)
+	a.routedPoolTrigger = make(chan struct{}, 1)
 	a.diskTrigger = make(chan struct{}, 1)
 	a.captureTrigger = make(chan struct{}, 1)
 	a.wakes = map[string]time.Time{}
@@ -502,8 +504,8 @@ func New(cfg Config) (*Agent, error) {
 	if cfg.Drivers != nil {
 		a.machinesCtl, a.networksCtl, a.disksCtl = a.machineController(), a.networkController(), a.diskController()
 		a.sharesCtl, a.forwardsCtl, a.endpointsCtl = a.shareController(), a.forwardController(), a.endpointController()
-		a.customImagesCtl = a.customImageController()
-		for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.customImagesCtl} {
+		a.routedPoolsCtl, a.customImagesCtl = a.routedPoolController(), a.customImageController()
+		for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.routedPoolsCtl, a.customImagesCtl} {
 			c.MaxBackoff = cfg.RetryMaxBackoff
 		}
 		a.requeue = a.machinesCtl.Enqueue
@@ -532,7 +534,7 @@ func (a *Agent) Activity() Activity {
 // without drivers it runs none.
 func (a *Agent) ControllerStatus() []controller.Status {
 	var st []controller.Status
-	for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.customImagesCtl} {
+	for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.routedPoolsCtl, a.customImagesCtl} {
 		if c != nil {
 			st = append(st, c.Status())
 		}
@@ -596,6 +598,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		wg.Go(func() { _ = a.sharesCtl.Run(ctx) })
 		wg.Go(func() { _ = a.forwardsCtl.Run(ctx) })
 		wg.Go(func() { _ = a.endpointsCtl.Run(ctx) })
+		wg.Go(func() { _ = a.routedPoolsCtl.Run(ctx) })
 		wg.Go(func() {
 			a.captures.start(ctx, func() { notify(a.captureTrigger) })
 			if a.converts != nil {
@@ -666,6 +669,7 @@ func (a *Agent) followHost(ctx context.Context) {
 		notify(a.netTrigger)
 		notify(a.forwardTrigger)
 		notify(a.endpointTrigger)
+		notify(a.routedPoolTrigger)
 	})
 	go forward(a.cfg.Drivers.Hypervisor.Changes(), func() {})
 	// An image made ready is looked at as soon as it is.

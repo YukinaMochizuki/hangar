@@ -509,7 +509,8 @@ func (a *Agent) interfaces(ctx context.Context, m *computev1alpha1.Machine) ([]d
 			return nil, blocked(computeapi.ReasonNetworkNotReady, fmt.Errorf(
 				"network %s or interface %s has no address yet", nic.GetNetwork(), nic.GetName()))
 		}
-		spec := driver.NetworkSpec{UID: n.GetMetadata().GetUid(), CIDR: cidr, Transit: transit}
+		spec := driver.NetworkSpec{UID: n.GetMetadata().GetUid(), CIDR: cidr, Transit: transit,
+			Routed: n.GetSpec().GetRouting() == networkv1alpha1.NetworkRouting_NETWORK_ROUTING_ROUTED}
 		if err := a.cfg.Drivers.Network.EnsureNetwork(ctx, spec); err != nil {
 			return nil, blocked(computeapi.ReasonNetworkFailed, err)
 		}
