@@ -1511,10 +1511,11 @@ API (`routed-networks.md`).
   means in a line, nodes, tenants as badges, outbound mail as "TCP 25 and
   465 blocked" or "open", created, UID); **What the company network needs**,
   stated as facts of its mode rather than as steps: for a static route a
-  row per range of destination, next hop (the node's uplink address, the
-  `status.shared_ipv4` its Node reports, "not reported" when empty) and
-  node; for proxy ARP the ranges to keep outside DHCP and each node that
-  answers ARP with its uplink address. Then **Allocations**: a pool's
+  row per range of destination, next hop (the node's own address on its
+  uplink, the `status.uplink_ipv4` its Node reports, never its shared
+  IPv4; "uplink address not reported" when empty, rather than a guess)
+  and node; for proxy ARP the ranges to keep outside DHCP and each node
+  that answers ARP with its uplink address, or the same words. Then **Allocations**: a pool's
   status names its ranges alone, so whose each is comes from listing every
   project's networks (`ListNetworks` with no project, which only a platform
   administrator sees whole), those ROUTED from this pool, each row its
@@ -1539,9 +1540,12 @@ API (`routed-networks.md`).
   allocated range the fact stands above the button, "2 networks use this
   pool.", and the button is off, as the API refuses it.
 - **New network offers an Addressing choice** — Private (NAT), chosen
-  first, or Company network (routed) — only while `ListIPv4Pools` answers
-  a pool, which for a project's member is a pool listing one of their
-  tenants (`spec.tenants` cleared). Company network shows the pool (its
+  first, or Company network (routed) — only while a pool the project may
+  draw from is readable: one whose `spec.tenants` includes the project's
+  tenant (a reader below the platform sees, of a pool's list, the tenants
+  they are in), or any pool for whoever holds `network.ipv4pools.apply` at
+  the platform, as the API decides (asked only while a readable pool does
+  not list the tenant). Company network shows the pool (its
   display name, name and free addresses), a size (/29 to /24, a size with
   no free block off) and the range, the pool's first free block of that
   size suggested and editable; a range outside the pool or across another

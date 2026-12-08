@@ -86,9 +86,12 @@ export function useMayReadMonitoring() {
   return { may: q.data?.permissions.includes(monitoringPermission) ?? false, known: q.isSuccess, settled: q.isSuccess || q.isError, error: q.error };
 }
 
-/** Which of the permissions the caller holds at the platform, as useCan answers for a scope. */
-export function usePlatformCan(permissions: string[]) {
-  const q = useQuery(AccountService.method.testPermissions, { scope: platformScope, permissions }, { staleTime: 30_000, retry: false });
+/**
+ * Which of the permissions the caller holds at the platform, as useCan
+ * answers for a scope; nothing is asked while not enabled.
+ */
+export function usePlatformCan(permissions: string[], enabled = true) {
+  const q = useQuery(AccountService.method.testPermissions, enabled ? { scope: platformScope, permissions } : skipToken, { staleTime: 30_000, retry: false });
   const held = new Set(q.data?.permissions ?? []);
   return { can: (p: string) => held.has(p), known: q.isSuccess, settled: q.isSuccess || q.isError, error: q.error };
 }

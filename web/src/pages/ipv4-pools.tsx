@@ -238,11 +238,13 @@ function PoolListBody({ may }: { may: May }) {
   );
 }
 
-/** A node's uplink address as its Node reports it, the address its machines leave as. */
-const uplinkOf = (nodes: NodeView[], name: string) => nodes.find((n) => n.name === name)?.sharedIpv4 || "";
+/** A node's own address on its uplink, as its Node reports it; empty when it does not. */
+const uplinkOf = (nodes: NodeView[], name: string) => nodes.find((n) => n.name === name)?.uplinkIpv4 || "";
+
+const notReported = "uplink address not reported";
 
 function Uplink({ address }: { address: string }) {
-  return address ? <>{address}</> : <span className="font-sans text-subtle">not reported</span>;
+  return address ? <>{address}</> : <span className="font-sans text-subtle">{notReported}</span>;
 }
 
 /** What the company's side needs for a pool to reach its nodes, as facts of its mode. */
@@ -293,7 +295,7 @@ function CompanySideCard({ p, nodes }: { p: IPv4Pool; nodes: ReturnType<typeof u
                 ) : (
                   on.map((n) => (
                     <span key={n} className="block">
-                      {n} <span className="text-subtle">· {uplinkOf(nodes.items, n) || "uplink not reported"}</span>
+                      {n} <span className="text-subtle">· {uplinkOf(nodes.items, n) || <span className="font-sans">{notReported}</span>}</span>
                     </span>
                   ))
                 )}
@@ -743,7 +745,7 @@ function PoolForm({ may, base, onReloaded }: { may: May; base?: IPv4Pool; onRelo
               <Choice key={n.name} role={static1 ? "radio" : "checkbox"} selected={nodes.includes(n.name)} onClick={() => toggleNode(n.name)} label={n.name} className="p-3">
                 <div className="pr-5 font-mono text-[12.5px] font-medium">{n.name}</div>
                 <div className="mt-0.5 text-[12px] text-muted">{[n.host?.region, n.host?.site].filter(Boolean).join(" · ") || "place not reported"}</div>
-                <div className="mt-1.5 font-mono text-[11.5px] text-subtle">{n.sharedIpv4 ? `uplink ${n.sharedIpv4}` : "uplink not reported"}</div>
+                <div className="mt-1.5 font-mono text-[11.5px] text-subtle">{n.uplinkIpv4 ? `uplink ${n.uplinkIpv4}` : <span className="font-sans">{notReported}</span>}</div>
               </Choice>
             ))}
           </div>

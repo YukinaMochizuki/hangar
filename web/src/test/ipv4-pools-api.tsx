@@ -57,8 +57,9 @@ const machine = (project: string, owner: string, ...networks: string[]) =>
     spec: { interfaces: networks.map((network, i) => ({ name: `eth${i}`, network })) },
   });
 
-const node = (name: string, sharedIpv4: string, site: string) =>
-  create(NodeSchema, { metadata: { name }, status: { sharedIpv4, placement: { region: "Taipei", site }, conditions: [{ type: "Ready", status: ConditionStatus.TRUE }] } });
+/** A node with its own address on its uplink, none for ""; its shared IPv4 is never the next hop. */
+const node = (name: string, uplinkIpv4: string, site: string) =>
+  create(NodeSchema, { metadata: { name }, status: { uplinkIpv4, sharedIpv4: "192.0.2.250", placement: { region: "Taipei", site }, conditions: [{ type: "Ready", status: ConditionStatus.TRUE }] } });
 
 export type PoolOverrides = Partial<{
   /** TestPermissions' answer at the platform; unset, the caller holds every permission asked. */

@@ -102,13 +102,24 @@ describe("IPv4PoolDetail", () => {
     await waitFor(() => expect(within(table).getByText("203.0.113.11")).toBeTruthy());
     expect(within(table).getByText("198.51.100.0/24")).toBeTruthy();
     expect(within(table).getByText("node-1")).toBeTruthy();
+    // The node's shared IPv4, where its machines leave, is not where the route goes.
+    expect(within(table).queryByText("192.0.2.250")).toBeNull();
+  });
+
+  it("says a static route's node has not reported its uplink address rather than guess one", async () => {
+    const toNode3 = pools();
+    toNode3[0].spec!.nodes = ["node-3"];
+    show(<IPv4PoolDetail name="corp-tw" />, { listIPv4Pools: () => ({ items: toNode3 }) });
+    const table = (await screen.findByText("Next hop")).closest("table") as HTMLElement;
+    await waitFor(() => expect(within(table).getByText("uplink address not reported")).toBeTruthy());
+    expect(within(table).getByText("node-3")).toBeTruthy();
   });
 
   it("states, for proxy ARP on every node, the range to keep out of DHCP and each node answering ARP", async () => {
     show(<IPv4PoolDetail name="lab-lan" />);
     expect(await screen.findByText("Outside DHCP")).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/node-1/).textContent).toContain("203.0.113.11"));
-    expect(screen.getByText(/node-3/).textContent).toContain("uplink not reported");
+    expect(screen.getByText(/node-3/).textContent).toContain("uplink address not reported");
     expect(screen.getByText("TCP 25 and 465 open")).toBeTruthy();
   });
 

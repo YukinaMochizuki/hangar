@@ -34,13 +34,22 @@ beforeAll(() => {
 beforeEach(() => navigate.mockReset());
 afterEach(cleanup);
 
-/** A pool as a project's member reads it: no tenant list; one /26 held. */
-const pool = () =>
+/**
+ * A pool as a project's member reads it: of its tenants, those they are in
+ * (acme by default, the demo project's); one /26 held.
+ */
+const pool = (name = "corp-tw", tenants = ["acme"]) =>
   create(IPv4PoolSchema, {
-    metadata: { name: "corp-tw" },
-    spec: { displayName: "Taipei office", cidrs: ["198.51.100.0/24"] },
+    metadata: { name },
+    spec: { displayName: "Taipei office", cidrs: ["198.51.100.0/24"], tenants },
     status: { allocated: ["198.51.100.0/26"] },
   });
+
+/** The demo project in tenant acme, its caller a member who may not write pools. */
+const member: Overrides = {
+  listProjects: () => ({ items: [{ metadata: { name: "demo" }, spec: { tenant: "acme" } }] }),
+  permissions: (req) => ({ permissions: req.permissions.filter((p) => p !== "network.ipv4pools.apply") }),
+};
 
 const corp = (): Network =>
   create(NetworkSchema, {
@@ -54,7 +63,7 @@ function show(page: ReactNode, o: Overrides = {}) {
   return api;
 }
 
-const withPool: Overrides = { listIPv4Pools: () => ({ items: [pool()] }) };
+const withPool: Overrides = { ...member, listIPv4Pools: () => ({ items: [pool()] }) };
 const withCorp: Overrides = { ...withPool, listNetworks: () => ({ items: [...networks(), corp()] }), server: { networks: [...networks(), corp()] } };
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -67,6 +76,25 @@ describe("New network", () => {
     await waitFor(() => expect(api.calls).toContain("ListIPv4Pools"));
     expect(screen.queryByRole("radiogroup", { name: "Addressing" })).toBeNull();
     expect(screen.getByText(/Private \(RFC 1918\)/)).toBeTruthy();
+  });
+
+  it("offers only the pools whose tenants include the project's", async () => {
+    const api = show(<CreateNetwork />, { ...member, listIPv4Pools: () => ({ items: [pool("lab-lan", ["lab"]), pool()] }) });
+    fireEvent.click(await screen.findByRole("radio", { name: "Company network (routed)" }));
+    const options = within(screen.getByLabelText("Pool")).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual(["Taipei office (corp-tw) · 192 free"]);
+    cleanup();
+    expect(api.calls).toContain("ListProjects");
+    const other = show(<CreateNetwork />, { ...member, listIPv4Pools: () => ({ items: [pool("lab-lan", ["lab"])] }) });
+    await screen.findByLabelText("Network name");
+    await waitFor(() => expect(other.calls).toEqual(expect.arrayContaining(["ListIPv4Pools", "ListProjects", "TestPermissions"])));
+    expect(screen.queryByRole("radiogroup", { name: "Addressing" })).toBeNull();
+  });
+
+  it("offers every pool to whoever may write pools, whatever its tenants", async () => {
+    show(<CreateNetwork />, { listIPv4Pools: () => ({ items: [pool("lab-lan", ["lab"])] }) });
+    fireEvent.click(await screen.findByRole("radio", { name: "Company network (routed)" }));
+    expect(within(screen.getByLabelText("Pool")).getByRole("option", { name: /lab-lan/ })).toBeTruthy();
   });
 
   it("offers the company network while a pool is readable, Private (NAT) chosen first", async () => {

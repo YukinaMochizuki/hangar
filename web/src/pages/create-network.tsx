@@ -11,12 +11,13 @@ import { useState, type ReactNode } from "react";
 import { Input, Select } from "@/components/form";
 import { Choice, CreateGate, FormManifest, FormPage, FormSection, FormSummary } from "@/components/form-page";
 import { Notice } from "@/components/notice";
-import { firstFree, fmt, insideAny, overlapsAny, parseCidr, poolLabel, poolName, usageOf, usePools } from "@/lib/ipv4-pools";
+import { firstFree, fmt, insideAny, overlapsAny, parseCidr, poolLabel, poolName, poolPerms, usageOf, usePools } from "@/lib/ipv4-pools";
+import { useProjects } from "@/lib/projects";
 import { useProjectName } from "@/components/shell";
 import { checkName } from "@/lib/create";
 import { permission, useCreate } from "@/lib/network-actions";
 import { gatewayOf, nameOf, networkYaml, useNetworks } from "@/lib/network";
-import { useCan } from "@/lib/permissions";
+import { useCan, usePlatformCan } from "@/lib/permissions";
 
 const applyPerm = permission("network", "apply");
 
@@ -43,9 +44,16 @@ function NetworkForm({ crumbs, project }: { crumbs: ReactNode[]; project: string
   const submit = useCreate("network", project);
   const [name, setName] = useState("");
   const [privateCidr, setPrivateCidr] = useState("10.1.0.0/24");
-  // The pools the caller reads: for a project's member, those listing its
-  // tenant; none hides the choice, and the network is private.
-  const pools = usePools().items;
+  // The pools this project may draw from: those whose tenants include its
+  // tenant (a reader sees, of a pool's list, the tenants they are in), or
+  // every pool for whoever may write pools, as the API decides. None hides
+  // the choice, and the network is private.
+  const tenant = useProjects().projects.find((p) => p.metadata?.name === project)?.spec?.tenant ?? "";
+  const readable = usePools().items;
+  const ours = (p: (typeof readable)[number]) => !!tenant && (p.spec?.tenants ?? []).includes(tenant);
+  // The platform is asked only when its answer changes what is offered: a pool not listing the tenant.
+  const anyPool = usePlatformCan([poolPerms.apply], readable.some((p) => !ours(p))).can(poolPerms.apply);
+  const pools = readable.filter((p) => anyPool || ours(p));
   const [routed, setRouted] = useState(false);
   const [chosen, setChosen] = useState("");
   const pool = pools.find((p) => poolName(p) === chosen) ?? pools[0];

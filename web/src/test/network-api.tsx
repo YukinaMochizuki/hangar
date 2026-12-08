@@ -176,6 +176,8 @@ export type Overrides = Partial<{
   listFileShares: () => unknown;
   /** The IPv4 pools the caller reads; none unless set, so every network is private. */
   listIPv4Pools: () => unknown;
+  /** The projects the caller sees, with their tenants; none unless set. */
+  listProjects: () => unknown;
   apply: (req: unknown) => unknown;
   del: (req: unknown) => unknown;
   /** TestPermissions' answer; unset, the caller holds every permission asked. */
@@ -291,7 +293,7 @@ export function networkApi(o: Overrides = {}): NetworkApi {
     r.service(VirtualMachineService, { listVirtualMachines: () => ({ items: [] }) });
     r.service(MachineService, { listMachines: (() => (o.listMachines ? o.listMachines() : { items: [machine] })) as never });
     r.service(ProjectService, {
-      listProjects: () => ({ items: [] }),
+      listProjects: (() => (o.listProjects ? o.listProjects() : { items: [] })) as never,
       getProject: (() => (o.getProject ? o.getProject() : { project: { metadata: { name: "demo" }, status: { limits: { portForwards: 5 }, usage: { portForwards: 4 } } } })) as never,
     });
     r.service(TenantService, { listTenants: () => ({ items: [] }) });
