@@ -122,9 +122,11 @@ address.
     stays blocked, the host stays unreachable but for the front door's
     ports at its public addresses, which anyone reaches, and a network sends only from its own /128s. Table
     `ip hangar` in the root namespace has eleven rules, thirteen with a
-    public address set and sixteen with a shared one too, and two more
-    with any IPv4Pool on the node, however many networks there are
-    (`routed-networks.md` has what routed networks add):
+    public address set and sixteen with a shared one too, however many
+    networks there are; with routed pools on the node, one more for each
+    pool range and four more, a jump and the three rules of the regular
+    chain `routed_across` (`routed-networks.md` has what routed networks
+    add):
     - prerouting, before conntrack: from `hnv*`, drop a source not routed
       back out of the link it came in on (strict reverse path, `fib saddr .
       iif oif missing`), so a network sends only as its own transit address;
@@ -135,18 +137,20 @@ address.
       rules) and anything else as it is (a third); without one, to the
       configured public address (masqueraded if none is set);
     - forward, seven, eight with a shared address: from `hnv*`, drop TCP to
-      ports 25 and 465 but from a pool that allows mail, and what
-      conntrack finds invalid (the abuse protection below); with a pool,
-      from the uplink into `hnv*`, accept a new connection to a pool
-      address, and from `hnv*` into `hnv*`, one between pool addresses,
-      each then judged by the receiving interface's groups; with a shared
+      ports 25 and 465 but from a pool range that allows mail, and what
+      conntrack finds invalid (the abuse protection below); with a shared
       address, from the uplink into
       `hnv*`, accept what the forward table DNATed and marked as a
       forward's (`ct status dnat ct mark & 0x40000000 == 0x40000000`),
       the port forwards' way in; from `hnv*` into `hnv*`, accept what the
       endpoint table marked as a network endpoint's and the NAT log did not
       (`ct mark & 0xa0000000 == 0x20000000`), network endpoints' way
-      across (`endpoint-services.md`); into `hnv*`, drop all but
+      across (`endpoint-services.md`); with routed pools, from the uplink
+      into `hnv*`, accept a new connection to a pool range's address, one
+      rule a range, and from `hnv*` into `hnv*`, jump to `routed_across`,
+      which returns what is not from a pool address, returns what is not
+      to one, and accepts the rest, each then judged by the receiving
+      interface's groups; into `hnv*`, drop all but
       replies, which isolates networks from each other; from
       `hnv*`, drop what leaves by any link but the uplink, so docker
       bridges, VPNs and the like, and the host's DNAT into them, stay out
@@ -309,10 +313,18 @@ address.
     these entries, the namespace would keep sending to the old holder's MAC
     until its cache entry went stale, and the old holder answers for the
     address until its lease is renewed.
-    All of it is derived from the taps' aliases; every proxy entry of the
-    prefix on the uplink and every /128 route by an `hnv*` link is the
-    driver's. The kernel signals no change to proxy entries, so the driver
-    compares them with the taps' addresses every 5 seconds. A link going down takes its
+    A routed network's interfaces' IPv4 addresses are routed the same way,
+    each /32 from the root namespace to its veth via the namespace's
+    transit address, with an uplink proxy ARP entry for those of a pool
+    announced by proxy ARP, and each range of a pool announced by static
+    route has an `unreachable` route of protocol 104 in the root namespace
+    (`routed-networks.md`).
+    All of it is derived from the veths' and taps' aliases; every proxy
+    entry of the prefix or of a routed pool's ranges on the uplink, every
+    /128 and IPv4 /32 route by an `hnv*` link and every IPv4 route of
+    protocol 104 is the driver's. The kernel signals no change to proxy
+    entries, so the driver compares them with the taps' addresses every 5
+    seconds, on every host. A link going down takes its
     routes with it, and the driver's own changes are signalled too; the agent
     ensures again, which changes nothing the second time. A link's carrier,
     and without a prefix its IPv6, are not watched: they change on their own, and an ensure of

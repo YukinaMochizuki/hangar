@@ -118,7 +118,8 @@ Not taken:
 - **How the company network reaches a pool is the pool's `announce`**:
   - **STATIC_ROUTE**: the company router routes the pool's ranges to one
     node's uplink address. That node adds an `unreachable` route in the
-    root namespace for each range, so a packet for an address in no use is
+    root namespace for each range, of route protocol 104, by which the
+    driver knows its own, so a packet for an address in no use is
     answered with ICMP unreachable rather than looping between the node and
     the router. One pool is one node; more nodes take a pool each.
   - **PROXY_ARP**: the ranges are part of the company LAN the nodes'
@@ -130,21 +131,24 @@ Not taken:
 - **On the node**, the agent watches the pools that name it, or name no
   node, and hands their ranges, `announce` and `allow_mail` to the driver.
   The driver keeps no state, so a network's routing is read back from the
-  host, from its veth's link alias:
+  host, from its veth's link alias, and the pools in force from the root
+  table's rules, which stays while it holds any; pools of the same
+  `announce` and `allow_mail` read back as one:
   - A routed network's namespace has no SNAT out of `hn-up` (three rules
     in its `ip hangar` where a NAT network has four); its prerouting rules
     and `inet hangar_limit` stay.
   - In the root namespace each live routed /32 is routed through the
     network's transit address to its `hnv*`, derived from the taps' aliases
     as each /128 is; with PROXY_ARP it also has an uplink proxy entry.
-  - Root `ip hangar` stays bounded by the number of pools, never of
-    networks, the pools' ranges held in an anonymous set: forward accepts a
-    new connection from the uplink into `hnv*` for a pool address, before
-    "only replies into a network", so only live addresses, the only ones
-    routed to a `hnv*`, are let in, and their security groups decide, as
-    for IPv6; forward accepts from `hnv*` into `hnv*` when both source and
-    destination are pool addresses, so routed networks on one host reach
-    each other as their groups allow; the mail rule drops TCP 25 and 465
+  - Root `ip hangar` stays bounded by the pools' ranges, never by
+    networks: forward accepts a new connection from the uplink into `hnv*`
+    for a pool address, one rule a range, before "only replies into a
+    network", so only live addresses, the only ones routed to a `hnv*`,
+    are let in, and their security groups decide, as for IPv6; from
+    `hnv*` into `hnv*` it jumps to the regular chain `routed_across`,
+    which returns what is not from a pool address, returns what is not to
+    one, and accepts the rest, so routed networks on one host reach each
+    other as their groups allow; the mail rules drop TCP 25 and 465
     from `hnv*` unless the source is in a pool that sets `allow_mail`; and
     the NAT log's mark is set only for a source in 100.64.0.0/10, since
     routed traffic is not NATed, as IPv6 is not logged. Postrouting,
@@ -158,7 +162,8 @@ Not taken:
     same kind of gap as a host's machines not reaching a port forward at
     their own host's shared address.
   - The host needs IPv4 forwarding, which it has. PROXY_ARP needs no
-    sysctl for the uplink's proxy entries, which the testbed confirms.
+    sysctl for the uplink's proxy entries: the kernel answers ARP from one
+    with forwarding on, as the testbed's routed test checks.
 - **The rest is unchanged.** DHCP hands out the address and gateway as for
   any network; the resolver forwards to the node's `--dns-upstreams`, which
   a company deployment points at the company's DNS; metadata, bindings and
