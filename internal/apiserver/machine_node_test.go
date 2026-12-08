@@ -326,6 +326,43 @@ func TestNodeMonitorMarksSilentNodes(t *testing.T) {
 	}
 }
 
+// TestANodesAddressesOutliveItsSilence: the uplink and shared IPv4
+// addresses a node reports stay in its status as it reports them, and
+// when the monitor marks it silent.
+func TestANodesAddressesOutliveItsSilence(t *testing.T) {
+	t.Parallel()
+	s, system, clock := monitored(t, "n1")
+	status := &computev1alpha1.NodeStatus{
+		LastHeartbeatTime: timestamppb.New(clock.Now()),
+		Conditions: []*metav1.Condition{{
+			Type: NodeReady, Status: metav1.ConditionStatus_CONDITION_STATUS_TRUE, Reason: "AgentReporting",
+		}},
+		SharedIpv4: "198.51.100.3",
+		UplinkIpv4: "10.20.0.5",
+	}
+	if _, err := s.backend(registry.Node).UpdateStatus(asNode(system, "n1"), resource.Key{Name: "n1"}, status, nil); err != nil {
+		t.Fatal(err)
+	}
+	addresses := func(what string) {
+		t.Helper()
+		o, err := s.backend(registry.Node).Get(system, resource.Key{Name: "n1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := o.(*computev1alpha1.Node).GetStatus()
+		if st.GetUplinkIpv4() != "10.20.0.5" || st.GetSharedIpv4() != "198.51.100.3" {
+			t.Errorf("%s: uplink %q, shared %q; want 10.20.0.5 and 198.51.100.3", what, st.GetUplinkIpv4(), st.GetSharedIpv4())
+		}
+	}
+	addresses("as reported")
+	clock.Advance(s.cfg.NodeGracePeriod + time.Second)
+	checkNodesNow(t, s, system)
+	if c := nodeReady(t, s, system, "n1"); c.GetStatus() != metav1.ConditionStatus_CONDITION_STATUS_UNKNOWN {
+		t.Fatalf("the silent node was not marked: %v", c)
+	}
+	addresses("once marked silent")
+}
+
 // TestNodeMonitorUsesItsOwnClock: an agent whose clock is far off is judged
 // by when its reports arrive, not by the time it writes in them.
 func TestNodeMonitorUsesItsOwnClock(t *testing.T) {

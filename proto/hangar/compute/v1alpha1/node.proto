@@ -60,6 +60,10 @@ message NodeStatus {
   // converter VM and a place to stage them. Uploads are placed only on
   // nodes that do.
   bool custom_image_uploads = 10;
+  // The IPv4 address the host itself holds on its uplink, such as
+  // "10.20.0.5": the next hop a company router routes a STATIC_ROUTE
+  // IPv4Pool to (docs/decisions/routed-networks.md). Empty when unknown.
+  string uplink_ipv4 = 11;
 }
 
 // NodeResources is an amount of compute. Each field is a quantity in
