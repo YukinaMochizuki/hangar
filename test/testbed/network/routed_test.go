@@ -202,3 +202,24 @@ func TestARoutedNetworksEndpointIsSeenFromItsTransit(t *testing.T) {
 		}
 	}
 }
+
+// TestARoutedAddressIsNoGatewayOfTheHosts: an interface of a routed network
+// at the address of a gateway the host routes through by its uplink is
+// refused, as one at the host's own address is.
+func TestARoutedAddressIsNoGatewayOfTheHosts(t *testing.T) {
+	d := newDriver(t, hostnet.Config{Uplink: upstreamLink, PublicIPv4: netip.MustParseAddr(hostAddr)})
+	n := driver.NetworkSpec{UID: "routed-g", CIDR: netip.MustParsePrefix("198.51.100.128/28"),
+		Transit: netip.MustParsePrefix("100.64.0.8/31"), Routed: true}
+	gw := nic("g1", n, 12)
+	run(t, "ip", "route", "add", "192.0.2.0/24", "via", gw.Address.Addr().String(), "dev", upstreamLink)
+	t.Cleanup(func() { _ = exec.Command("ip", "route", "del", "192.0.2.0/24").Run() })
+	if err := d.EnsureNetwork(t.Context(), n); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.EnsureInterface(t.Context(), gw); err == nil || !strings.Contains(err.Error(), "gateway") {
+		t.Errorf("an interface at the gateway %s: %v, want it refused", gw.Address.Addr(), err)
+	}
+	if _, err := d.EnsureInterface(t.Context(), nic("g2", n, 2)); err != nil {
+		t.Errorf("an interface at no gateway: %v", err)
+	}
+}

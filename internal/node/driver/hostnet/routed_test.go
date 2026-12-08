@@ -3,6 +3,7 @@ package hostnet
 import (
 	"bytes"
 	"encoding/binary"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/google/nftables"
 	"github.com/google/nftables/expr"
+	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
 
 	"github.com/YukinaMochizuki/hangar/internal/node/driver"
@@ -364,5 +366,21 @@ func TestARoutedVethReadsBack(t *testing.T) {
 	}
 	if uid, ok := decodeVeth(a); !ok || uid != "n1" {
 		t.Errorf("alias %s reads as network %q %t", a, uid, ok)
+	}
+}
+
+// TestUplinkGateways: the gateways of the routes by the uplink, multipath
+// ones' included, and none of another link's.
+func TestUplinkGateways(t *testing.T) {
+	got := gatewaysBy([]netlink.Route{
+		{LinkIndex: 2, Gw: net.ParseIP("192.0.2.1")},
+		{LinkIndex: 2},
+		{LinkIndex: 3, Gw: net.ParseIP("192.0.2.9")},
+		{MultiPath: []*netlink.NexthopInfo{{LinkIndex: 2, Gw: net.ParseIP("192.0.2.2")}, {LinkIndex: 3, Gw: net.ParseIP("192.0.2.3")}}},
+		{LinkIndex: 2, Gw: net.ParseIP("192.0.2.1"), Table: 100},
+	}, 2)
+	want := []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")}
+	if !slices.Equal(got, want) {
+		t.Errorf("gateways %v, want %v", got, want)
 	}
 }

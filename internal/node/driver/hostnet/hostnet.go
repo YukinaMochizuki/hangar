@@ -787,7 +787,9 @@ func (d *Driver) EnsureInterface(_ context.Context, i driver.Interface) (driver.
 	if !cidr.Contains(i.Address.Addr()) {
 		return driver.Interface{}, fmt.Errorf("machine %s's %s: %s is outside network %s (%s)", i.MachineUID, i.Name, i.Address, i.NetworkUID, cidr)
 	}
-	// A routed address is the uplink's network's, where the host's own is.
+	// A routed address is the uplink's network's, where the host's own is,
+	// and the router the host reaches others through, whose /32 would take
+	// the host's own way to it.
 	if routed, err := d.routedNetworks(); err != nil {
 		return driver.Interface{}, err
 	} else if routed[i.NetworkUID] {
@@ -795,6 +797,13 @@ func (d *Driver) EnsureInterface(_ context.Context, i driver.Interface) (driver.
 			return driver.Interface{}, err
 		} else if held {
 			return driver.Interface{}, fmt.Errorf("machine %s's %s: %s is the host's own address", i.MachineUID, i.Name, i.Address.Addr())
+		}
+		gws, err := d.uplinkGateways()
+		if err != nil {
+			return driver.Interface{}, err
+		}
+		if slices.Contains(gws, i.Address.Addr()) {
+			return driver.Interface{}, fmt.Errorf("machine %s's %s: %s is a gateway of the host's routes by %s", i.MachineUID, i.Name, i.Address.Addr(), d.cfg.Uplink)
 		}
 	}
 	if i.IPv6.IsValid() {

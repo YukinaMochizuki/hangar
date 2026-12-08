@@ -3,7 +3,9 @@ package hostnet
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/netip"
+	"slices"
 
 	"github.com/vishvananda/netlink"
 	"golang.org/x/sys/unix"
@@ -25,6 +27,40 @@ func (d *Driver) UplinkIPv4(context.Context) (netip.Addr, error) {
 		return netip.Addr{}, err
 	}
 	return uplinkIPv4(addrs, d.cfg.PublicIPv4, d.cfg.SharedIPv4), nil
+}
+
+// uplinkGateways are the IPv4 gateways of the host's routes by its uplink,
+// in every table: a routed /32 to one would take the host's own way to it.
+func (d *Driver) uplinkGateways() ([]netip.Addr, error) {
+	up, err := d.root.LinkByName(d.cfg.Uplink)
+	if err != nil {
+		return nil, fmt.Errorf("uplink %s: %w", d.cfg.Uplink, err)
+	}
+	routes, err := dumped(func() ([]netlink.Route, error) {
+		return d.root.RouteListFiltered(unix.AF_INET, &netlink.Route{Table: unix.RT_TABLE_UNSPEC}, netlink.RT_FILTER_TABLE)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gatewaysBy(routes, up.Attrs().Index), nil
+}
+
+// gatewaysBy are the gateways of routes by link index, multipath routes'
+// included.
+func gatewaysBy(routes []netlink.Route, index int) []netip.Addr {
+	var out []netip.Addr
+	add := func(link int, gw net.IP) {
+		if a, ok := netip.AddrFromSlice(gw); ok && link == index && !slices.Contains(out, a.Unmap()) {
+			out = append(out, a.Unmap())
+		}
+	}
+	for _, r := range routes {
+		add(r.LinkIndex, r.Gw)
+		for _, h := range r.MultiPath {
+			add(h.LinkIndex, h.Gw)
+		}
+	}
+	return out
 }
 
 // uplinkIPv4 picks the host's own address of the uplink's addrs: public
