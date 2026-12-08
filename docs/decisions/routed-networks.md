@@ -40,7 +40,10 @@ Not taken:
   (`NETWORK_ROUTING_NAT`, `NETWORK_ROUTING_ROUTED`; unset is NAT, so every
   network made before is unchanged). A ROUTED network names the
   `IPv4Pool` its range is drawn from in `spec.ipv4_pool`, which only a
-  ROUTED network sets. Both are immutable, as `spec.ipv4_cidr` is. The
+  ROUTED network sets. Both are immutable, as `spec.ipv4_cidr` is; NAT
+  and unset count as one routing there, so an older network applied again
+  with `NETWORK_ROUTING_NAT`, or a NAT one with routing left out, is
+  accepted, stored as applied. The
   `default` network is always NAT.
 - **A routed network's range is its pool's.** It is a range of /16 to /29
   inside one of the pool's `spec.cidrs`, private or not, and overlaps no
@@ -78,8 +81,14 @@ Not taken:
   routed network's range outside the pool, or deleting a pool any routed
   network draws from, being deleted or not, is refused, naming the
   project/network of each, as a network with machines on it cannot be
-  deleted. To shrink a pool, delete those networks first. Taking a tenant
-  off `tenants` leaves its networks as they are; it only makes no more.
+  deleted. To shrink a pool, delete those networks first. Likewise its
+  `nodes` may not leave out the node of a placed machine, live or being
+  deleted, with an interface on one of its routed networks, as naming
+  nodes where it named none, or moving a STATIC_ROUTE pool to another
+  node, would: the refusal names each machine (project/kind/name) and its
+  node, and the machine goes first, since a machine never moves. Taking a
+  tenant off `tenants` leaves its networks as they are; it only makes no
+  more.
 - **Who may make a routed network is the pool's to say.** `tenant.owner`
   holds every permission in its tenant, so a permission of its own at the
   tenant would stop no one. Instead, whoever may apply networks in a
@@ -87,16 +96,23 @@ Not taken:
   and `platform.root` from any pool; an empty list lets only
   `platform.root`. Anyone else is refused with PermissionDenied naming the
   pool, whether or not it exists. No plan limits routed addresses for now.
-- **Pool and network checks hold one lock.** Every apply and delete of a
-  pool, and every apply of a ROUTED network, holds the apiserver's
-  `ipv4Pools` lock from its checks to its write, so no two routed networks
-  take one range, none is made from a pool being deleted, and no pool
-  shrinks from under one being made.
+- **Pool, network and machine checks hold one lock.** Every apply and
+  delete of a pool, every apply of a ROUTED network and of a placed
+  machine, and every project move hold the apiserver's `ipv4Pools` lock
+  from their checks to their write, so no two routed networks take one
+  range, none is made from a pool being deleted, no pool shrinks from
+  under one being made, and no pool leaves out a node as a machine of its
+  networks is placed or lands there.
 - **Routed machines run on the pool's nodes.** A machine with any
   interface on a routed network is placed only on a node every such
   network's pool names; a PROXY_ARP pool naming none leaves every node.
   With no fit its `MachineScheduled` condition is False and says which pool
-  and which nodes.
+  and which nodes. A machine already placed never moves, so admission
+  refuses it an interface on a routed network whose pool leaves out its
+  node, naming the pool and the node: its Container or VirtualMachine
+  reports `MachineRefused`, as for a disk on another node
+  (`container-volumes.md`). A project move refuses a placed machine whose
+  interfaces would land on such a network of the target project.
 - **How the company network reaches a pool is the pool's `announce`**:
   - **STATIC_ROUTE**: the company router routes the pool's ranges to one
     node's uplink address. That node adds an `unreachable` route in the
