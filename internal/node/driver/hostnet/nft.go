@@ -233,8 +233,10 @@ func rootChains(uplink string, public, shared netip.Addr, pools []driver.RoutedP
 }
 
 // nsChains is a network namespace's table: only its range let in from the
-// bridge, before conntrack sees it, and, unless the network is routed, the
-// range SNATed to its end of the transit link.
+// bridge, before conntrack sees it, and the range SNATed to its end of the
+// transit link; on a routed network only what its endpoint table marked
+// is, so a service sees an endpoint's connection come from the network's
+// transit address, whatever the network (docs/decisions/endpoint-services.md).
 func nsChains(cidr netip.Prefix, nsTransit netip.Addr, routed bool) []chainSpec {
 	chains := []chainSpec{{
 		name: "prerouting", typ: nftables.ChainTypeFilter, hook: *nftables.ChainHookPrerouting, prio: *nftables.ChainPriorityRaw,
@@ -258,7 +260,18 @@ func nsChains(cidr netip.Prefix, nsTransit netip.Addr, routed bool) []chainSpec 
 		}},
 	}}
 	if routed {
-		return chains
+		return append(chains, chainSpec{
+			name: "postrouting", typ: nftables.ChainTypeNAT, hook: *nftables.ChainHookPostrouting, prio: *nftables.ChainPriorityNATSource,
+			rules: []ruleSpec{{
+				says: fmt.Sprintf("what an endpoint marked %#x out of %s as %s", endpointMark, nsUplink, nsTransit),
+				exprs: slices.Concat(matchIfname(expr.MetaKeyOIFNAME, nsUplink), []expr.Any{
+					&expr.Ct{Register: 1, Key: expr.CtKeyMARK},
+					&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4,
+						Mask: binaryutil.NativeEndian.PutUint32(endpointMark), Xor: make([]byte, 4)},
+					&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: binaryutil.NativeEndian.PutUint32(endpointMark)},
+				}, snat(nsTransit)),
+			}},
+		})
 	}
 	return append(chains, chainSpec{
 		name: "postrouting", typ: nftables.ChainTypeNAT, hook: *nftables.ChainHookPostrouting, prio: *nftables.ChainPriorityNATSource,

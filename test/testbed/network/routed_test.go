@@ -151,3 +151,54 @@ func TestRoutedNetworksReachTheCompanyNetwork(t *testing.T) {
 		t.Errorf("with no pools the host still has unreachable routes %v and proxy entries %v", r.Unreachable, r.ProxyARP)
 	}
 }
+
+// routedNet is a routed network of the static pool of the tests below.
+var routedNet = driver.NetworkSpec{UID: "routed-r", CIDR: netip.MustParsePrefix("203.0.113.0/28"),
+	Transit: netip.MustParsePrefix("100.64.0.6/31"), Routed: true}
+
+// routedDriver is a driver with routedNet's pool routed to the host by the
+// upstream.
+func routedDriver(t *testing.T) *hostnet.Driver {
+	t.Helper()
+	pool := netip.MustParsePrefix("203.0.113.0/27")
+	run(t, "ip", "-n", upstreamNS, "route", "add", pool.String(), "via", hostAddr)
+	t.Cleanup(func() { _ = exec.Command("ip", "-n", upstreamNS, "route", "del", pool.String()).Run() })
+	d := newDriver(t, hostnet.Config{Uplink: upstreamLink, PublicIPv4: netip.MustParseAddr(hostAddr)})
+	if err := d.EnsureRoutedPools(t.Context(), []driver.RoutedPool{{Prefixes: []netip.Prefix{pool}, Announce: driver.StaticRoute}}); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// TestARoutedNetworksEndpointIsSeenFromItsTransit: a guest of a routed
+// network reaches another network's guest through an endpoint, over TCP and
+// UDP, seen from its network's transit address as from a NAT network's, and
+// its open flows outlive the same endpoints ensured again.
+func TestARoutedNetworksEndpointIsSeenFromItsTransit(t *testing.T) {
+	d := routedDriver(t)
+	made := ensure(t, d, []driver.NetworkSpec{netA, routedNet}, nic("a1", netA, 2), nic("r1", routedNet, 2))
+	a1, r1 := newGuest(t, made[0]), newGuest(t, made[1])
+	whoServer(t, a1, "a1", "tcp/22", "udp/53")
+	es := []driver.Endpoint{endpointTo(routedNet, driver.TCP, "203.0.113.7", a1, 22, 1024), endpointTo(routedNet, driver.UDP, "203.0.113.7", a1, 53, 1025)}
+	ensureEndpoints(t, d, es...)
+	ep := netip.MustParseAddr("203.0.113.7")
+	for _, proto := range []string{"tcp", "udp"} {
+		port := map[string]uint16{"tcp": 22, "udp": 53}[proto]
+		label, seen, ok := fromGuest(r1, proto, ep, port)
+		if !ok || label != "a1" || seen.Addr() != nsTransit(routedNet) {
+			t.Errorf("%s %s:%d from r1: answered %t by %q seeing %s, want a1 seeing %s", proto, ep, port, ok, label, seen, nsTransit(routedNet))
+		}
+	}
+	tcp, udp := holdGuestClient(t, r1, "tcp", ep, 22), holdGuestClient(t, r1, "udp", ep, 53)
+	for _, c := range []*heldClient{tcp, udp} {
+		if got := c.ask(); got != "a1" {
+			t.Fatalf("%s answered by %q, want a1", c.what, got)
+		}
+	}
+	ensureEndpoints(t, d, es...)
+	for _, c := range []*heldClient{tcp, udp} {
+		if got := c.ask(); got != "a1" {
+			t.Errorf("%s answered by %q after the same endpoints were ensured again, want a1", c.what, got)
+		}
+	}
+}

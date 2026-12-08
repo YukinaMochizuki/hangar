@@ -212,19 +212,96 @@ func TestRoutedRootRulesAreBounded(t *testing.T) {
 	}
 }
 
-// TestARoutedNamespaceDoesNotNAT: a routed network's namespace has the same
-// filter as a NAT network's, and no NAT.
-func TestARoutedNamespaceDoesNotNAT(t *testing.T) {
+// snatOut runs a packet from saddr leaving by oif, on a connection marked
+// mark, through the postrouting chain of chains, and says what source it
+// is NATed to, if any.
+func snatOut(t *testing.T, chains []chainSpec, oif, saddr string, mark uint32) (netip.Addr, bool) {
+	t.Helper()
+	i := slices.IndexFunc(chains, func(c chainSpec) bool { return c.name == "postrouting" })
+	if i < 0 {
+		return netip.Addr{}, false
+	}
+rules:
+	for _, r := range chains[i].rules {
+		var reg []byte
+		regs := map[uint32][]byte{}
+		for _, e := range r.exprs {
+			switch e := e.(type) {
+			case *expr.Meta:
+				if e.Key != expr.MetaKeyOIFNAME {
+					t.Fatalf("%q: meta %v", r.says, e.Key)
+				}
+				reg = make([]byte, unix.IFNAMSIZ)
+				copy(reg, oif)
+			case *expr.Ct:
+				if e.Key != expr.CtKeyMARK || e.SourceRegister {
+					t.Fatalf("%q: ct %v", r.says, e.Key)
+				}
+				reg = binary.NativeEndian.AppendUint32(nil, mark)
+			case *expr.Payload:
+				if e.Offset != 12 {
+					t.Fatalf("%q: payload %+v", r.says, e)
+				}
+				reg = netip.MustParseAddr(saddr).AsSlice()
+			case *expr.Bitwise:
+				out := make([]byte, len(reg))
+				for i := range reg {
+					out[i] = reg[i]&e.Mask[i] ^ e.Xor[i]
+				}
+				reg = out
+			case *expr.Cmp:
+				if eq := bytes.Equal(reg[:len(e.Data)], e.Data); (e.Op == expr.CmpOpEq) != eq {
+					continue rules
+				}
+			case *expr.Immediate:
+				regs[e.Register] = e.Data
+			case *expr.NAT:
+				a, _ := netip.AddrFromSlice(regs[e.RegAddrMin])
+				return a, e.Type == expr.NATTypeSourceNAT
+			default:
+				t.Fatalf("%q: expression %T", r.says, e)
+			}
+		}
+	}
+	return netip.Addr{}, false
+}
+
+// TestARoutedNamespaceNATsOnlyEndpoints: a routed network's namespace has
+// the same filter as a NAT network's, and NATs to its transit address only
+// what its endpoint table marked, so a service sees an endpoint's
+// connection from a routed network as from a NAT one; what else leaves it
+// keeps the machine's address.
+func TestARoutedNamespaceNATsOnlyEndpoints(t *testing.T) {
 	cidr, transit := netip.MustParsePrefix("203.0.113.0/28"), netip.MustParseAddr("100.64.0.1")
 	routed, nat := nsChains(cidr, transit, true), nsChains(cidr, transit, false)
-	if len(routed) != 1 || routed[0].name != "prerouting" {
-		t.Fatalf("a routed namespace has chains %v, want prerouting alone", routed)
+	if !slices.Equal(comments(t, routed[:1]), comments(t, nat[:1])) {
+		t.Errorf("a routed namespace filters %q, a NAT one %q", comments(t, routed[:1]), comments(t, nat[:1]))
 	}
-	if !slices.Equal(comments(t, routed), comments(t, nat[:1])) {
-		t.Errorf("a routed namespace filters %q, a NAT one %q", comments(t, routed), comments(t, nat[:1]))
+	if n := len(comments(t, routed)); n != 4 {
+		t.Errorf("%d rules in a routed namespace, want 4", n)
 	}
-	if !natsSource(nat) || natsSource(routed) {
-		t.Errorf("SNAT: NAT network %t, routed %t", natsSource(nat), natsSource(routed))
+	for _, c := range []struct {
+		what     string
+		chains   []chainSpec
+		oif      string
+		mark     uint32
+		natsToIt bool
+	}{
+		{"a routed network's own connection", routed, nsUplink, 0, false},
+		{"a routed network's connection with the forwards' mark", routed, nsUplink, forwardMark, false},
+		{"a routed network's endpoint connection", routed, nsUplink, endpointMark, true},
+		{"a routed network's endpoint connection to the bridge", routed, nsBridge, endpointMark, false},
+		{"a NAT network's own connection", nat, nsUplink, 0, true},
+		{"a NAT network's endpoint connection", nat, nsUplink, endpointMark, true},
+	} {
+		to, ok := snatOut(t, c.chains, c.oif, "203.0.113.2", c.mark)
+		if ok != c.natsToIt || (ok && to != transit) {
+			t.Errorf("%s: NATed %t to %s, want %t to %s", c.what, ok, to, c.natsToIt, transit)
+		}
+	}
+	// Another transit address is another rule, so the table is written again.
+	if slices.Equal(comments(t, routed), comments(t, nsChains(cidr, netip.MustParseAddr("100.64.0.3"), true))) {
+		t.Error("routed namespace rules for two transit addresses share every comment")
 	}
 }
 

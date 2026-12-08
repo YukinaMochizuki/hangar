@@ -76,7 +76,7 @@ func wipe(t *testing.T) {
 // routing reads how the host routes the routed networks' IPv4: the /32
 // routes into networks, by the network whose transit link they go by; the
 // uplink's IPv4 proxy entries; the unreachable routes; and whether each
-// network's namespace SNATs.
+// network's namespace SNATs its range.
 func routing(t *testing.T, d *hostnet.Driver) drivertest.Routing {
 	t.Helper()
 	nets, err := d.Networks(t.Context())
@@ -123,9 +123,11 @@ func routing(t *testing.T, d *hostnet.Driver) drivertest.Routing {
 	}
 	slices.SortFunc(r.ProxyARP, netip.Addr.Compare)
 	slices.SortFunc(r.Unreachable, func(a, b netip.Prefix) int { return a.Addr().Compare(b.Addr()) })
+	// A routed namespace NATs what its endpoints marked, never its range.
+	natsRange := regexp.MustCompile(`ip saddr [0-9./]+ oifname "hn-up" snat`)
 	for _, n := range nets {
 		out := run(t, "ip", "netns", "exec", hostnet.NamespaceOf(n.UID), "nft", "list", "table", "ip", hostnet.Table)
-		r.SNAT[n.UID] = strings.Contains(out, "snat")
+		r.SNAT[n.UID] = natsRange.MatchString(out)
 	}
 	return r
 }
