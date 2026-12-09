@@ -115,6 +115,7 @@ func sweep() {
 		for _, n := range nets {
 			_ = d.DeleteNetwork(ctx, n.UID)
 		}
+		_ = d.EnsureRoutedPools(ctx, nil)
 		_ = d.Close()
 	}
 	names, _ := os.ReadDir("/run/netns")

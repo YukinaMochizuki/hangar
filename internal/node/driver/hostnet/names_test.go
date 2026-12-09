@@ -169,19 +169,19 @@ func comments(t *testing.T, chains []chainSpec) []string {
 }
 
 func TestChains(t *testing.T) {
-	masq := comments(t, rootChains("eth0", netip.Addr{}, netip.Addr{}))
-	if len(masq) != 11 {
-		t.Fatalf("%d root rules, want 11: %q", len(masq), masq)
+	masq := comments(t, rootChains("eth0", netip.Addr{}, netip.Addr{}, nil))
+	if len(masq) != 12 {
+		t.Fatalf("%d root rules, want 12: %q", len(masq), masq)
 	}
 	// docs/decisions/networking.md counts them: two more for the front door
 	// at a public address, and three more again with a shared one, for its
 	// two more NAT rules and the way in for port forwards.
 	public, shared := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2")
-	if n := len(comments(t, rootChains("eth0", public, netip.Addr{}))); n != 13 {
-		t.Errorf("%d root rules with a public address, want 13", n)
+	if n := len(comments(t, rootChains("eth0", public, netip.Addr{}, nil))); n != 14 {
+		t.Errorf("%d root rules with a public address, want 14", n)
 	}
-	if n := len(comments(t, rootChains("eth0", public, shared))); n != 16 {
-		t.Errorf("%d root rules with a shared address, want 16", n)
+	if n := len(comments(t, rootChains("eth0", public, shared, nil))); n != 17 {
+		t.Errorf("%d root rules with a shared address, want 17", n)
 	}
 	if n := len(comments(t, rootChains6("eth0", netip.MustParsePrefix("2001:db8:0:1::/64"), netip.Addr{}))); n != 10 {
 		t.Errorf("%d root IPv6 rules, want 10", n)
@@ -189,18 +189,18 @@ func TestChains(t *testing.T) {
 	// A change of parameters must change a comment, or tableIs would take
 	// the old rules for the new.
 	for _, other := range [][]string{
-		comments(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), netip.Addr{})),
-		comments(t, rootChains("eth1", netip.Addr{}, netip.Addr{})),
-		comments(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2"))),
-		comments(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.3"))),
+		comments(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), netip.Addr{}, nil)),
+		comments(t, rootChains("eth1", netip.Addr{}, netip.Addr{}, nil)),
+		comments(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2"), nil)),
+		comments(t, rootChains("eth0", netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.3"), nil)),
 	} {
 		if !slices.ContainsFunc(other, func(c string) bool { return !slices.Contains(masq, c) }) {
 			t.Errorf("root rules for other parameters share every comment: %q", other)
 		}
 	}
-	a := comments(t, nsChains(netip.MustParsePrefix("10.0.0.0/24"), netip.MustParseAddr("100.64.0.1")))
-	b := comments(t, nsChains(netip.MustParsePrefix("10.0.0.0/16"), netip.MustParseAddr("100.64.0.1")))
-	c := comments(t, nsChains(netip.MustParsePrefix("10.0.0.0/24"), netip.MustParseAddr("100.64.0.3")))
+	a := comments(t, nsChains(netip.MustParsePrefix("10.0.0.0/24"), netip.MustParseAddr("100.64.0.1"), false))
+	b := comments(t, nsChains(netip.MustParsePrefix("10.0.0.0/16"), netip.MustParseAddr("100.64.0.1"), false))
+	c := comments(t, nsChains(netip.MustParsePrefix("10.0.0.0/24"), netip.MustParseAddr("100.64.0.3"), false))
 	// The first and third rules, letting DHCP in and nothing in by a tap,
 	// have no parameters.
 	if len(a) != 4 || a[1] == b[1] || a[3] == b[3] || a[3] == c[3] {
@@ -208,7 +208,7 @@ func TestChains(t *testing.T) {
 	}
 	// What a comment says is not all: the same words over other
 	// expressions are another comment.
-	r := rootChains("eth0", netip.Addr{}, netip.Addr{})[0].rules[0]
+	r := rootChains("eth0", netip.Addr{}, netip.Addr{}, nil)[0].rules[0]
 	before, _ := r.comment()
 	r.exprs = r.exprs[:len(r.exprs)-1]
 	if after, _ := r.comment(); after == before {
@@ -267,7 +267,7 @@ func TestTheFrontDoorIsTheHostsOnlyWayIn(t *testing.T) {
 		addr   netip.Addr
 		before int
 	}{
-		{"IPv4", rootChains("eth0", v4, netip.Addr{}), v4, 0},
+		{"IPv4", rootChains("eth0", v4, netip.Addr{}, nil), v4, 0},
 		{"IPv6", rootChains6("eth0", prefix, v6), v6, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -296,7 +296,7 @@ func TestTheFrontDoorIsTheHostsOnlyWayIn(t *testing.T) {
 		})
 	}
 	// Without the host's addresses, a network reaches nothing of it.
-	if n := len(inputOf(t, rootChains("eth0", netip.Addr{}, netip.Addr{})).rules); n != 1 {
+	if n := len(inputOf(t, rootChains("eth0", netip.Addr{}, netip.Addr{}, nil)).rules); n != 1 {
 		t.Errorf("IPv4 without a public address: %d input rules, want the drop alone", n)
 	}
 	if n := len(inputOf(t, rootChains6("eth0", prefix, netip.Addr{})).rules); n != 3 {

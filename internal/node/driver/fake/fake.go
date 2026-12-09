@@ -186,16 +186,20 @@ type Host struct {
 	// invalid for none. packetConns are every packet socket handed out.
 	ipv6Prefix  netip.Prefix
 	packetConns []*packetConn
-	// sharedIPv4 is the host's shared address, invalid for none; forwards
-	// are those in force, by protocol and port, which forwardWrites counts
-	// the changes of.
+	// sharedIPv4 is the host's shared address, invalid for none, and
+	// uplinkIPv4 its own on its uplink; forwards are those in force, by
+	// protocol and port, which forwardWrites counts the changes of.
 	sharedIPv4    netip.Addr
+	uplinkIPv4    netip.Addr
 	forwards      []driver.Forward
 	forwardWrites int
 	// endpoints are the network endpoints in force, in SortEndpoints'
 	// order, which endpointWrites counts the changes of.
 	endpoints      []driver.Endpoint
 	endpointWrites int
+	// routedPools are the routed pools in force, as NormalRoutedPools puts
+	// them.
+	routedPools []driver.RoutedPool
 	// natFollowers are the FollowNATs under way; natPort the last public
 	// port handed out.
 	natFollowers map[*natFollower]bool

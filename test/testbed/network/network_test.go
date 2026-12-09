@@ -20,6 +20,7 @@ import (
 
 	"github.com/vishvananda/netlink"
 	"github.com/vishvananda/netns"
+	"golang.org/x/sys/unix"
 
 	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/drivertest"
@@ -43,6 +44,7 @@ func newDriver(t *testing.T, cfg hostnet.Config) *hostnet.Driver {
 		for _, n := range nets {
 			_ = d.DeleteNetwork(context.Background(), n.UID)
 		}
+		_ = d.EnsureRoutedPools(context.Background(), nil)
 		_ = d.Close()
 		wipe(t)
 	})
@@ -65,6 +67,69 @@ func wipe(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The root table outlives the networks while it holds routed pools.
+	if err := d.EnsureRoutedPools(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// routing reads how the host routes the routed networks' IPv4: the /32
+// routes into networks, by the network whose transit link they go by; the
+// uplink's IPv4 proxy entries; the unreachable routes; and whether each
+// network's namespace SNATs its range.
+func routing(t *testing.T, d *hostnet.Driver) drivertest.Routing {
+	t.Helper()
+	nets, err := d.Networks(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := drivertest.Routing{Routes: map[netip.Addr]string{}, SNAT: map[string]bool{}}
+	routes, err := netlink.RouteListFiltered(netlink.FAMILY_V4, &netlink.Route{Table: unix.RT_TABLE_MAIN}, netlink.RT_FILTER_TABLE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rt := range routes {
+		if rt.Dst == nil {
+			continue
+		}
+		dst, _ := netip.AddrFromSlice(rt.Dst.IP)
+		ones, _ := rt.Dst.Mask.Size()
+		if rt.Type == unix.RTN_UNREACHABLE {
+			r.Unreachable = append(r.Unreachable, netip.PrefixFrom(dst.Unmap(), ones))
+			continue
+		}
+		l, err := netlink.LinkByIndex(rt.LinkIndex)
+		if err != nil || ones != 32 || !strings.HasPrefix(l.Attrs().Name, hostnet.Prefix+"v") {
+			continue
+		}
+		gw, _ := netip.AddrFromSlice(rt.Gw)
+		for _, n := range nets {
+			if n.Transit.Contains(gw.Unmap()) {
+				r.Routes[dst.Unmap()] = n.UID
+			}
+		}
+	}
+	up, err := netlink.LinkByName(upstreamLink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxies, err := netlink.NeighProxyList(up.Attrs().Index, netlink.FAMILY_V4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range proxies {
+		a, _ := netip.AddrFromSlice(p.IP)
+		r.ProxyARP = append(r.ProxyARP, a.Unmap())
+	}
+	slices.SortFunc(r.ProxyARP, netip.Addr.Compare)
+	slices.SortFunc(r.Unreachable, func(a, b netip.Prefix) int { return a.Addr().Compare(b.Addr()) })
+	// A routed namespace NATs what its endpoints marked, never its range.
+	natsRange := regexp.MustCompile(`ip saddr [0-9./]+ oifname "hn-up" snat`)
+	for _, n := range nets {
+		out := run(t, "ip", "netns", "exec", hostnet.NamespaceOf(n.UID), "nft", "list", "table", "ip", hostnet.Table)
+		r.SNAT[n.UID] = natsRange.MatchString(out)
+	}
+	return r
 }
 
 // TestConformance runs the suite's network parts, on a host with a shared
@@ -83,9 +148,11 @@ func TestConformance(t *testing.T) {
 			return g
 		}
 		holdSharedAddr(t)
+		d := newDriver(t, hostnet.Config{Uplink: upstreamLink, SharedIPv4: netip.MustParseAddr(sharedAddr)})
 		return drivertest.Host{
 			SharedIPv4: netip.MustParseAddr(sharedAddr),
-			Network:    newDriver(t, hostnet.Config{Uplink: upstreamLink, SharedIPv4: netip.MustParseAddr(sharedAddr)}),
+			Network:    d,
+			Routing:    func(t *testing.T) drivertest.Routing { return routing(t, d) },
 			ServeGuest: func(t *testing.T, nic driver.Interface, ports ...uint16) {
 				ints := make([]int, len(ports))
 				for i, p := range ports {
@@ -889,6 +956,19 @@ func TestLeavesOthersAndNothing(t *testing.T) {
 	// Of another type than the driver's veths, under their prefix.
 	const prefixed = "hnvpn0"
 	t.Cleanup(func() { _ = exec.Command("ip", "link", "del", prefixed).Run() })
+	// The decoys go with the test: the masquerade of 100.64.0.0/10 would
+	// otherwise NAT what later tests send between networks.
+	t.Cleanup(func() {
+		for _, args := range [][]string{
+			{"nft", "delete", "table", "ip", decoyPrefix},
+			{"nft", "delete", "table", "inet", decoyPrefix},
+			{"ip", "link", "del", decoyPrefix + "0"},
+			{"ip", "link", "del", decoyPrefix + "1"},
+			{"ip", "netns", "del", decoyPrefix},
+		} {
+			_ = exec.Command(args[0], args[1:]...).Run()
+		}
+	})
 	for _, args := range [][]string{
 		{"ip", "link", "add", prefixed, "type", "dummy"},
 		{"ip", "netns", "add", decoyPrefix},

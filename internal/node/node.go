@@ -302,13 +302,19 @@ type Agent struct {
 	// among them, which netTrigger has checked again.
 	netsvc     *netServices
 	netTrigger chan struct{}
-	// forwardTrigger has the host's port forwards ensured again, and
-	// endpointTrigger its network endpoints.
-	forwardTrigger, endpointTrigger chan struct{}
+	// forwardTrigger has the host's port forwards ensured again,
+	// endpointTrigger its network endpoints, and routedPoolTrigger its
+	// routed pools.
+	forwardTrigger, endpointTrigger, routedPoolTrigger chan struct{}
+	// reportTrigger has the node reported before its next heartbeat, as
+	// when the host's uplink address changed from uplinkReported, the last
+	// reported.
+	reportTrigger  chan struct{}
+	uplinkReported atomic.Value
 	// machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl,
-	// endpointsCtl and customImagesCtl are the controllers Run runs with
-	// drivers.
-	machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl, endpointsCtl, customImagesCtl *controller.Controller
+	// endpointsCtl, routedPoolsCtl and customImagesCtl are the controllers
+	// Run runs with drivers.
+	machinesCtl, networksCtl, disksCtl, sharesCtl, forwardsCtl, endpointsCtl, routedPoolsCtl, customImagesCtl *controller.Controller
 	// sweeps counts the sweeps sweepLoop has finished.
 	sweeps atomic.Int64
 	// cpuRead is how the last read of the host's CPU went; only report
@@ -477,6 +483,8 @@ func New(cfg Config) (*Agent, error) {
 	}
 	a.forwardTrigger = make(chan struct{}, 1)
 	a.endpointTrigger = make(chan struct{}, 1)
+	a.routedPoolTrigger = make(chan struct{}, 1)
+	a.reportTrigger = make(chan struct{}, 1)
 	a.diskTrigger = make(chan struct{}, 1)
 	a.captureTrigger = make(chan struct{}, 1)
 	a.wakes = map[string]time.Time{}
@@ -502,8 +510,8 @@ func New(cfg Config) (*Agent, error) {
 	if cfg.Drivers != nil {
 		a.machinesCtl, a.networksCtl, a.disksCtl = a.machineController(), a.networkController(), a.diskController()
 		a.sharesCtl, a.forwardsCtl, a.endpointsCtl = a.shareController(), a.forwardController(), a.endpointController()
-		a.customImagesCtl = a.customImageController()
-		for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.customImagesCtl} {
+		a.routedPoolsCtl, a.customImagesCtl = a.routedPoolController(), a.customImageController()
+		for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.routedPoolsCtl, a.customImagesCtl} {
 			c.MaxBackoff = cfg.RetryMaxBackoff
 		}
 		a.requeue = a.machinesCtl.Enqueue
@@ -532,7 +540,7 @@ func (a *Agent) Activity() Activity {
 // without drivers it runs none.
 func (a *Agent) ControllerStatus() []controller.Status {
 	var st []controller.Status
-	for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.customImagesCtl} {
+	for _, c := range []*controller.Controller{a.machinesCtl, a.networksCtl, a.disksCtl, a.sharesCtl, a.forwardsCtl, a.endpointsCtl, a.routedPoolsCtl, a.customImagesCtl} {
 		if c != nil {
 			st = append(st, c.Status())
 		}
@@ -596,6 +604,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		wg.Go(func() { _ = a.sharesCtl.Run(ctx) })
 		wg.Go(func() { _ = a.forwardsCtl.Run(ctx) })
 		wg.Go(func() { _ = a.endpointsCtl.Run(ctx) })
+		wg.Go(func() { _ = a.routedPoolsCtl.Run(ctx) })
 		wg.Go(func() {
 			a.captures.start(ctx, func() { notify(a.captureTrigger) })
 			if a.converts != nil {
@@ -627,6 +636,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.Chan():
+		case <-a.reportTrigger:
 		}
 	}
 }
@@ -666,6 +676,10 @@ func (a *Agent) followHost(ctx context.Context) {
 		notify(a.netTrigger)
 		notify(a.forwardTrigger)
 		notify(a.endpointTrigger)
+		notify(a.routedPoolTrigger)
+		if had, _ := a.uplinkReported.Load().(string); a.uplinkIPv4(ctx, had) != had {
+			notify(a.reportTrigger)
+		}
 	})
 	go forward(a.cfg.Drivers.Hypervisor.Changes(), func() {})
 	// An image made ready is looked at as soon as it is.
@@ -771,6 +785,8 @@ func (a *Agent) report(ctx context.Context) error {
 	if a.cfg.SharedIPv4.IsValid() {
 		status.SharedIpv4 = a.cfg.SharedIPv4.String()
 	}
+	status.UplinkIpv4 = a.uplinkIPv4(ctx, status.GetUplinkIpv4())
+	a.uplinkReported.Store(status.GetUplinkIpv4())
 	// Uploads take a place to stage them and a converter.
 	status.CustomImageUploads = a.stager != nil
 	status.Placement = placement(a.hardware(n.GetStatus().GetPlacement()), a.cfg.Placement)
@@ -782,6 +798,28 @@ func (a *Agent) report(ctx context.Context) error {
 		Name: a.cfg.Name, Status: status,
 	}))
 	return err
+}
+
+// uplinkIPv4 is the address the host holds on its uplink, as the network
+// driver reads it, empty with a driver that cannot tell; a failed read
+// keeps had, what was last reported.
+func (a *Agent) uplinkIPv4(ctx context.Context, had string) string {
+	if a.cfg.Drivers == nil {
+		return ""
+	}
+	up, ok := a.cfg.Drivers.Network.(driver.Uplink)
+	if !ok {
+		return ""
+	}
+	addr, err := up.UplinkIPv4(ctx)
+	if err != nil {
+		a.cfg.Log.Warn("reading the uplink's address", "error", err)
+		return had
+	}
+	if !addr.IsValid() {
+		return ""
+	}
+	return addr.String()
 }
 
 // Version is the agent's build.

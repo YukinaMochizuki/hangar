@@ -73,7 +73,10 @@ ranges may overlap (GitHub issue #219).
   may leave, and kept until the service is deleted.
 - **The producer's security groups decide.** The machine sees each
   connection come from the transit address of the network it came from,
-  never from a machine of it. A group's ingress rule names such a network
+  never from a machine of it; a routed network's too, though its other
+  traffic keeps its machines' own addresses (`routed-networks.md`): its
+  namespace SNATs what its endpoint table marked to its transit address.
+  A group's ingress rule names such a network
   with a `network` peer, which the node resolves to that address; a CIDR
   peer of 100.64.0.0/10 stands for every network. Only a network's own
   namespace sends from its transit address: the root namespace drops that

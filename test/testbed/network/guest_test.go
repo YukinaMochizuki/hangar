@@ -141,7 +141,9 @@ func pollable(t *testing.T, f *os.File) *os.File {
 		t.Fatal(err)
 	}
 	var fd int
-	if err := raw.Control(func(old uintptr) { fd, err = unix.Dup(int(old)) }); err != nil {
+	// Close-on-exec, as OpenTap's own: a process the test starts later, such
+	// as an echo server, would otherwise hold the tap open past unplug.
+	if err := raw.Control(func(old uintptr) { fd, err = unix.FcntlInt(old, unix.F_DUPFD_CLOEXEC, 0) }); err != nil {
 		t.Fatal(err)
 	}
 	if err != nil {

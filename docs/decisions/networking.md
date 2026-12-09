@@ -106,8 +106,9 @@ address.
     the hash of the key and a counter. The link alias holds the uid, and for
     a tap the interface as ensured; listing reads it back from there.
   - **Default deny around the networks**: a
-    network's traffic leaves only as an address of its range, NATed, and only
-    to the internet; nothing reaches a network or the host from one but
+    NAT network's traffic leaves only as an address of its range, NATed,
+    and a routed network's as its interfaces' own addresses, and only by
+    the uplink; nothing reaches a network or the host from one but
     replies. The exceptions are port forwards at the shared IPv4 address
     ("Port forwards", below), network endpoints, which reach one port of a
     machine of another network of the project (`endpoint-services.md`),
@@ -118,35 +119,45 @@ address.
     receiving interface's security groups decide, as they would for the
     same packet from anywhere; a public address is no more trusted from a
     neighbouring network than from anywhere else, and the host is not the
-    one place it cannot be reached from. Private IPv4 between networks
-    stays blocked, the host stays unreachable but for the front door's
+    one place it cannot be reached from. Routed networks reach each other
+    the same way, from a pool address to a pool address; IPv4 between NAT
+    networks, and from a NAT network to a routed one, stays blocked, the
+    host stays unreachable but for the front door's
     ports at its public addresses, which anyone reaches, and a network sends only from its own /128s. Table
-    `ip hangar` in the root namespace has eleven rules, thirteen with a
-    public address set and sixteen with a shared one too, and two more
-    with any IPv4Pool on the node, however many networks there are
-    (`routed-networks.md` has what routed networks add):
+    `ip hangar` in the root namespace has twelve rules, fourteen with a
+    public address set and seventeen with a shared one too, however many
+    networks there are; with routed pools on the node, one more for each
+    pool range and four more, a jump and the three rules of the regular
+    chain `routed_across` (`routed-networks.md` has what routed networks
+    add):
     - prerouting, before conntrack: from `hnv*`, drop a source not routed
       back out of the link it came in on (strict reverse path, `fib saddr .
-      iif oif missing`), so a network sends only as its own transit address;
-      from the uplink, drop a source of 100.64.0.0/10, which a group's
-      `network` peer trusts as a network's (`endpoint-services.md`);
+      iif oif missing`), so a NAT network sends only as its own transit
+      address and a routed one only as its live interfaces' addresses,
+      each routed to its veth; from the uplink, drop a source of
+      100.64.0.0/10, which a group's `network` peer trusts as a network's
+      (`endpoint-services.md`), and a source routed back out of an `hnv*`
+      link (`fib saddr oifname`), a routed interface's address, which a
+      group's peer trusts as that machine's (`routed-networks.md`);
     - postrouting: 100.64.0.0/10 leaving the uplink is SNATed to the
       shared address, TCP and UDP from its ports 32768 to 65535 (two
       rules) and anything else as it is (a third); without one, to the
       configured public address (masqueraded if none is set);
     - forward, seven, eight with a shared address: from `hnv*`, drop TCP to
-      ports 25 and 465 but from a pool that allows mail, and what
-      conntrack finds invalid (the abuse protection below); with a pool,
-      from the uplink into `hnv*`, accept a new connection to a pool
-      address, and from `hnv*` into `hnv*`, one between pool addresses,
-      each then judged by the receiving interface's groups; with a shared
+      ports 25 and 465 but from a pool range that allows mail, and what
+      conntrack finds invalid (the abuse protection below); with a shared
       address, from the uplink into
       `hnv*`, accept what the forward table DNATed and marked as a
       forward's (`ct status dnat ct mark & 0x40000000 == 0x40000000`),
       the port forwards' way in; from `hnv*` into `hnv*`, accept what the
       endpoint table marked as a network endpoint's and the NAT log did not
       (`ct mark & 0xa0000000 == 0x20000000`), network endpoints' way
-      across (`endpoint-services.md`); into `hnv*`, drop all but
+      across (`endpoint-services.md`); with routed pools, from the uplink
+      into `hnv*`, accept a new connection to a pool range's address, one
+      rule a range, and from `hnv*` into `hnv*`, jump to `routed_across`,
+      which returns what is not from a pool address, returns what is not
+      to one, and accepts the rest, each then judged by the receiving
+      interface's groups; into `hnv*`, drop all but
       replies, which isolates networks from each other; from
       `hnv*`, drop what leaves by any link but the uplink, so docker
       bridges, VPNs and the like, and the host's DNAT into them, stay out
@@ -185,7 +196,9 @@ address.
     make the gateway answer one; drop anything coming in by a tap's own
     stack, where the bridge passes frames for the 802.1D group addresses,
     past the bridge's hooks; and SNAT the range leaving `hn-up` to the
-    namespace's transit address, which a routed network has not, so three.
+    namespace's transit address, where a routed network SNATs there only
+    what its endpoint table marked (`ct mark & 0x20000000`), so its
+    endpoints' connections are seen from its transit address too.
     The namespace also sets its own strict
     reverse-path filter rather than inherit the host's default, and turns
     IPv6 off on its links. With an IPv6 prefix, IPv6 is turned on for the
@@ -309,10 +322,18 @@ address.
     these entries, the namespace would keep sending to the old holder's MAC
     until its cache entry went stale, and the old holder answers for the
     address until its lease is renewed.
-    All of it is derived from the taps' aliases; every proxy entry of the
-    prefix on the uplink and every /128 route by an `hnv*` link is the
-    driver's. The kernel signals no change to proxy entries, so the driver
-    compares them with the taps' addresses every 5 seconds. A link going down takes its
+    A routed network's interfaces' IPv4 addresses are routed the same way,
+    each /32 from the root namespace to its veth via the namespace's
+    transit address, with an uplink proxy ARP entry for those of a pool
+    announced by proxy ARP, and each range of a pool announced by static
+    route has an `unreachable` route of protocol 104 in the root namespace
+    (`routed-networks.md`).
+    All of it is derived from the veths' and taps' aliases; every proxy
+    entry of the prefix or of a routed pool's ranges on the uplink, every
+    /128 and IPv4 /32 route by an `hnv*` link and every IPv4 route of
+    protocol 104 is the driver's. The kernel signals no change to proxy
+    entries, so the driver compares them with the taps' addresses every 5
+    seconds, on every host. A link going down takes its
     routes with it, and the driver's own changes are signalled too; the agent
     ensures again, which changes nothing the second time. A link's carrier,
     and without a prefix its IPv6, are not watched: they change on their own, and an ensure of
@@ -328,7 +349,10 @@ address.
     /64 of `HANGAR_IPV6_ADDR`), IPv6 forwarding and proxy NDP on the uplink
     (it refuses to make a network with a prefix otherwise), nftables in the kernel, `/run/netns` shared with the
     agent's mount namespace, no networkd config matching `hn*` links, and no
-    host firewall dropping forwarded traffic to or from `hnv*`.
+    host firewall dropping forwarded traffic to or from `hnv*`. The agent
+    reports the IPv6 prefix and the shared address it was given, and the
+    IPv4 address the host holds on its uplink as the driver reads it
+    (`NodeStatus.uplink_ipv4`, `routed-networks.md`).
   - **The node serves each network from inside its namespace**
     (`internal/node/netsvc`): the driver opens a service's socket on a
     thread in the namespace, bound to `hn-br` before its address, so of

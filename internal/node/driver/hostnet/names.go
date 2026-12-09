@@ -117,9 +117,11 @@ func freeName(p, key string, taken func(string) bool) (string, error) {
 	return "", fmt.Errorf("no free link name for %s after %d attempts", key, nameAttempts)
 }
 
-// vethMeta is the alias of a network's root veth end.
+// vethMeta is the alias of a network's root veth end, where the driver
+// keeps whether the network is routed (driver.NetworkSpec.Routed).
 type vethMeta struct {
 	Network string `json:"network"`
+	Routed  bool   `json:"routed,omitempty"`
 }
 
 // tapMeta is the alias of a tap: the interface as it was ensured, but for
@@ -159,11 +161,16 @@ func decodeTap(alias string) (tapMeta, bool) {
 }
 
 func decodeVeth(alias string) (string, bool) {
+	m, ok := decodeVethMeta(alias)
+	return m.Network, ok
+}
+
+func decodeVethMeta(alias string) (vethMeta, bool) {
 	var m vethMeta
 	if err := json.Unmarshal([]byte(alias), &m); err != nil || !uidPattern.MatchString(m.Network) {
-		return "", false
+		return vethMeta{}, false
 	}
-	return m.Network, true
+	return m, true
 }
 
 func (m tapMeta) iface(networkUID, device string) driver.Interface {

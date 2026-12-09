@@ -26,8 +26,8 @@ var (
 	linkLocal       = netip.MustParsePrefix("fe80::/10")
 )
 
-// proxyPoll is how often the uplink's proxy NDP entries are compared with
-// the taps' addresses: the kernel signals no change to them.
+// proxyPoll is how often the uplink's proxy NDP and ARP entries are
+// compared with the taps' addresses: the kernel signals no change to them.
 const proxyPoll = 5 * time.Second
 
 // checkHostIPv6 refuses a host whose settings, deploy/host's, would leave
@@ -375,11 +375,17 @@ func (d *Driver) proxies(up netlink.Link) (map[netip.Addr]bool, error) {
 	return have, nil
 }
 
-// proxiesDrifted says whether the uplink's proxy entries differ from the
-// taps' addresses.
+// proxiesDrifted says whether the uplink's proxy entries, of IPv6 and of
+// routed pools, differ from the taps' addresses.
 func (d *Driver) proxiesDrifted() (bool, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if drifted, err := d.proxies4Drifted(); err != nil || drifted {
+		return drifted, err
+	}
+	if !d.cfg.IPv6Prefix.IsValid() {
+		return false, nil
+	}
 	all, err := taps()
 	if err != nil {
 		return false, err
@@ -431,7 +437,11 @@ func (d *Driver) uplinkHolds(a netip.Addr) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("uplink %s: %w", d.cfg.Uplink, err)
 	}
-	addrs, err := dumped(func() ([]netlink.Addr, error) { return d.root.AddrList(up, unix.AF_INET6) })
+	family := unix.AF_INET6
+	if a.Is4() {
+		family = unix.AF_INET
+	}
+	addrs, err := dumped(func() ([]netlink.Addr, error) { return d.root.AddrList(up, family) })
 	if err != nil {
 		return false, err
 	}
@@ -470,7 +480,7 @@ func rootChains6(uplink string, prefix netip.Prefix, host netip.Addr) []chainSpe
 		},
 		{
 			name: "forward", typ: nftables.ChainTypeFilter, hook: *nftables.ChainHookForward, prio: *nftables.ChainPriorityFilter,
-			rules: append(abuseRules(), []ruleSpec{{
+			rules: append(abuseRules(nil), []ruleSpec{{
 				says:  fmt.Sprintf("a network reaches only %s and other networks", uplink),
 				exprs: slices.Concat(fromNet, matchIfnameNot(expr.MetaKeyOIFNAME, uplink), ifnameNotPrefix(expr.MetaKeyOIFNAME, vethPrefix), drop),
 			}, {

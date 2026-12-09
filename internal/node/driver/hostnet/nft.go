@@ -81,16 +81,25 @@ func frontDoorRules(addr netip.Addr, daddr func(netip.Prefix) []expr.Any) []rule
 var mailPorts = []uint16{25, 465}
 
 // abuseRules come first in a forward chain of either family: from a
-// network, no TCP to the mail ports, and nothing conntrack finds invalid,
+// network, no TCP to the mail ports but from the IPv4 prefixes of mail,
+// routed pools' that may send it, and nothing conntrack finds invalid,
 // which no connection, rate limit or NAT log accounts for.
-func abuseRules() []ruleSpec {
+func abuseRules(mail []netip.Prefix) []ruleSpec {
 	fromNet := matchIfnamePrefix(expr.MetaKeyIIFNAME, vethPrefix)
 	drop := []expr.Any{&expr.Verdict{Kind: expr.VerdictDrop}}
+	var notMail []expr.Any
+	for _, p := range mail {
+		notMail = append(notMail, matchSaddrNot(p)...)
+	}
 	var out []ruleSpec
 	for _, p := range mailPorts {
+		says := fmt.Sprintf("no TCP %d from a network", p)
+		if len(mail) > 0 {
+			says += " but from " + joinPrefixes(mail)
+		}
 		out = append(out, ruleSpec{
-			says:  fmt.Sprintf("no TCP %d from a network", p),
-			exprs: slices.Concat(fromNet, matchL4(unix.IPPROTO_TCP), matchDport(p, p), drop),
+			says:  says,
+			exprs: slices.Concat(fromNet, matchL4(unix.IPPROTO_TCP), matchDport(p, p), notMail, drop),
 		})
 	}
 	return append(out, ruleSpec{
@@ -106,16 +115,19 @@ func abuseRules() []ruleSpec {
 const natMarkTag = 1 << 31
 
 // markNetworkRule marks each new connection from a network, last in the
-// IPv4 forward chain, so only those that leave are marked.
+// IPv4 forward chain, so only those that leave are marked; only those from
+// the transit range, which the host NATs: a routed network's leave as
+// they are.
 func markNetworkRule() ruleSpec {
 	return ruleSpec{
-		says: "a network's new connections are marked with its veth",
-		exprs: slices.Concat(matchIfnamePrefix(expr.MetaKeyIIFNAME, vethPrefix), matchCtState(expr.CtStateBitNEW), []expr.Any{
-			&expr.Meta{Key: expr.MetaKeyIIF, Register: 1},
-			&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4,
-				Mask: binaryutil.NativeEndian.PutUint32(^uint32(natMarkTag)), Xor: binaryutil.NativeEndian.PutUint32(natMarkTag)},
-			&expr.Ct{Key: expr.CtKeyMARK, Register: 1, SourceRegister: true},
-		}),
+		says: fmt.Sprintf("a network's new connections from %s are marked with its veth", transitRange),
+		exprs: slices.Concat(matchIfnamePrefix(expr.MetaKeyIIFNAME, vethPrefix), matchSaddr(netip.MustParsePrefix(transitRange)),
+			matchCtState(expr.CtStateBitNEW), []expr.Any{
+				&expr.Meta{Key: expr.MetaKeyIIF, Register: 1},
+				&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4,
+					Mask: binaryutil.NativeEndian.PutUint32(^uint32(natMarkTag)), Xor: binaryutil.NativeEndian.PutUint32(natMarkTag)},
+				&expr.Ct{Key: expr.CtKeyMARK, Register: 1, SourceRegister: true},
+			}),
 	}
 }
 
@@ -160,23 +172,25 @@ func natRules(uplink string, public, shared netip.Addr) []ruleSpec {
 }
 
 // forwardInRules open the forward chain: the abuse rules, then, with a
-// shared address, the way in for its port forwards, and the way from a
-// network into another for network endpoints, before "only replies into a
-// network" turns every other new connection away.
-func forwardInRules(uplink string, shared netip.Addr) []ruleSpec {
-	rules := abuseRules()
+// shared address, the way in for its port forwards, the way from a
+// network into another for network endpoints, and the ways into routed
+// networks, before "only replies into a network" turns every other new
+// connection away.
+func forwardInRules(uplink string, shared netip.Addr, pools []driver.RoutedPool) []ruleSpec {
+	rules := abuseRules(mailPrefixes(pools))
 	if shared.IsValid() {
 		rules = append(rules, forwardedInRule(uplink))
 	}
-	return append(rules, endpointInRule())
+	return slices.Concat(rules, []ruleSpec{endpointInRule()}, routedInRules(uplink, pools))
 }
 
 // rootChains is the root namespace's table, whose size does not depend on
-// how many networks there are; docs/decisions/networking.md lists its rules.
-// public is the host's own address, where the networks reach the front
-// door; shared, when set, is the one their traffic leaves as instead.
-func rootChains(uplink string, public, shared netip.Addr) []chainSpec {
-	return []chainSpec{
+// how many networks there are, only on the routed pools' prefixes;
+// docs/decisions/networking.md lists its rules. public is the host's own
+// address, where the networks reach the front door; shared, when set, is
+// the one their traffic leaves as instead.
+func rootChains(uplink string, public, shared netip.Addr, pools []driver.RoutedPool) []chainSpec {
+	return append([]chainSpec{
 		{
 			name: "prerouting", typ: nftables.ChainTypeFilter, hook: *nftables.ChainHookPrerouting, prio: *nftables.ChainPriorityRaw,
 			rules: []ruleSpec{{
@@ -189,6 +203,16 @@ func rootChains(uplink string, public, shared netip.Addr) []chainSpec {
 				says: fmt.Sprintf("nothing from %s in by %s", transitRange, uplink),
 				exprs: slices.Concat(matchIfname(expr.MetaKeyIIFNAME, uplink),
 					matchSaddr(netip.MustParsePrefix(transitRange)), []expr.Any{&expr.Verdict{Kind: expr.VerdictDrop}}),
+			}, {
+				// A routed interface's address stands for its machine in
+				// groups' peers, so none may come in from outside, as nft's
+				// "fib saddr oifname hnv*".
+				says: fmt.Sprintf("nothing in by %s from an address routed into a network", uplink),
+				exprs: slices.Concat(matchIfname(expr.MetaKeyIIFNAME, uplink), []expr.Any{
+					&expr.Fib{Register: 1, FlagSADDR: true, ResultOIFNAME: true},
+					&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: []byte(vethPrefix)},
+					&expr.Verdict{Kind: expr.VerdictDrop},
+				}),
 			}},
 		},
 		{
@@ -197,7 +221,7 @@ func rootChains(uplink string, public, shared netip.Addr) []chainSpec {
 		},
 		{
 			name: "forward", typ: nftables.ChainTypeFilter, hook: *nftables.ChainHookForward, prio: *nftables.ChainPriorityFilter,
-			rules: append(forwardInRules(uplink, shared), ruleSpec{
+			rules: append(forwardInRules(uplink, shared, pools), ruleSpec{
 				says:  "only replies into a network",
 				exprs: append(matchIfnamePrefix(expr.MetaKeyOIFNAME, vethPrefix), dropUnlessReply()...),
 			}, ruleSpec{
@@ -215,14 +239,16 @@ func rootChains(uplink string, public, shared netip.Addr) []chainSpec {
 				exprs: append(matchIfnamePrefix(expr.MetaKeyIIFNAME, vethPrefix), dropUnlessReply()...),
 			}),
 		},
-	}
+	}, routedAcrossChains(pools)...)
 }
 
 // nsChains is a network namespace's table: only its range let in from the
 // bridge, before conntrack sees it, and the range SNATed to its end of the
-// transit link.
-func nsChains(cidr netip.Prefix, nsTransit netip.Addr) []chainSpec {
-	return []chainSpec{{
+// transit link; on a routed network only what its endpoint table marked
+// is, so a service sees an endpoint's connection come from the network's
+// transit address, whatever the network (docs/decisions/endpoint-services.md).
+func nsChains(cidr netip.Prefix, nsTransit netip.Addr, routed bool) []chainSpec {
+	chains := []chainSpec{{
 		name: "prerouting", typ: nftables.ChainTypeFilter, hook: *nftables.ChainHookPrerouting, prio: *nftables.ChainPriorityRaw,
 		rules: []ruleSpec{{
 			// A guest asks DHCP for its address before it has one, by
@@ -242,23 +268,42 @@ func nsChains(cidr netip.Prefix, nsTransit netip.Addr) []chainSpec {
 			says:  "nothing in by a tap's own stack",
 			exprs: append(matchIfnamePrefix(expr.MetaKeyIIFNAME, tapPrefix), &expr.Verdict{Kind: expr.VerdictDrop}),
 		}},
-	}, {
+	}}
+	if routed {
+		return append(chains, chainSpec{
+			name: "postrouting", typ: nftables.ChainTypeNAT, hook: *nftables.ChainHookPostrouting, prio: *nftables.ChainPriorityNATSource,
+			rules: []ruleSpec{{
+				says: fmt.Sprintf("what an endpoint marked %#x out of %s as %s", endpointMark, nsUplink, nsTransit),
+				exprs: slices.Concat(matchIfname(expr.MetaKeyOIFNAME, nsUplink), []expr.Any{
+					&expr.Ct{Register: 1, Key: expr.CtKeyMARK},
+					&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4,
+						Mask: binaryutil.NativeEndian.PutUint32(endpointMark), Xor: make([]byte, 4)},
+					&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: binaryutil.NativeEndian.PutUint32(endpointMark)},
+				}, snat(nsTransit)),
+			}},
+		})
+	}
+	return append(chains, chainSpec{
 		name: "postrouting", typ: nftables.ChainTypeNAT, hook: *nftables.ChainHookPostrouting, prio: *nftables.ChainPriorityNATSource,
 		rules: []ruleSpec{{
 			says:  fmt.Sprintf("%s out of %s as %s", cidr, nsUplink, nsTransit),
 			exprs: append(matchSaddr(cidr), append(matchIfname(expr.MetaKeyOIFNAME, nsUplink), snat(nsTransit)...)...),
 		}},
-	}}
+	})
 }
 
 func matchSaddr(p netip.Prefix) []expr.Any { return saddrIs(p, expr.CmpOpEq) }
 
 // matchDaddr matches a destination in p.
-func matchDaddr(p netip.Prefix) []expr.Any {
+func matchDaddr(p netip.Prefix) []expr.Any { return daddrIs(p, expr.CmpOpEq) }
+
+func matchDaddrNot(p netip.Prefix) []expr.Any { return daddrIs(p, expr.CmpOpNeq) }
+
+func daddrIs(p netip.Prefix, op expr.CmpOp) []expr.Any {
 	return []expr.Any{
 		&expr.Payload{DestRegister: 1, Base: expr.PayloadBaseNetworkHeader, Offset: 16, Len: 4},
 		&expr.Bitwise{SourceRegister: 1, DestRegister: 1, Len: 4, Mask: net.CIDRMask(p.Bits(), 32), Xor: make([]byte, 4)},
-		&expr.Cmp{Op: expr.CmpOpEq, Register: 1, Data: p.Addr().AsSlice()},
+		&expr.Cmp{Op: op, Register: 1, Data: p.Addr().AsSlice()},
 	}
 }
 

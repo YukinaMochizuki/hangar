@@ -127,6 +127,7 @@ func host(h *fake.Host) drivertest.Host {
 			}
 			return dst, seen
 		},
+		Routing: func(*testing.T) drivertest.Routing { return drivertest.Routing(h.Routing()) },
 		Exit: func(t *testing.T, machineUID string, code int) {
 			if err := h.Exit(machineUID, code); err != nil {
 				t.Fatal(err)
@@ -191,6 +192,54 @@ func TestConnectDoesNotHoldTheHost(t *testing.T) {
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("Connect and the follower deadlocked")
+	}
+}
+
+// TestARoutedNetworkIsNotNATed: a routed network's connection is seen
+// from its interface's own address, and no FollowNAT is told of it, as the
+// host marks only what it NATs.
+func TestARoutedNetworkIsNotNATed(t *testing.T) {
+	h := fake.New()
+	n := h.Network()
+	nw := driver.NetworkSpec{UID: "n1", CIDR: netip.MustParsePrefix("203.0.113.0/28"), Transit: netip.MustParsePrefix("100.64.0.0/31"), Routed: true}
+	if err := n.EnsureNetwork(t.Context(), nw); err != nil {
+		t.Fatal(err)
+	}
+	nic, err := n.EnsureInterface(t.Context(), driver.Interface{MachineUID: "m1", Name: "eth0", NetworkUID: "n1", MAC: "02:00:00:00:00:01",
+		Address: netip.MustParsePrefix("203.0.113.2/28"), Gateway: netip.MustParseAddr("203.0.113.1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A NAT network's connection after it is reported, in order.
+	nat := driver.NetworkSpec{UID: "n2", CIDR: netip.MustParsePrefix("10.0.0.0/24"), Transit: netip.MustParsePrefix("100.64.0.2/31")}
+	if err := n.EnsureNetwork(t.Context(), nat); err != nil {
+		t.Fatal(err)
+	}
+	natNIC, err := n.EnsureInterface(t.Context(), driver.Interface{MachineUID: "m2", Name: "eth0", NetworkUID: "n2", MAC: "02:00:00:00:00:02",
+		Address: netip.MustParsePrefix("10.0.0.2/24"), Gateway: netip.MustParseAddr("10.0.0.1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	started, flows := make(chan struct{}), make(chan driver.NATFlow, 2)
+	go func() {
+		_ = n.(driver.NATFlows).FollowNAT(ctx, driver.NATHandler{
+			Started: func(time.Time) { close(started) },
+			Flow:    func(f driver.NATFlow) { flows <- f },
+			Lost:    func(driver.NATLost) {},
+		})
+	}()
+	<-started
+	seen, err := h.Connect(nic, 40000, netip.MustParseAddrPort("198.51.100.7:443"))
+	if err != nil || seen != netip.MustParseAddrPort("203.0.113.2:40000") {
+		t.Errorf("a routed network's connection is seen from %s (%v), want its own address", seen, err)
+	}
+	if _, err := h.Connect(natNIC, 40000, netip.MustParseAddrPort("198.51.100.7:443")); err != nil {
+		t.Fatal(err)
+	}
+	if f := <-flows; f.NetworkUID != nat.UID {
+		t.Errorf("a routed network's connection is reported as NATed: %+v", f)
 	}
 }
 
