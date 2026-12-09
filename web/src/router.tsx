@@ -35,6 +35,7 @@ import { MovePage } from "@/pages/move";
 import { parseMoveName } from "@/lib/move";
 import { PlatformOverview } from "@/pages/monitoring";
 import { NodeDetail, NodeList } from "@/pages/nodes";
+import { EditIPv4Pool, IPv4PoolDetail, IPv4PoolList, NewIPv4Pool } from "@/pages/ipv4-pools";
 import { PlatformBilling, StatementPage, TenantBilling } from "@/pages/billing";
 import { TerminalPage } from "@/pages/machine-terminal";
 import { ConsolePage } from "@/pages/machine-console";
@@ -556,6 +557,48 @@ const nodeRoute = createRoute({
     );
   },
 });
+const poolsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/platform/ipv4-pools",
+  component: () => (
+    <PlatformShell>
+      <IPv4PoolList />
+    </PlatformShell>
+  ),
+});
+const poolRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/platform/ipv4-pools/$pool",
+  component: function PoolPage() {
+    const { pool } = poolRoute.useParams();
+    return (
+      <PlatformShell>
+        <IPv4PoolDetail key={pool} name={pool} />
+      </PlatformShell>
+    );
+  },
+});
+const poolEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/platform/ipv4-pools/$pool/edit",
+  component: function PoolEditPage() {
+    const { pool } = poolEditRoute.useParams();
+    return (
+      <PlatformShell>
+        <EditIPv4Pool key={pool} name={pool} />
+      </PlatformShell>
+    );
+  },
+});
+const newPoolRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/platform/new/ipv4-pool",
+  component: () => (
+    <PlatformShell>
+      <NewIPv4Pool />
+    </PlatformShell>
+  ),
+});
 const tenantMembersRoute = createRoute({ getParentRoute: () => tenantRoute, path: "/members", component: TenantMembers });
 const domainsRoute = createRoute({
   getParentRoute: () => tenantRoute,
@@ -638,6 +681,10 @@ export const routeTree = rootRoute.addChildren([
   monitoringRoute,
   nodesRoute,
   nodeRoute,
+  poolsRoute,
+  poolRoute,
+  poolEditRoute,
+  newPoolRoute,
   platformBillingRoute,
 ]);
 

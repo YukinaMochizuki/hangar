@@ -2,7 +2,7 @@
 // groups. The sidebar and the command palette both list them from here, so
 // a page joins both when it is added.
 
-import { ArrowRightLeft, AtSign, Box, Disc3, Folders, Globe, HardDrive, KeyRound, LayoutGrid, Network, Receipt, Server, ShieldCheck, Terminal, Users, Waypoints, type LucideIcon } from "lucide-react";
+import { ArrowRightLeft, AtSign, Box, Disc3, Folders, Globe, HardDrive, KeyRound, LayoutGrid, Network, Receipt, Route, Server, ShieldCheck, Terminal, Users, Waypoints, type LucideIcon } from "lucide-react";
 
 export type PageLink = { label: string; icon: LucideIcon; to: string };
 
@@ -51,15 +51,17 @@ export function projectPages(project: string): PageSection[] {
 
 /**
  * The platform's pages, listed only to those who hold their permission;
- * Billing only to whoever reads every tenant's billing.
+ * Billing only to whoever reads every tenant's billing, IPv4 pools only to
+ * whoever lists them (network.ipv4pools.list at the platform).
  */
-export function platformPages(billing = false): PageSection[] {
+export function platformPages(billing = false, pools = false): PageSection[] {
   return [
     {
       group: "Platform",
       items: [
         { label: "Overview", icon: LayoutGrid, to: "/platform" },
         { label: "Nodes", icon: Server, to: "/platform/nodes" },
+        ...(pools ? [{ label: "IPv4 pools", icon: Route, to: "/platform/ipv4-pools" }] : []),
         ...(billing ? [{ label: "Billing", icon: Receipt, to: "/platform/billing" }] : []),
       ],
     },

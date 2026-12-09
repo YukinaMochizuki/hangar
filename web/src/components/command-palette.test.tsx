@@ -107,6 +107,17 @@ describe("CommandPalette", () => {
     expect(titles()).not.toContain("Platform › Overview");
   });
 
+  // A sponsor reads the monitoring and no pool: IPv4 pools is not among its pages.
+  it("lists Platform › IPv4 pools only to whoever may list the platform's pools", async () => {
+    setup();
+    fireEvent.click(await findOption("Platform › IPv4 pools"));
+    expect(navigate).toHaveBeenCalledWith({ to: "/platform/ipv4-pools" });
+    cleanup();
+    setup({ perms: (scope) => (scope === "platform" ? ["platform.monitoring.read", "compute.nodes.list"] : ["compute.containers.apply"]) });
+    await findOption("Platform › Nodes");
+    expect(titles()).not.toContain("Platform › IPv4 pools");
+  });
+
   it("says a fact beside each object", async () => {
     setup();
     const fact = async (q: string, title: string, text: string) => {
@@ -146,6 +157,8 @@ describe("CommandPalette", () => {
     key("ArrowUp");
     // The last page: the platform's follow the project's for an administrator.
     expect(active()).toBe(option("Platform › Billing"));
+    key("ArrowUp");
+    expect(active()).toBe(option("Platform › IPv4 pools"));
     key("ArrowUp");
     expect(active()).toBe(option("Platform › Nodes"));
     key("ArrowUp");

@@ -78,6 +78,8 @@ export type NodeView = {
   agentVersion: string;
   heartbeat?: Date;
   ipv6Prefix: string;
+  /** The host's own IPv4 address on its uplink, the next hop of a static route to a pool; empty when not reported. */
+  uplinkIpv4: string;
   host?: HostInfo;
   conditions: Condition[];
 };
@@ -99,6 +101,7 @@ export function toNodeView(n: Node): NodeView {
     agentVersion: n.status?.agentVersion ?? "",
     heartbeat: date(n.status?.lastHeartbeatTime),
     ipv6Prefix: n.status?.ipv6Prefix ?? "",
+    uplinkIpv4: n.status?.uplinkIpv4 ?? "",
     host: placementOf(n.status?.placement, name),
     conditions,
   };

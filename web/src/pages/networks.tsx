@@ -31,6 +31,17 @@ import {
 import { bare } from "@/pages/machine-list";
 import { NetworkFileSharesCard } from "@/components/file-shares";
 import { shareNetworks, sharePerms, useFileShares } from "@/lib/file-shares";
+import { isRouted, poolLabel, poolName, usePools } from "@/lib/ipv4-pools";
+
+/** A routed network's mark, "Routed · <pool>"; nothing for a NAT network. */
+export function RoutedBadge({ n }: { n: Network }) {
+  if (!isRouted(n)) return null;
+  return (
+    <Badge className="border-accent/40 font-normal text-foreground">
+      Routed · <span className="ml-1 font-mono">{n.spec?.ipv4Pool}</span>
+    </Badge>
+  );
+}
 
 /**
  * A network's actions, on its page and in its row's menu: Edit labels and
@@ -99,8 +110,11 @@ export function NetworkList() {
   const project = useProjectName();
   const nets = useNetworks(project);
   const att = useAttachments(project);
+  const pools = usePools();
   const [query, setQuery] = useState("");
   const rows = nets.items.filter((n) => !query || nameOf(n).includes(query));
+  // Routed networks are offered while a pool is, and shown while one exists.
+  const routing = pools.items.length > 0 || nets.items.some(isRouted);
   const machinesOn = (n: string) => new Set(att.items.filter((a) => a.network === n).map((a) => `${a.kind}/${a.name}`)).size;
   const { can: may } = useNetworkCan("network", project);
   const newButton = may(permission("network", "apply")) ? (
@@ -113,7 +127,7 @@ export function NetworkList() {
       <Topbar crumbs={["Networks"]} />
       <PageHead
         title="Networks"
-        description="Private IPv4 networks"
+        description={routing ? "IPv4 networks, private or on the company network" : "Private IPv4 networks"}
         action={newButton}
       />
       <div className="px-4 pb-10 md:px-8">
@@ -131,7 +145,10 @@ export function NetworkList() {
                   <Link to="/projects/$project/networks/$name" params={{ project, name: nameOf(n) }} className="flex min-w-0 flex-1 items-center gap-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{nameOf(n)}</span>
-                      <span className="block truncate font-mono text-[11.5px] text-subtle">{n.spec?.ipv4Cidr}</span>
+                      <span className="flex items-center gap-2 truncate font-mono text-[11.5px] text-subtle">
+                        {n.spec?.ipv4Cidr}
+                        <RoutedBadge n={n} />
+                      </span>
                     </span>
                     <span className="shrink-0 text-muted">
                       <MemberCount state={att} n={machinesOn(nameOf(n))} word="machine" />
@@ -168,7 +185,12 @@ export function NetworkList() {
                     <td className="whitespace-nowrap px-4 py-2.5">
                       <ReadyCell n={n} />
                     </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px]">{n.spec?.ipv4Cidr}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px]">
+                      <span className="flex items-center gap-2">
+                        {n.spec?.ipv4Cidr}
+                        <RoutedBadge n={n} />
+                      </span>
+                    </td>
                     <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-muted">{gatewayOf(n.spec?.ipv4Cidr ?? "")}</td>
                     <td className="whitespace-nowrap px-4 py-2.5">
                       <MemberCount state={att} n={machinesOn(nameOf(n))} />
@@ -286,6 +308,8 @@ function Loaded({ n, can }: { n: Network; can: Can }) {
   const machines = new Set(on.map((a) => `${a.kind}/${a.name}`)).size;
   const cidr = n.spec?.ipv4Cidr ?? "";
   const ready = conditionOf(n.status?.conditions, "Ready");
+  const pools = usePools(isRouted(n));
+  const pool = pools.items.find((p) => poolName(p) === n.spec?.ipv4Pool);
   return (
     <>
       <DetailHead
@@ -294,7 +318,10 @@ function Loaded({ n, can }: { n: Network; can: Can }) {
         facts={
           <>
             <StateText tone={lightOf(ready)} label={ready?.status === 1 ? "Ready" : "Pending"} />
-            <span className="font-mono text-[12px]">{cidr}</span>
+            <span className="flex items-center gap-2">
+              <span className="font-mono text-[12px]">{cidr}</span>
+              <RoutedBadge n={n} />
+            </span>
             <MemberCount state={att} n={machines} word="machine" />
           </>
         }
@@ -309,6 +336,14 @@ function Loaded({ n, can }: { n: Network; can: Can }) {
                 <Field label="IPv4 range" mono>
                   {cidr}
                 </Field>
+                {isRouted(n) && (
+                  <Field label="Addressing">
+                    Company network (routed) · pool <span className="font-mono text-[12.5px]">{n.spec?.ipv4Pool}</span>
+                    <span className="block break-normal text-[12px] text-muted">
+                      Reachable from the company network, through {pool ? poolLabel(pool) : n.spec?.ipv4Pool}. What gets in is what its security groups let in.
+                    </span>
+                  </Field>
+                )}
                 <Field label="Gateway" mono>
                   {gatewayOf(cidr)} <span className="font-sans text-[12px] text-subtle">· resolver on port 53</span>
                 </Field>

@@ -14,6 +14,7 @@ import { MachinePhase, MachineSchema, MachineService } from "@hangar/api/hangar/
 import { VirtualMachineService } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { ConditionStatus, type ObjectMeta } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { AddressSchema, AddressService, type Address } from "@hangar/api/hangar/network/v1alpha1/address_pb";
+import { IPv4PoolService } from "@hangar/api/hangar/network/v1alpha1/ipv4_pool_pb";
 import { NetworkSchema, NetworkService, type Network } from "@hangar/api/hangar/network/v1alpha1/network_pb";
 import { PortForwardSchema, PortForwardService, Protocol, type PortForward } from "@hangar/api/hangar/network/v1alpha1/port_forward_pb";
 import {
@@ -173,6 +174,10 @@ export type Overrides = Partial<{
   listContainers: () => unknown;
   /** The project's file shares; none unless set. */
   listFileShares: () => unknown;
+  /** The IPv4 pools the caller reads; none unless set, so every network is private. */
+  listIPv4Pools: () => unknown;
+  /** The projects the caller sees, with their tenants; none unless set. */
+  listProjects: () => unknown;
   apply: (req: unknown) => unknown;
   del: (req: unknown) => unknown;
   /** TestPermissions' answer; unset, the caller holds every permission asked. */
@@ -233,6 +238,7 @@ export function networkApi(o: Overrides = {}): NetworkApi {
   const deleted = (req: unknown) => (o.del ? o.del(req) : {});
   const api = fakeApi((r: ConnectRouter) => {
     r.service(FileShareService, { listFileShares: (() => (o.listFileShares ? o.listFileShares() : { items: [] })) as never });
+    r.service(IPv4PoolService, { listIPv4Pools: (() => (o.listIPv4Pools ? o.listIPv4Pools() : { items: [] })) as never });
     r.service(NetworkService, {
       listNetworks: (() => (o.listNetworks ? o.listNetworks() : { items: networks() })) as never,
       getNetwork: (req) => ({ network: nets.get(req.name) }),
@@ -287,7 +293,7 @@ export function networkApi(o: Overrides = {}): NetworkApi {
     r.service(VirtualMachineService, { listVirtualMachines: () => ({ items: [] }) });
     r.service(MachineService, { listMachines: (() => (o.listMachines ? o.listMachines() : { items: [machine] })) as never });
     r.service(ProjectService, {
-      listProjects: () => ({ items: [] }),
+      listProjects: (() => (o.listProjects ? o.listProjects() : { items: [] })) as never,
       getProject: (() => (o.getProject ? o.getProject() : { project: { metadata: { name: "demo" }, status: { limits: { portForwards: 5 }, usage: { portForwards: 4 } } } })) as never,
     });
     r.service(TenantService, { listTenants: () => ({ items: [] }) });

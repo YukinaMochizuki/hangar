@@ -9,6 +9,8 @@ import { Protocol, RestartPolicy, type Container } from "@hangar/api/hangar/comp
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
 import type { Condition } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { PublicEndpointService } from "@hangar/api/hangar/network/v1alpha1/public_endpoint_pb";
+import { isRouted } from "@/lib/ipv4-pools";
+import { nameOf, useNetworks } from "@/lib/network";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUpRight, ChevronDown, ChevronUp, Lock, SquareChevronRight, TerminalSquare } from "lucide-react";
 import { StaleBanner } from "@/components/credentials";
@@ -336,7 +338,15 @@ function Summary({ m, onEditLabels }: { m: MachineView; onEditLabels?: () => voi
   );
 }
 
+/** Beside an interface's IPv4 on a routed network: its address is the company network's. */
+function CompanyTag({ on }: { on: boolean }) {
+  if (!on) return null;
+  return <Badge className="ml-2 h-[18px] border-accent/40 px-1 font-sans text-[10.5px] font-normal text-foreground">company network</Badge>;
+}
+
 function Networking({ m }: { m: MachineView }) {
+  // Which of the project's networks are routed, for the company network's tag.
+  const routed = new Set(useNetworks(m.project).items.filter(isRouted).map(nameOf));
   const endpoints = useQuery(
     PublicEndpointService.method.listPublicEndpoints,
     { project: m.project, pageSize: 1000 },
@@ -364,7 +374,10 @@ function Networking({ m }: { m: MachineView }) {
               <dl className="mt-2 space-y-1.5">
                 <div>
                   <dt className="text-[11.5px] text-subtle">IPv4</dt>
-                  <dd className="font-mono text-[12.5px]">{i.ipv4 ? bare(i.ipv4) : <span className="text-subtle">–</span>}</dd>
+                  <dd className="font-mono text-[12.5px]">
+                    {i.ipv4 ? bare(i.ipv4) : <span className="text-subtle">–</span>}
+                    <CompanyTag on={routed.has(i.network)} />
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-[11.5px] text-subtle">Public IPv6</dt>
@@ -414,7 +427,10 @@ function Networking({ m }: { m: MachineView }) {
                 <tr key={i.name} className="border-b last:border-0">
                   <td className="px-4 py-2.5 font-mono text-[12.5px]">{i.name}</td>
                   <td className="px-4 py-2.5">{i.network}</td>
-                  <td className="px-4 py-2.5 font-mono text-[12.5px]">{i.ipv4 ? bare(i.ipv4) : <span className="text-subtle">–</span>}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12.5px]">
+                    {i.ipv4 ? bare(i.ipv4) : <span className="text-subtle">–</span>}
+                    <CompanyTag on={routed.has(i.network)} />
+                  </td>
                   <td className="px-4 py-2.5 font-mono text-[12.5px]">
                     {i.ipv6 ? (
                       <span className="flex items-center gap-1">
