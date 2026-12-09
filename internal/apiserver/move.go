@@ -101,14 +101,17 @@ func (m moves) Move(ctx context.Context, req *connect.Request[tenancyv1alpha1.Mo
 		}
 	}
 	// In the order every other write takes them: ipam, then attach, then
-	// those of the kinds that point at a machine, which keep one from being
-	// made pointing at a machine as it leaves (addressBinding,
-	// portForwardPorts, and customDomains, which an endpoint with hostnames
-	// takes), then quota.
+	// ipv4Pools, which keeps a placed machine landing on a routed network
+	// on its pool's nodes (routedLanding), then those of the kinds that
+	// point at a machine, which keep one from being made pointing at a
+	// machine as it leaves (addressBinding, portForwardPorts, and
+	// customDomains, which an endpoint with hostnames takes), then quota.
 	s.ipam.Lock()
 	defer s.ipam.Unlock()
 	s.attach.Lock()
 	defer s.attach.Unlock()
+	s.ipv4Pools.Lock()
+	defer s.ipv4Pools.Unlock()
 	s.addressBinding.Lock()
 	defer s.addressBinding.Unlock()
 	s.portForwardPorts.Lock()
@@ -117,7 +120,7 @@ func (m moves) Move(ctx context.Context, req *connect.Request[tenancyv1alpha1.Mo
 	defer s.customDomains.Unlock()
 	s.quota.Lock()
 	defer s.quota.Unlock()
-	sys := holding(s.system(ctx), &s.ipam, &s.attach, &s.addressBinding, &s.portForwardPorts, &s.customDomains, &s.quota)
+	sys := holding(s.system(ctx), &s.ipam, &s.attach, &s.ipv4Pools, &s.addressBinding, &s.portForwardPorts, &s.customDomains, &s.quota)
 	var res *tenancyv1alpha1.MoveResponse
 	err = s.atomically(sys, func(ctx context.Context) error {
 		mv := &move{s: s, p: p, req: r}
@@ -1866,6 +1869,9 @@ func (mv *move) writeMachine(ctx context.Context, o *movedMachine) error {
 		}
 	}
 	moved.Spec.Interfaces = landed
+	if err := mv.routedLanding(ctx, o.words()+" "+name, moved.GetSpec()); err != nil {
+		return err
+	}
 	// It mounts each share from the network it lands on, which the share
 	// lands on too (landShares).
 	for _, f := range moved.GetSpec().GetFileShares() {
@@ -1874,6 +1880,27 @@ func (mv *move) writeMachine(ctx context.Context, o *movedMachine) error {
 		}
 	}
 	return mv.moveObject(ctx, registry.Machine, m, moved, "The machine it runs as.")
+}
+
+// routedLanding refuses the move of a placed machine, named as what, whose
+// interfaces land on a routed network of the target whose pool does not
+// name its node, as admission refuses such a machine (checkRoutedPlacement):
+// a machine never moves.
+func (mv *move) routedLanding(ctx context.Context, what string, spec *computev1alpha1.MachineSpec) error {
+	node := spec.GetNode()
+	if node == "" {
+		return nil
+	}
+	r, why, err := mv.s.routedNodes(ctx, mv.to(), machineNetworks(spec))
+	switch {
+	case err != nil:
+		return err
+	case why != "":
+		mv.refuse("%s is on node %s, and in project %s %s", what, node, mv.to(), why)
+	case !r.keeps(node):
+		mv.refuse("%s is on node %s, and its routed networks in project %s are on %s; a machine never moves", what, node, mv.to(), r)
+	}
+	return nil
 }
 
 // ofProject is names, of objects of project, in words: "web/default,
@@ -1939,6 +1966,9 @@ func (mv *move) writeShare(ctx context.Context, sh *movedShare) error {
 			if p, err := netip.ParsePrefix(nic.GetIpv4()); err == nil {
 				sh.now[nic.GetNetwork()] = p.Addr().String()
 			}
+		}
+		if err := mv.routedLanding(ctx, "file share "+name+"'s server", server.GetSpec()); err != nil {
+			return err
 		}
 		if err := mv.moveObject(ctx, registry.Machine, m, server, "The machine that serves the share."); err != nil {
 			return err

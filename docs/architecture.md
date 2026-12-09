@@ -87,7 +87,11 @@ draws, to one interface and port of a container or VM
 (`decisions/networking.md`). An `EndpointService` offers one port of a
 container or VM to the project's other networks, each of which reaches it
 through a `NetworkEndpoint`, an address of its own range
-(`decisions/endpoint-services.md`). A
+(`decisions/endpoint-services.md`). A `Network` may be routed rather
+than NATed: its machines hold addresses of a company network directly,
+drawn from a global `IPv4Pool` the administrators keep, which the
+people of the tenants it lists read, and they run only on the pool's
+nodes (`decisions/routed-networks.md`). A
 `Secret` holds a project's credentials, such as registry logins that a
 container names to pull its image with: its values are write-only and
 stored sealed under a key outside the database, and a node gets a login

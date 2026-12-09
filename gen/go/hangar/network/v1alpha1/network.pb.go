@@ -22,6 +22,62 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// NetworkRouting is how a network's machines reach outside it over IPv4.
+type NetworkRouting int32
+
+const (
+	// Treated as NAT.
+	NetworkRouting_NETWORK_ROUTING_UNSPECIFIED NetworkRouting = 0
+	// Machines hold private addresses, which the host translates to its own
+	// on the way out; nothing outside can open a connection to them.
+	NetworkRouting_NETWORK_ROUTING_NAT NetworkRouting = 1
+	// Machines hold addresses of the company network the network's IPv4Pool
+	// is part of, delivered with no translation: other hosts of that network
+	// reach them directly, as their security groups allow.
+	NetworkRouting_NETWORK_ROUTING_ROUTED NetworkRouting = 2
+)
+
+// Enum value maps for NetworkRouting.
+var (
+	NetworkRouting_name = map[int32]string{
+		0: "NETWORK_ROUTING_UNSPECIFIED",
+		1: "NETWORK_ROUTING_NAT",
+		2: "NETWORK_ROUTING_ROUTED",
+	}
+	NetworkRouting_value = map[string]int32{
+		"NETWORK_ROUTING_UNSPECIFIED": 0,
+		"NETWORK_ROUTING_NAT":         1,
+		"NETWORK_ROUTING_ROUTED":      2,
+	}
+)
+
+func (x NetworkRouting) Enum() *NetworkRouting {
+	p := new(NetworkRouting)
+	*p = x
+	return p
+}
+
+func (x NetworkRouting) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NetworkRouting) Descriptor() protoreflect.EnumDescriptor {
+	return file_hangar_network_v1alpha1_network_proto_enumTypes[0].Descriptor()
+}
+
+func (NetworkRouting) Type() protoreflect.EnumType {
+	return &file_hangar_network_v1alpha1_network_proto_enumTypes[0]
+}
+
+func (x NetworkRouting) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use NetworkRouting.Descriptor instead.
+func (NetworkRouting) EnumDescriptor() ([]byte, []int) {
+	return file_hangar_network_v1alpha1_network_proto_rawDescGZIP(), []int{0}
+}
+
 // Network is a private network inside a project: its own address space and
 // its own network namespace on every node that runs one of its machines.
 // Every project gets one named "default". See docs/decisions/networking.md.
@@ -104,10 +160,21 @@ func (x *Network) GetStatus() *NetworkStatus {
 // NetworkSpec is the network's address space.
 type NetworkSpec struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// IPv4 range machines get addresses from, such as "10.0.0.0/24": a private
-	// (RFC 1918) range between /16 and /28. Networks may overlap each other.
-	// The first usable address is the network's gateway.
-	Ipv4Cidr      string `protobuf:"bytes,1,opt,name=ipv4_cidr,json=ipv4Cidr,proto3" json:"ipv4_cidr,omitempty"`
+	// IPv4 range machines get addresses from, such as "10.0.0.0/24". On a NAT
+	// network it is a private (RFC 1918) range between /16 and /28, and
+	// networks may overlap each other. On a ROUTED network it is a range
+	// between /16 and /29 inside one of its pool's spec.cidrs, which no other
+	// routed network overlaps. The first usable address is the network's
+	// gateway.
+	Ipv4Cidr string `protobuf:"bytes,1,opt,name=ipv4_cidr,json=ipv4Cidr,proto3" json:"ipv4_cidr,omitempty"`
+	// How the network's machines reach outside it over IPv4. Unset is NAT.
+	// The "default" network is always NAT. See
+	// docs/decisions/routed-networks.md.
+	Routing NetworkRouting `protobuf:"varint,2,opt,name=routing,proto3,enum=hangar.network.v1alpha1.NetworkRouting" json:"routing,omitempty"`
+	// Name of the IPv4Pool a ROUTED network's range is drawn from; set only
+	// on a ROUTED network. Only a project whose tenant the pool lists in
+	// spec.tenants may draw from it.
+	Ipv4Pool      string `protobuf:"bytes,3,opt,name=ipv4_pool,json=ipv4Pool,proto3" json:"ipv4_pool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -145,6 +212,20 @@ func (*NetworkSpec) Descriptor() ([]byte, []int) {
 func (x *NetworkSpec) GetIpv4Cidr() string {
 	if x != nil {
 		return x.Ipv4Cidr
+	}
+	return ""
+}
+
+func (x *NetworkSpec) GetRouting() NetworkRouting {
+	if x != nil {
+		return x.Routing
+	}
+	return NetworkRouting_NETWORK_ROUTING_UNSPECIFIED
+}
+
+func (x *NetworkSpec) GetIpv4Pool() string {
+	if x != nil {
+		return x.Ipv4Pool
 	}
 	return ""
 }
@@ -919,9 +1000,11 @@ const file_hangar_network_v1alpha1_network_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1a.hangar.meta.v1.ObjectMetaR\bmetadata\x128\n" +
 	"\x04spec\x18\x04 \x01(\v2$.hangar.network.v1alpha1.NetworkSpecR\x04spec\x12>\n" +
 	"\x06status\x18\x05 \x01(\v2&.hangar.network.v1alpha1.NetworkStatusR\x06status:\x1e\x8a\xb5\x18\x1a\n" +
-	"\aNetwork\x12\bnetworks\x1a\x03net \x01\"2\n" +
+	"\aNetwork\x12\bnetworks\x1a\x03net \x01\"\xa2\x01\n" +
 	"\vNetworkSpec\x12#\n" +
-	"\tipv4_cidr\x18\x01 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\bipv4Cidr\"\x9e\x01\n" +
+	"\tipv4_cidr\x18\x01 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\bipv4Cidr\x12I\n" +
+	"\arouting\x18\x02 \x01(\x0e2'.hangar.network.v1alpha1.NetworkRoutingB\x06\x8a\xb5\x18\x02\b\x01R\arouting\x12#\n" +
+	"\tipv4_pool\x18\x03 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\bipv4Pool\"\x9e\x01\n" +
 	"\rNetworkStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
 	"\n" +
@@ -975,7 +1058,11 @@ const file_hangar_network_v1alpha1_network_proto_rawDesc = "" +
 	"\x19expected_resource_version\x18\x04 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
 	"\x1a_expected_resource_version\"Y\n" +
 	"\x1bUpdateNetworkStatusResponse\x12:\n" +
-	"\anetwork\x18\x01 \x01(\v2 .hangar.network.v1alpha1.NetworkR\anetwork2\xb6\x05\n" +
+	"\anetwork\x18\x01 \x01(\v2 .hangar.network.v1alpha1.NetworkR\anetwork*f\n" +
+	"\x0eNetworkRouting\x12\x1f\n" +
+	"\x1bNETWORK_ROUTING_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13NETWORK_ROUTING_NAT\x10\x01\x12\x1a\n" +
+	"\x16NETWORK_ROUTING_ROUTED\x10\x022\xb6\x05\n" +
 	"\x0eNetworkService\x12e\n" +
 	"\n" +
 	"GetNetwork\x12*.hangar.network.v1alpha1.GetNetworkRequest\x1a+.hangar.network.v1alpha1.GetNetworkResponse\x12k\n" +
@@ -998,58 +1085,61 @@ func file_hangar_network_v1alpha1_network_proto_rawDescGZIP() []byte {
 	return file_hangar_network_v1alpha1_network_proto_rawDescData
 }
 
+var file_hangar_network_v1alpha1_network_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_hangar_network_v1alpha1_network_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_hangar_network_v1alpha1_network_proto_goTypes = []any{
-	(*Network)(nil),                     // 0: hangar.network.v1alpha1.Network
-	(*NetworkSpec)(nil),                 // 1: hangar.network.v1alpha1.NetworkSpec
-	(*NetworkStatus)(nil),               // 2: hangar.network.v1alpha1.NetworkStatus
-	(*GetNetworkRequest)(nil),           // 3: hangar.network.v1alpha1.GetNetworkRequest
-	(*GetNetworkResponse)(nil),          // 4: hangar.network.v1alpha1.GetNetworkResponse
-	(*ListNetworksRequest)(nil),         // 5: hangar.network.v1alpha1.ListNetworksRequest
-	(*ListNetworksResponse)(nil),        // 6: hangar.network.v1alpha1.ListNetworksResponse
-	(*WatchNetworksRequest)(nil),        // 7: hangar.network.v1alpha1.WatchNetworksRequest
-	(*WatchNetworksResponse)(nil),       // 8: hangar.network.v1alpha1.WatchNetworksResponse
-	(*ApplyNetworkRequest)(nil),         // 9: hangar.network.v1alpha1.ApplyNetworkRequest
-	(*ApplyNetworkResponse)(nil),        // 10: hangar.network.v1alpha1.ApplyNetworkResponse
-	(*DeleteNetworkRequest)(nil),        // 11: hangar.network.v1alpha1.DeleteNetworkRequest
-	(*DeleteNetworkResponse)(nil),       // 12: hangar.network.v1alpha1.DeleteNetworkResponse
-	(*UpdateNetworkStatusRequest)(nil),  // 13: hangar.network.v1alpha1.UpdateNetworkStatusRequest
-	(*UpdateNetworkStatusResponse)(nil), // 14: hangar.network.v1alpha1.UpdateNetworkStatusResponse
-	(*v1.ObjectMeta)(nil),               // 15: hangar.meta.v1.ObjectMeta
-	(*v1.Condition)(nil),                // 16: hangar.meta.v1.Condition
-	(v1.EventType)(0),                   // 17: hangar.meta.v1.EventType
+	(NetworkRouting)(0),                 // 0: hangar.network.v1alpha1.NetworkRouting
+	(*Network)(nil),                     // 1: hangar.network.v1alpha1.Network
+	(*NetworkSpec)(nil),                 // 2: hangar.network.v1alpha1.NetworkSpec
+	(*NetworkStatus)(nil),               // 3: hangar.network.v1alpha1.NetworkStatus
+	(*GetNetworkRequest)(nil),           // 4: hangar.network.v1alpha1.GetNetworkRequest
+	(*GetNetworkResponse)(nil),          // 5: hangar.network.v1alpha1.GetNetworkResponse
+	(*ListNetworksRequest)(nil),         // 6: hangar.network.v1alpha1.ListNetworksRequest
+	(*ListNetworksResponse)(nil),        // 7: hangar.network.v1alpha1.ListNetworksResponse
+	(*WatchNetworksRequest)(nil),        // 8: hangar.network.v1alpha1.WatchNetworksRequest
+	(*WatchNetworksResponse)(nil),       // 9: hangar.network.v1alpha1.WatchNetworksResponse
+	(*ApplyNetworkRequest)(nil),         // 10: hangar.network.v1alpha1.ApplyNetworkRequest
+	(*ApplyNetworkResponse)(nil),        // 11: hangar.network.v1alpha1.ApplyNetworkResponse
+	(*DeleteNetworkRequest)(nil),        // 12: hangar.network.v1alpha1.DeleteNetworkRequest
+	(*DeleteNetworkResponse)(nil),       // 13: hangar.network.v1alpha1.DeleteNetworkResponse
+	(*UpdateNetworkStatusRequest)(nil),  // 14: hangar.network.v1alpha1.UpdateNetworkStatusRequest
+	(*UpdateNetworkStatusResponse)(nil), // 15: hangar.network.v1alpha1.UpdateNetworkStatusResponse
+	(*v1.ObjectMeta)(nil),               // 16: hangar.meta.v1.ObjectMeta
+	(*v1.Condition)(nil),                // 17: hangar.meta.v1.Condition
+	(v1.EventType)(0),                   // 18: hangar.meta.v1.EventType
 }
 var file_hangar_network_v1alpha1_network_proto_depIdxs = []int32{
-	15, // 0: hangar.network.v1alpha1.Network.metadata:type_name -> hangar.meta.v1.ObjectMeta
-	1,  // 1: hangar.network.v1alpha1.Network.spec:type_name -> hangar.network.v1alpha1.NetworkSpec
-	2,  // 2: hangar.network.v1alpha1.Network.status:type_name -> hangar.network.v1alpha1.NetworkStatus
-	16, // 3: hangar.network.v1alpha1.NetworkStatus.conditions:type_name -> hangar.meta.v1.Condition
-	0,  // 4: hangar.network.v1alpha1.GetNetworkResponse.network:type_name -> hangar.network.v1alpha1.Network
-	0,  // 5: hangar.network.v1alpha1.ListNetworksResponse.items:type_name -> hangar.network.v1alpha1.Network
-	17, // 6: hangar.network.v1alpha1.WatchNetworksResponse.type:type_name -> hangar.meta.v1.EventType
-	0,  // 7: hangar.network.v1alpha1.WatchNetworksResponse.network:type_name -> hangar.network.v1alpha1.Network
-	0,  // 8: hangar.network.v1alpha1.ApplyNetworkRequest.network:type_name -> hangar.network.v1alpha1.Network
-	0,  // 9: hangar.network.v1alpha1.ApplyNetworkResponse.network:type_name -> hangar.network.v1alpha1.Network
-	0,  // 10: hangar.network.v1alpha1.DeleteNetworkResponse.network:type_name -> hangar.network.v1alpha1.Network
-	2,  // 11: hangar.network.v1alpha1.UpdateNetworkStatusRequest.status:type_name -> hangar.network.v1alpha1.NetworkStatus
-	0,  // 12: hangar.network.v1alpha1.UpdateNetworkStatusResponse.network:type_name -> hangar.network.v1alpha1.Network
-	3,  // 13: hangar.network.v1alpha1.NetworkService.GetNetwork:input_type -> hangar.network.v1alpha1.GetNetworkRequest
-	5,  // 14: hangar.network.v1alpha1.NetworkService.ListNetworks:input_type -> hangar.network.v1alpha1.ListNetworksRequest
-	7,  // 15: hangar.network.v1alpha1.NetworkService.WatchNetworks:input_type -> hangar.network.v1alpha1.WatchNetworksRequest
-	9,  // 16: hangar.network.v1alpha1.NetworkService.ApplyNetwork:input_type -> hangar.network.v1alpha1.ApplyNetworkRequest
-	11, // 17: hangar.network.v1alpha1.NetworkService.DeleteNetwork:input_type -> hangar.network.v1alpha1.DeleteNetworkRequest
-	13, // 18: hangar.network.v1alpha1.NetworkService.UpdateNetworkStatus:input_type -> hangar.network.v1alpha1.UpdateNetworkStatusRequest
-	4,  // 19: hangar.network.v1alpha1.NetworkService.GetNetwork:output_type -> hangar.network.v1alpha1.GetNetworkResponse
-	6,  // 20: hangar.network.v1alpha1.NetworkService.ListNetworks:output_type -> hangar.network.v1alpha1.ListNetworksResponse
-	8,  // 21: hangar.network.v1alpha1.NetworkService.WatchNetworks:output_type -> hangar.network.v1alpha1.WatchNetworksResponse
-	10, // 22: hangar.network.v1alpha1.NetworkService.ApplyNetwork:output_type -> hangar.network.v1alpha1.ApplyNetworkResponse
-	12, // 23: hangar.network.v1alpha1.NetworkService.DeleteNetwork:output_type -> hangar.network.v1alpha1.DeleteNetworkResponse
-	14, // 24: hangar.network.v1alpha1.NetworkService.UpdateNetworkStatus:output_type -> hangar.network.v1alpha1.UpdateNetworkStatusResponse
-	19, // [19:25] is the sub-list for method output_type
-	13, // [13:19] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	16, // 0: hangar.network.v1alpha1.Network.metadata:type_name -> hangar.meta.v1.ObjectMeta
+	2,  // 1: hangar.network.v1alpha1.Network.spec:type_name -> hangar.network.v1alpha1.NetworkSpec
+	3,  // 2: hangar.network.v1alpha1.Network.status:type_name -> hangar.network.v1alpha1.NetworkStatus
+	0,  // 3: hangar.network.v1alpha1.NetworkSpec.routing:type_name -> hangar.network.v1alpha1.NetworkRouting
+	17, // 4: hangar.network.v1alpha1.NetworkStatus.conditions:type_name -> hangar.meta.v1.Condition
+	1,  // 5: hangar.network.v1alpha1.GetNetworkResponse.network:type_name -> hangar.network.v1alpha1.Network
+	1,  // 6: hangar.network.v1alpha1.ListNetworksResponse.items:type_name -> hangar.network.v1alpha1.Network
+	18, // 7: hangar.network.v1alpha1.WatchNetworksResponse.type:type_name -> hangar.meta.v1.EventType
+	1,  // 8: hangar.network.v1alpha1.WatchNetworksResponse.network:type_name -> hangar.network.v1alpha1.Network
+	1,  // 9: hangar.network.v1alpha1.ApplyNetworkRequest.network:type_name -> hangar.network.v1alpha1.Network
+	1,  // 10: hangar.network.v1alpha1.ApplyNetworkResponse.network:type_name -> hangar.network.v1alpha1.Network
+	1,  // 11: hangar.network.v1alpha1.DeleteNetworkResponse.network:type_name -> hangar.network.v1alpha1.Network
+	3,  // 12: hangar.network.v1alpha1.UpdateNetworkStatusRequest.status:type_name -> hangar.network.v1alpha1.NetworkStatus
+	1,  // 13: hangar.network.v1alpha1.UpdateNetworkStatusResponse.network:type_name -> hangar.network.v1alpha1.Network
+	4,  // 14: hangar.network.v1alpha1.NetworkService.GetNetwork:input_type -> hangar.network.v1alpha1.GetNetworkRequest
+	6,  // 15: hangar.network.v1alpha1.NetworkService.ListNetworks:input_type -> hangar.network.v1alpha1.ListNetworksRequest
+	8,  // 16: hangar.network.v1alpha1.NetworkService.WatchNetworks:input_type -> hangar.network.v1alpha1.WatchNetworksRequest
+	10, // 17: hangar.network.v1alpha1.NetworkService.ApplyNetwork:input_type -> hangar.network.v1alpha1.ApplyNetworkRequest
+	12, // 18: hangar.network.v1alpha1.NetworkService.DeleteNetwork:input_type -> hangar.network.v1alpha1.DeleteNetworkRequest
+	14, // 19: hangar.network.v1alpha1.NetworkService.UpdateNetworkStatus:input_type -> hangar.network.v1alpha1.UpdateNetworkStatusRequest
+	5,  // 20: hangar.network.v1alpha1.NetworkService.GetNetwork:output_type -> hangar.network.v1alpha1.GetNetworkResponse
+	7,  // 21: hangar.network.v1alpha1.NetworkService.ListNetworks:output_type -> hangar.network.v1alpha1.ListNetworksResponse
+	9,  // 22: hangar.network.v1alpha1.NetworkService.WatchNetworks:output_type -> hangar.network.v1alpha1.WatchNetworksResponse
+	11, // 23: hangar.network.v1alpha1.NetworkService.ApplyNetwork:output_type -> hangar.network.v1alpha1.ApplyNetworkResponse
+	13, // 24: hangar.network.v1alpha1.NetworkService.DeleteNetwork:output_type -> hangar.network.v1alpha1.DeleteNetworkResponse
+	15, // 25: hangar.network.v1alpha1.NetworkService.UpdateNetworkStatus:output_type -> hangar.network.v1alpha1.UpdateNetworkStatusResponse
+	20, // [20:26] is the sub-list for method output_type
+	14, // [14:20] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_hangar_network_v1alpha1_network_proto_init() }
@@ -1064,13 +1154,14 @@ func file_hangar_network_v1alpha1_network_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_network_v1alpha1_network_proto_rawDesc), len(file_hangar_network_v1alpha1_network_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_hangar_network_v1alpha1_network_proto_goTypes,
 		DependencyIndexes: file_hangar_network_v1alpha1_network_proto_depIdxs,
+		EnumInfos:         file_hangar_network_v1alpha1_network_proto_enumTypes,
 		MessageInfos:      file_hangar_network_v1alpha1_network_proto_msgTypes,
 	}.Build()
 	File_hangar_network_v1alpha1_network_proto = out.File

@@ -223,6 +223,11 @@ type kindHooks struct {
 	// warn, if set, returns what the caller of a successful apply should
 	// know about the stored object, which the answer carries as warnings.
 	warn func(s *Server, obj proto.Message) []string
+	// immutableAlike, if set, returns obj, or a copy, with what means the
+	// same written one way, for comparing the stored and the applied
+	// object's immutable fields alone: an enum's unset value and the value
+	// it stands for. The object is stored as applied.
+	immutableAlike func(obj proto.Message) proto.Message
 }
 
 func projectTarget(_ *Server, key resource.Key, _ proto.Message, _ bool) authz.Target {
@@ -363,7 +368,11 @@ func hooksFor(r registry.Resource) kindHooks {
 			systemManaged: true,
 			nodeOf:        func(obj proto.Message) string { return obj.(*computev1alpha1.Machine).GetSpec().GetNode() },
 			writeLocks:    only(attachLock),
-			forNode:       machineForNode,
+			// A placed one's apply holds ipv4Pools too: its routed networks'
+			// pools are checked against its node, and a pool's nodes against
+			// it.
+			applyLocks: machinePoolLock,
+			forNode:    machineForNode,
 		}
 	case registry.Disk.Kind:
 		// A disk's node reports on it once the scheduler has bound it there.
@@ -543,7 +552,10 @@ func hooksFor(r registry.Resource) kindHooks {
 		// Its writes hold attach: whether a share is on it, and as it is
 		// made whether a share naming it is on another network of an
 		// overlapping range, are checked against the shares, and a share
-		// joining it against it.
+		// joining it against it. A ROUTED one's apply holds ipv4Pools too:
+		// its range is checked against its pool and the other routed
+		// networks, and a pool's change against them
+		// (docs/decisions/routed-networks.md).
 		return kindHooks{
 			target:       projectTarget,
 			owner:        ownedByProject,
@@ -551,6 +563,27 @@ func hooksFor(r registry.Resource) kindHooks {
 			beforeDelete: refuseDeletingInUse,
 			finalizers:   []string{NetworkInUseFinalizer},
 			writeLocks:   only(attachLock),
+			applyLocks:   routedNetworkLock,
+			// NAT routing is what unset means, either way.
+			immutableAlike: networkImmutableAlike,
+		}
+	case registry.IPv4Pool.Kind:
+		// Platform administrators keep the pools; the people of the tenants
+		// a pool lists read it, and of the tenants it lists only their own
+		// (hidePoolTenants). Its
+		// writes hold ipv4Pools, as a routed network's apply does: its
+		// ranges are checked against the other pools and the routed
+		// networks drawing from it (docs/decisions/routed-networks.md).
+		return kindHooks{
+			target: platformTarget,
+			// Who may read it is the listed tenants' people too, whom only
+			// the object names.
+			targetNeedsObject: true,
+			readableBy:        readsIPv4Pool,
+			forReader:         hidePoolTenants,
+			validate:          validateIPv4Pool,
+			beforeDelete:      refuseDeletingPoolInUse,
+			writeLocks:        only(ipv4PoolsLock),
 		}
 	case registry.SecurityGroup.Kind:
 		return kindHooks{
@@ -1235,6 +1268,9 @@ func validateMachine(ctx context.Context, s *Server, _ auth.Principal, old, obj 
 	if err := s.checkAttaching(ctx, meta, oldSpec, spec); err != nil {
 		return err
 	}
+	if err := s.checkRoutedPlacement(ctx, meta.GetProject(), oldSpec, spec); err != nil {
+		return err
+	}
 	if err := s.checkHeldDisks(ctx, meta.GetProject(), "machine "+meta.GetName(), computeapi.MachineDisks(spec),
 		computeapi.MachineDisks(oldSpec), spec.GetRunState() == computev1alpha1.MachineRunState_MACHINE_RUN_STATE_RUNNING,
 		oldSpec.GetRunState() == computev1alpha1.MachineRunState_MACHINE_RUN_STATE_RUNNING); err != nil {
@@ -1277,30 +1313,53 @@ var privateIPv4 = []netip.Prefix{
 
 // validateNetwork checks a network's range, and, as a network is made, that
 // no share naming it is on another network of an overlapping range. Its
-// range never changes once made.
-func validateNetwork(ctx context.Context, s *Server, _ auth.Principal, old, obj proto.Message) error {
+// range, routing and pool never change once made. A ROUTED network's range
+// is its pool's, checked by validateRoutedNetwork; a NAT network's is
+// private.
+func validateNetwork(ctx context.Context, s *Server, p auth.Principal, old, obj proto.Message) error {
 	n := obj.(*networkv1alpha1.Network)
 	cidr := n.GetSpec().GetIpv4Cidr()
 	if n.GetMetadata().GetName() == computeapi.DefaultNetwork && cidr != DefaultNetworkCIDR {
 		return invalid("network %q always has spec.ipv4_cidr %s; give another range another name", computeapi.DefaultNetwork, DefaultNetworkCIDR)
 	}
-	p, err := netip.ParsePrefix(cidr)
-	if err != nil || !p.Addr().Is4() {
+	routed := false
+	switch n.GetSpec().GetRouting() {
+	case networkv1alpha1.NetworkRouting_NETWORK_ROUTING_UNSPECIFIED, networkv1alpha1.NetworkRouting_NETWORK_ROUTING_NAT:
+	case networkv1alpha1.NetworkRouting_NETWORK_ROUTING_ROUTED:
+		if n.GetMetadata().GetName() == computeapi.DefaultNetwork {
+			return invalid("network %q is always NAT; give a routed network another name", computeapi.DefaultNetwork)
+		}
+		routed = true
+	default:
+		return invalid("spec.routing %v is not NETWORK_ROUTING_NAT or NETWORK_ROUTING_ROUTED", n.GetSpec().GetRouting())
+	}
+	if !routed && n.GetSpec().GetIpv4Pool() != "" {
+		return invalid("spec.ipv4_pool is set only on a ROUTED network")
+	}
+	prefix, err := netip.ParsePrefix(cidr)
+	if err != nil || !prefix.Addr().Is4() {
 		return invalid("spec.ipv4_cidr %q is not an IPv4 range such as 10.0.0.0/24", cidr)
 	}
-	if p != p.Masked() {
-		return invalid("spec.ipv4_cidr %q has host bits set; did you mean %s?", cidr, p.Masked())
+	if prefix != prefix.Masked() {
+		return invalid("spec.ipv4_cidr %q has host bits set; did you mean %s?", cidr, prefix.Masked())
 	}
-	if p.Bits() < 16 || p.Bits() > 28 {
-		return invalid("spec.ipv4_cidr %q must be between /16 and /28", cidr)
-	}
-	if !slices.ContainsFunc(privateIPv4, func(r netip.Prefix) bool { return r.Bits() <= p.Bits() && r.Contains(p.Addr()) }) {
-		return invalid("spec.ipv4_cidr %q is not inside a private range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)", cidr)
+	if !routed {
+		if prefix.Bits() < 16 || prefix.Bits() > 28 {
+			return invalid("spec.ipv4_cidr %q must be between /16 and /28", cidr)
+		}
+		if !slices.ContainsFunc(privateIPv4, func(r netip.Prefix) bool { return r.Bits() <= prefix.Bits() && r.Contains(prefix.Addr()) }) {
+			return invalid("spec.ipv4_cidr %q is not inside a private range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)", cidr)
+		}
 	}
 	if old != nil {
 		return nil
 	}
-	return s.checkRangeOfShares(ctx, n.GetMetadata().GetProject(), n.GetMetadata().GetName(), p)
+	if routed {
+		if err := validateRoutedNetwork(ctx, s, p, n, prefix); err != nil {
+			return err
+		}
+	}
+	return s.checkRangeOfShares(ctx, n.GetMetadata().GetProject(), n.GetMetadata().GetName(), prefix)
 }
 
 // grantTenantOwner binds the tenant's creator as its owner. The binding is

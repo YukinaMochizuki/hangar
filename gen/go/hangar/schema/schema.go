@@ -51,6 +51,9 @@ var networkv1alpha1CustomDomain []byte
 //go:embed network_v1alpha1_endpointservice.json
 var networkv1alpha1EndpointService []byte
 
+//go:embed network_v1alpha1_ipv4pool.json
+var networkv1alpha1IPv4Pool []byte
+
 //go:embed network_v1alpha1_network.json
 var networkv1alpha1Network []byte
 
@@ -123,6 +126,8 @@ func Get(group, version, kind string) ([]byte, bool) {
 		return networkv1alpha1CustomDomain, true
 	case "network/v1alpha1/EndpointService":
 		return networkv1alpha1EndpointService, true
+	case "network/v1alpha1/IPv4Pool":
+		return networkv1alpha1IPv4Pool, true
 	case "network/v1alpha1/Network":
 		return networkv1alpha1Network, true
 	case "network/v1alpha1/NetworkEndpoint":

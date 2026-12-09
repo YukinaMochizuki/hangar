@@ -33,6 +33,7 @@ the change.
 | `authentication.md` | Sign-in through Google and Hangar's own sessions and tokens for people and agents; peer credentials for the node, the edge and root on the host |
 | `cloudflare-setup.md` | Cloudflare is DNS alone: DNS-only records at the host, converged by `hangar-cloudflare`, which changes only what its state file records |
 | `networking.md` | Per-network namespaces, security groups, routed IPv6; networks reach only the front door's ports of the host |
+| `routed-networks.md` | A ROUTED `Network` holds a company network's IPv4 with no NAT, drawn from an administrator's `IPv4Pool`, which says how the company reaches it (a static route to one node, or proxy ARP) and which tenants may draw from it; routed machines run on the pool's nodes, and root's rules stay bounded by the pools |
 | `streaming-transport.md` | Bidirectional streams over WebSocket |
 | `testing-strategy.md` | Test layers, fakes held honest by conformance tests, a disposable testbed |
 | `node-agent.md` | The node agent keeps no state, reads the host back, and sweeps what nothing accounts for |

@@ -23,7 +23,7 @@ const (
 
 var (
 	packagePattern = regexp.MustCompile(`^hangar\.[a-z]+\.v[0-9]+((alpha|beta)[0-9]+)?$`)
-	lowerPattern   = regexp.MustCompile(`^[a-z]+$`)
+	lowerPattern   = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 )
 
 // Result is what Check found: the resources it saw and every violation.
@@ -86,7 +86,7 @@ func (c *checker) options(m protoreflect.MessageDescriptor, opts *metav1.Resourc
 		c.errorf(m, "resource kind %q must equal the message name", opts.GetKind())
 	}
 	if !lowerPattern.MatchString(opts.GetPlural()) {
-		c.errorf(m, "resource plural %q must be lowercase letters", opts.GetPlural())
+		c.errorf(m, "resource plural %q must be lowercase letters and digits, starting with a letter", opts.GetPlural())
 	}
 	if opts.GetScope() == metav1.Scope_SCOPE_UNSPECIFIED {
 		c.errorf(m, "resource scope is unspecified")
@@ -97,7 +97,7 @@ func (c *checker) options(m protoreflect.MessageDescriptor, opts *metav1.Resourc
 	}
 	for _, s := range opts.GetShortNames() {
 		if !lowerPattern.MatchString(s) {
-			c.errorf(m, "short name %q must be lowercase letters", s)
+			c.errorf(m, "short name %q must be lowercase letters and digits, starting with a letter", s)
 		}
 		c.claim(m, s)
 	}
@@ -282,13 +282,19 @@ func (c *checker) service(f protoreflect.FileDescriptor, m protoreflect.MessageD
 	}
 }
 
+// snake is a kind's name as a proto field name: a word starts at a capital
+// after a lower-case letter or a digit, so an acronym stays one word, as
+// "IPv4Pool" is "ipv4_pool".
 func snake(s string) string {
 	var b strings.Builder
-	for i, r := range s {
-		if r >= 'A' && r <= 'Z' {
-			if i > 0 {
-				b.WriteByte('_')
-			}
+	prev := rune(0)
+	for _, r := range s {
+		upper := r >= 'A' && r <= 'Z'
+		if upper && ((prev >= 'a' && prev <= 'z') || (prev >= '0' && prev <= '9')) {
+			b.WriteByte('_')
+		}
+		prev = r
+		if upper {
 			r += 'a' - 'A'
 		}
 		b.WriteRune(r)

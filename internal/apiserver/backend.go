@@ -861,7 +861,11 @@ func (b *backend) update(ctx context.Context, p auth.Principal, key resource.Key
 	if oldMeta.GetDeleteTime() != nil {
 		return resource.ApplyResult{}, failedPrecondition("%s %s is being deleted", b.r.Kind, key.Name)
 	}
-	if changed := object.ImmutableChanges(old, in); len(changed) > 0 {
+	was, now := old, in
+	if b.hooks.immutableAlike != nil {
+		was, now = b.hooks.immutableAlike(old), b.hooks.immutableAlike(in)
+	}
+	if changed := object.ImmutableChanges(was, now); len(changed) > 0 {
 		return resource.ApplyResult{}, invalid("immutable fields changed: %s", strings.Join(changed, ", "))
 	}
 	if err := b.s.admit(ctx, b, p, old, in); err != nil {

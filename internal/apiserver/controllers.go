@@ -219,6 +219,15 @@ func (s *Server) newControllers() []*controller.Controller {
 			},
 		},
 		{
+			Name: "ipv4pool", Source: controller.StoreSource{Store: s.store}, Clock: s.clock, Log: s.log,
+			Reconciler: controller.ReconcilerFunc(s.reconcileIPv4Pool),
+			Watches: []controller.Watch{
+				{Kind: registry.IPv4Pool.Kind, Map: controller.Self},
+				// A routed network made or gone changes what its pool holds.
+				{Kind: registry.Network.Kind, Map: poolOfNetwork, SkipResync: true},
+			},
+		},
+		{
 			Name: "scheduler", Source: controller.StoreSource{Store: s.store}, Clock: s.clock, Log: s.log,
 			Reconciler: controller.ReconcilerFunc(s.reconcileMachine),
 			Watches: []controller.Watch{
@@ -230,6 +239,9 @@ func (s *Server) newControllers() []*controller.Controller {
 				{Kind: registry.Disk.Kind, Map: s.unscheduledMachines, SkipResync: true},
 				// And a file share going, whose volume its node keeps until then.
 				{Kind: registry.FileShare.Kind, Map: s.unscheduledMachines, SkipResync: true},
+				// And a pool naming other nodes, which are where its routed
+				// networks' machines must go.
+				{Kind: registry.IPv4Pool.Kind, Map: s.unscheduledMachines, SkipResync: true},
 			},
 		},
 		s.usageController(),
@@ -887,7 +899,11 @@ func (s *Server) place(ctx context.Context, m *computev1alpha1.Machine) (*comput
 		}
 		extra = add(extra, wholeGi(b)*quantity.GiB)
 	}
-	node, why, err := s.pickNode(ctx, m, disksOn, extra)
+	routed, why, err := s.routedNodes(ctx, m.GetMetadata().GetProject(), machineNetworks(m.GetSpec()))
+	if err != nil || why != "" {
+		return nil, "", why, err
+	}
+	node, why, err := s.pickNode(ctx, m, disksOn, routed, extra)
 	if err != nil || node == "" {
 		return nil, "", why, err
 	}
@@ -1096,13 +1112,28 @@ func (s *Server) resizeFits(ctx context.Context, node string, machine resource.K
 // Memory and disk cannot be overcommitted, but within a tenant's own memory
 // pool, or past the reservations of the host pool's machines, which their
 // node makes room for; vCPUs are shared. If only is not empty,
-// the node of that name is the only one considered. With no fit, it says why.
-func (s *Server) pickNode(ctx context.Context, m *computev1alpha1.Machine, only string, extra uint64) (string, string, error) {
-	if only == "" {
-		return s.pickNodeAmong(ctx, m, nil, "", extra)
+// the node of that name is the only one considered; if routed is not nil,
+// only the nodes it keeps are. With no fit, it says why.
+func (s *Server) pickNode(ctx context.Context, m *computev1alpha1.Machine, only string, routed *routedPlacement, extra uint64) (string, string, error) {
+	if routed == nil {
+		if only == "" {
+			return s.pickNodeAmong(ctx, m, nil, "", extra)
+		}
+		return s.pickNodeAmong(ctx, m, func(n *computev1alpha1.Node) bool { return n.GetMetadata().GetName() == only },
+			fmt.Sprintf("its disks or file shares live on node %s, which is not registered", only), extra)
 	}
-	return s.pickNodeAmong(ctx, m, func(n *computev1alpha1.Node) bool { return n.GetMetadata().GetName() == only },
-		fmt.Sprintf("its disks or file shares live on node %s, which is not registered", only), extra)
+	none := fmt.Sprintf("its routed networks are on %s, which is not registered", routed)
+	if only != "" {
+		none = fmt.Sprintf("its disks or file shares live on node %s, and its routed networks are on %s", only, routed)
+	}
+	node, why, err := s.pickNodeAmong(ctx, m, func(n *computev1alpha1.Node) bool {
+		name := n.GetMetadata().GetName()
+		return (only == "" || name == only) && routed.keeps(name)
+	}, none, extra)
+	if why != "" && why != none {
+		why += "; its routed networks are on " + routed.String()
+	}
+	return node, why, err
 }
 
 // pickNodeAmong is pickNode among the registered nodes keep keeps, all

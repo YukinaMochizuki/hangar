@@ -184,6 +184,14 @@ type Server struct {
 	// portForwardPorts, customDomains, quota, so nothing may take an earlier
 	// one of them while holding a later one.
 	customDomains sync.Mutex
+	// ipv4Pools serializes every apply and delete of an IPv4Pool, every
+	// apply of a ROUTED Network and of a placed Machine, and every move, so
+	// no two routed networks hold one range, none is made from a pool being
+	// deleted, no pool shrinks from under one, and no placed machine is on
+	// a routed network whose pool leaves out its node. The backend takes it
+	// after attach and before quota; a move after attach and before
+	// addressBinding.
+	ipv4Pools sync.Mutex
 	// domainChecks bounds CheckCustomDomain's lookups.
 	domainChecks checkLimiter
 	// addressBinding serializes every apply and delete of an Address, so
