@@ -132,6 +132,18 @@ are sized up front just as its root disk was, so a Disk grows the same way.
   about 131k. Growing adds inodes in proportion, so inodes count toward the
   threshold as bytes do. A guest whose hangar-init predates saying its
   inodes says none, and grows on its bytes alone until its next boot.
+- A burst fills a disk faster than the node asks: `go mod download`
+  unpacking a module of 127k files ran a 2.9G volume out of inodes in
+  about two seconds, failed, and removed them, and every ask, 15 seconds
+  apart, found it 58% full. So hangar-init reads each filesystem every
+  `boot.PeakEvery` and says the most it used in the last `boot.PeakHold`
+  (30 to 60 seconds), of bytes and of inodes alike (`boot.Peak`): every
+  ask in that time says it, so one the node drops is not lost, and a
+  filesystem grown since starts over. A guest whose hangar-init predates
+  it says only the moment it is asked, until its next boot. A step asked
+  for on such a peak is asked for only while the peak is held: one that
+  does not fit then (`DiskGrowBlocked`) is not tried again when room
+  comes, until the disk fills again.
 - A guest is not trusted: one reporting itself full grows its own disk to
   its own `max`, which its tenant's quota pays for, and no further.
 - A disk only grows; nothing shrinks a root disk, grown or asked.
