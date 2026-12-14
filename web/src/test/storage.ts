@@ -58,6 +58,8 @@ export type DiskOpts = Partial<{
   labels: Record<string, string>;
   ready: Cond;
   allocated: Cond;
+  /** spec.grow: grows by itself up to max, at threshold, by step. */
+  grow: { max: string; threshold: string; step: string };
 }>;
 
 /** disk is a Disk of the project, as the API returns it. */
@@ -73,7 +75,7 @@ export function disk(name: string, o: DiskOpts = {}): Disk {
       annotations: o.rootOf ? { [rootDiskOf]: `uid-${o.rootOf}` } : {},
       ownerReferences: o.rootOf ? [{ kind: "VirtualMachine", name: o.rootOf, uid: `uid-${o.rootOf}`, controller: true }] : [],
     },
-    spec: { size: o.size ?? "20Gi", source: o.image ? { source: { case: "image", value: { name: o.image } } } : {} },
+    spec: { size: o.size ?? "20Gi", grow: o.grow, source: o.image ? { source: { case: "image", value: { name: o.image } } } : {} },
     status: {
       phase: o.phase ?? DiskPhase.AVAILABLE,
       node: o.phase === DiskPhase.PENDING ? "" : "node-a",

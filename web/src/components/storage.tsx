@@ -1,14 +1,15 @@
 // Pieces the Disks and Images pages share: their states, a disk as YAML,
-// and the disk dialogs (grow, delete), each the API's own call with
+// and the disk dialogs (grow, edit growth, delete), each the API's own call with
 // its error shown where it was asked for.
 
-import { clone, toJson, type JsonValue } from "@bufbuild/protobuf";
+import { clone, create, toJson, type JsonValue } from "@bufbuild/protobuf";
 import { VirtualMachineSchema, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
-import { DiskAttachmentRole, DiskPhase, DiskSchema, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
+import { DiskAttachmentRole, DiskGrowSchema, DiskPhase, DiskSchema, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import type { Image } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
-import { HardDrive } from "lucide-react";
+import { HardDrive, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/delete-dialog";
+import { DiskGrowFields, diskGrowOf, diskGrowSpec, type DiskGrow } from "@/components/disk-grow";
 import { Dialog } from "@/components/dialog";
 import { FormEquivalent, FormField, Input } from "@/components/form";
 import { CustomImageLink, ImageLink, MachineLink } from "@/components/links";
@@ -17,7 +18,7 @@ import { Button, StateText, type Tone } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { toYaml } from "@/lib/manifest";
 import { labelledYaml } from "@/lib/object-kinds";
-import { formatNumber, quantityGiB } from "@/lib/quantity";
+import { formatNumber, quantityGiB, wholeGiB } from "@/lib/quantity";
 import {
   diskCustomImage,
   diskFault,
@@ -27,10 +28,12 @@ import {
   type ImageState,
   madeAs,
   rootDiskOwner,
+  sameGrow,
   usedAs,
   useDeleteDisk,
   useGrowDisk,
   useMachineOwners,
+  useSetDiskGrow,
   useSizedBy,
 } from "@/lib/storage";
 
@@ -195,7 +198,7 @@ export function GrowDiskDialog({ d, image, open, onClose }: { d: Disk; image?: I
   const problem = !Number.isInteger(size)
     ? "The size is not a whole number of GiB."
     : size > growMax
-      ? `${name} grows by itself up to ${formatNumber(growMax)} GiB; raise spec.grow.max in its manifest to go past it.`
+      ? `${name} grows by itself up to ${formatNumber(growMax)} GiB; raise that with Edit growth to go past it.`
       : size === spec
       ? `${name} is already set to ${formatNumber(spec)} GiB.`
       : size >= floor
@@ -243,6 +246,83 @@ export function GrowDiskDialog({ d, image, open, onClose }: { d: Disk; image?: I
           </Button>
           <Button type="submit" variant="primary" disabled={!!problem || grow.isPending}>
             <HardDrive /> {grow.isPending ? "Applying…" : size > spec ? `Grow to ${formatNumber(size)} GiB` : `Set to ${formatNumber(size)} GiB`}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/**
+ * growthFacts says whether a disk grows by itself where it is attached now:
+ * only while a running container mounts it read-write
+ * (docs/decisions/disk-autogrow.md).
+ */
+export function growthFacts(d: Disk): string {
+  const u = usedAs(d);
+  if (!u) return "It is attached to nothing; it grows by itself only while a running container mounts it read-write.";
+  if (u.kind !== "Container") return `It is attached to VM ${u.name}; it grows by itself only while a running container mounts it read-write.`;
+  if (u.readOnly) return `${u.name} mounts it read-only; it grows by itself only while a running container mounts it read-write.`;
+  return `It grows while ${u.name} runs; nothing restarts.`;
+}
+
+/**
+ * EditDiskGrowthDialog sets, changes or turns off a disk's spec.grow, with
+ * the fields the New disk page has. The max is held to the size the disk
+ * has, which the API holds it to as well. Applied at the version read; a
+ * growth changed since the dialog opened applies nothing (lib/storage.ts).
+ */
+export function EditDiskGrowthDialog({ d, open, onClose }: { d: Disk; open: boolean; onClose: () => void }) {
+  const name = d.metadata?.name ?? "";
+  const project = d.metadata?.project ?? "";
+  const shown = d.spec?.grow;
+  const held = quantityGiB(d.status?.size);
+  // The smallest max the API takes: spec.size, and what the node holds.
+  const diskGi = Math.ceil(Math.max(quantityGiB(d.spec?.size), Number.isFinite(held) ? held : 0));
+  const [g, setG] = useState<DiskGrow>(() => diskGrowOf(shown, wholeGiB));
+  const set = useSetDiskGrow(project, name);
+  const { spec, problems } = diskGrowSpec(g, diskGi);
+  const unchanged = sameGrow(spec, shown);
+  const keeps = Number.isFinite(held) ? held : quantityGiB(d.spec?.size);
+  const close = () => {
+    set.reset();
+    onClose();
+  };
+  return (
+    <Dialog open={open} onClose={close} title={`Edit growth of disk ${name}`}>
+      <p className="mb-1">{growthFacts(d)}</p>
+      <p>{sizeFacts(d)}</p>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (problems.length === 0 && !unchanged) set.mutate({ grow: spec, shown }, { onSuccess: close });
+        }}
+      >
+        <div className="mt-3 text-foreground">
+          <DiskGrowFields
+            value={g}
+            onChange={setG}
+            diskGi={diskGi}
+            apiPath="spec.grow"
+            indent={false}
+            note="Grows while a running container mounts it as a volume, no restart."
+          />
+        </div>
+        {shown && !g.on && (
+          <p className="mt-3">Turned off, it stays at the {formatNumber(keeps)} GiB it has; a disk never shrinks.</p>
+        )}
+        <FormEquivalent yaml={diskYaml({ ...d, spec: { ...d.spec!, grow: spec && create(DiskGrowSchema, spec) } })} />
+        {set.error && (
+          <Notice tone="error" title="Changing the growth failed" className="mt-3">
+            {errorMessage(set.error)}
+          </Notice>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button type="button" onClick={close}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={problems.length > 0 || unchanged || set.isPending}>
+            <TrendingUp /> {set.isPending ? "Applying…" : shown && !g.on ? "Turn off growth" : "Save growth"}
           </Button>
         </div>
       </form>

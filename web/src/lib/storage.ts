@@ -11,7 +11,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { VirtualMachineService, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
-import { DiskAttachmentRole, DiskSchema, DiskService, DiskSpecSchema, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
+import { DiskAttachmentRole, DiskGrowSchema, DiskSchema, DiskService, DiskSpecSchema, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { ImageService, type Image } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
 import { readModifyWrite } from "@/lib/actions";
 import { vmDefaults } from "@/lib/machine-edit";
@@ -334,6 +334,49 @@ export function useGrowDisk(project: string, name: string, vm?: string) {
           if (stale) throw new Error(stale);
           o.spec ??= create(DiskSpecSchema);
           o.spec.size = `${req.sizeGi}Gi`;
+        },
+        (o) => c.applyDisk({ disk: o }),
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+}
+
+/** GrowSpec is a disk's spec.grow as the console sends it; undefined is no growth. */
+export type GrowSpec = { max: string; threshold: string; step: string } | undefined;
+
+/** sameGrow says whether two spec.grow ask for the same growth: the same max in GiB, threshold and step. */
+export function sameGrow(a: GrowSpec, b: GrowSpec): boolean {
+  if (!a || !b) return !a && !b;
+  return quantityGiB(a.max) === quantityGiB(b.max) && a.threshold === b.threshold && a.step === b.step;
+}
+
+/** SetGrowRequest is the spec.grow asked for, and the one the dialog showed when it was asked. */
+export type SetGrowRequest = { grow: GrowSpec; shown: GrowSpec };
+
+/**
+ * useSetDiskGrow sets or clears a disk's spec.grow as useGrowDisk sets its
+ * size: the disk read, only spec.grow changed, applied at the version read.
+ * A disk whose growth changed since the dialog showed it is left as it is.
+ */
+export function useSetDiskGrow(project: string, name: string) {
+  const transport = useTransport();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ grow, shown }: SetGrowRequest) => {
+      const c = createClient(DiskService, transport);
+      await readModifyWrite(
+        async () => {
+          const { disk } = await c.getDisk({ project, name });
+          if (!disk) throw new Error(`${name} is gone.`);
+          return disk;
+        },
+        (o) => {
+          const fresh = o.spec?.grow;
+          if (sameGrow(fresh, grow)) throw new Error(`${name} already grows that way; nothing is applied.`);
+          if (!sameGrow(fresh, shown)) throw new Error(`${name}'s growth changed since it was shown; nothing is applied.`);
+          o.spec ??= create(DiskSpecSchema);
+          o.spec.grow = grow && create(DiskGrowSchema, grow);
         },
         (o) => c.applyDisk({ disk: o }),
       );
