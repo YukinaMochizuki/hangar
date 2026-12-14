@@ -205,6 +205,13 @@ func runProcess(con *console.Writer, cfg *guestv1.BootConfig, reaper *supervise.
 // stopper. It returns at once; serving ends when ln is closed.
 func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.Stopper, workload *os.File, v6 *boot.IPv6, mounted boot.Mounted, tn *tailnet.Tailnet, started time.Time, logf func(string, ...any)) {
 	ln = agent.HostOnly(ln, logf)
+	root := boot.NewPeak(boot.StatRoot)
+	peaks, vols := []*boot.Peak{root}, map[string]*boot.Peak{}
+	for dev := range mounted {
+		vols[dev] = boot.NewPeak(func() (boot.Usage, error) { return mounted.Stat(dev) })
+		peaks = append(peaks, vols[dev])
+	}
+	go boot.SamplePeaks(boot.PeakEvery, peaks)
 	srv := &agent.Server{
 		Reaper: reaper, Root: "/", Version: buildinfo.Version() + buildMarker, Started: started, Cgroup: workload,
 		OnPanic: func(r any) { logf("hangar-init: guest agent: %v", r) },
@@ -220,7 +227,7 @@ func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.St
 			stopper.Stop(grace)
 		},
 		StatRoot: func() (agent.Usage, error) {
-			u, err := boot.StatRoot()
+			u, err := root.Read()
 			return agent.Usage(u), err
 		},
 		ResizeRoot: func() (uint64, error) {
@@ -232,7 +239,12 @@ func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.St
 		},
 		StatMemory: func() (agent.Memory, error) { return agent.ReadMeminfo("/proc/meminfo") },
 		StatVolume: func(device string) (agent.Usage, error) {
-			u, err := mounted.Stat(device)
+			p, ok := vols[device]
+			if !ok {
+				_, err := mounted.Stat(device)
+				return agent.Usage{}, asAgentVolumeError(err)
+			}
+			u, err := p.Read()
 			return agent.Usage(u), asAgentVolumeError(err)
 		},
 		ResizeVolume: func(device string) (uint64, error) {
