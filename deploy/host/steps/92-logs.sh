@@ -289,6 +289,30 @@ logs_journald_restart() {
 # /var/log/journal.
 logs_journal_on_disk() { [ -f "/var/log/journal/$(cat /etc/machine-id)/system.journal" ]; }
 
+# logs_journal_readable holds when the journal's directory under
+# /var/log/journal, and every journal file in it, has the group
+# systemd-journal, through which Alloy reads it. journald makes that
+# directory root's alone; systemd's tmpfiles rules give it the group, but
+# only at boot, so a host that moved its journal to disk without a reboot
+# kept one no one but root can read.
+logs_journal_readable() {
+	local d
+	d=/var/log/journal/$(cat /etc/machine-id)
+	[ "$(stat -c %G "$d" 2>/dev/null)" = systemd-journal ] &&
+		[ -z "$(find "$d" -maxdepth 1 -name '*.journal' ! -group systemd-journal -print -quit)" ]
+}
+
+# logs_journal_group applies systemd's tmpfiles rules to /var/log/journal,
+# which give its directories the group systemd-journal, setgid, and the
+# system journal and its ACLs, and gives the journal files journald archived
+# before that the same group.
+logs_journal_group() {
+	local d
+	d=/var/log/journal/$(cat /etc/machine-id)
+	systemd-tmpfiles --create --prefix /var/log/journal &&
+		find "$d" -maxdepth 1 -name '*.journal' ! -group systemd-journal -exec chgrp systemd-journal {} +
+}
+
 logs_grafana_config() {
 	cat <<EOF
 ; Written by deploy/host/steps/92-logs.sh.
@@ -613,6 +637,11 @@ logs_apply() {
 	if [ "$CHANGES" != "$before" ] || ! logs_journald_loaded; then
 		run "restart systemd-journald with $LOGS_JOURNALD_CONF and flush the journal to /var/log/journal" logs_journald_restart
 	fi
+	# Alloy, refused the journal so far, reads it once it starts again.
+	if ! logs_journal_readable; then
+		run "give the journal under /var/log/journal the group systemd-journal, which Alloy reads it as" logs_journal_group
+		services_mark "$(logs_unit_of alloy)"
+	fi
 
 	for c in $LOGS_COMPONENTS; do
 		u=$(logs_unit_of "$c")
@@ -693,6 +722,7 @@ logs_verify() {
 	check "journald drop-in $LOGS_JOURNALD_CONF as generated" generated_is "$LOGS_JOURNALD_CONF" logs_journald_config
 	check "journald restarted since $LOGS_JOURNALD_CONF changed" logs_journald_loaded
 	check "the system journal on disk, under /var/log/journal" logs_journal_on_disk
+	check "the journal under /var/log/journal, its files included, of the group systemd-journal" logs_journal_readable
 	for c in $LOGS_COMPONENTS; do
 		check "$(logs_bin "$c") $(logs_pin "$c" VERSION) as pinned" logs_component_pinned "$c"
 		check "system user $(logs_unit_of "$c")" services_user_ok "$(logs_unit_of "$c")"
