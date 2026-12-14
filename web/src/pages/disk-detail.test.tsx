@@ -4,7 +4,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { clone, equals } from "@bufbuild/protobuf";
 import type { ApplyVirtualMachineRequest } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
-import { DiskPhase, DiskSchema, type ApplyDiskRequest, type DeleteDiskRequest, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
+import { DiskAttachmentRole, DiskPhase, DiskSchema, type ApplyDiskRequest, type DeleteDiskRequest, type Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DiskDetail } from "@/pages/disk-detail";
@@ -281,6 +281,144 @@ describe("Grow", () => {
     fireEvent.click(within(d).getByRole("button", { name: /Grow to/ }));
     await within(d).findByText("Changing the size failed");
     expect(within(d).getByText("quota exceeded: the disk limit is 100Gi")).toBeTruthy();
+  });
+});
+
+describe("Edit growth", () => {
+  const grow = { max: "40Gi", threshold: "90%", step: "2x" };
+  const growing = disk("pg-data", { size: "10Gi", grow, version: 7n });
+  const open = async () => {
+    fireEvent.click((await screen.findAllByRole("button", { name: "Edit growth" }))[0]);
+    return screen.getByRole("dialog", { name: /Edit growth of disk/ });
+  };
+  const save = (d: HTMLElement) => within(d).getByRole("button", { name: /Save growth|Turn off growth/ }) as HTMLButtonElement;
+  const max = (d: HTMLElement, v: string) => fireEvent.change(within(d).getByLabelText("Grow up to, GiB"), { target: { value: v } });
+
+  it("says how the disk grows, or Off, beside Edit growth", async () => {
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(api([growing])) });
+    await screen.findByText("up to 40 GiB, at 90% full, by 2x");
+    cleanup();
+    render(<DiskDetail name="scratch" />, { wrapper: withApi(api([free])) });
+    await screen.findByText("Off");
+    expect(await screen.findAllByRole("button", { name: "Edit growth" })).toHaveLength(2);
+  });
+
+  it("opens with the disk's growth, and sends nothing until it changes", async () => {
+    const a = api([growing]);
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(a) });
+    const d = await open();
+    expect((within(d).getByLabelText("Grow up to, GiB") as HTMLInputElement).value).toBe("40");
+    expect((within(d).getByLabelText("Grow when full, percent") as HTMLInputElement).value).toBe("90");
+    expect(save(d).disabled).toBe(true);
+    expect(a.calls).not.toContain("ApplyDisk");
+  });
+
+  it("applies the disk Get returned with only spec.grow changed", async () => {
+    const got = disk("pg-data", { size: "10Gi", grow, version: 9n, labels: { tier: "db" } });
+    const applied: ApplyDiskRequest[] = [];
+    const a = api([growing], { get: () => clone(DiskSchema, got), apply: (req) => (applied.push(req), { disk: req.disk, created: false }) });
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(a) });
+    const d = await open();
+    max(d, "80");
+    fireEvent.click(save(d));
+    await waitFor(() => expect(applied).toHaveLength(1));
+    const want = clone(DiskSchema, got);
+    want.spec!.grow!.max = "80Gi";
+    expect(equals(DiskSchema, applied[0].disk!, want)).toBe(true);
+  });
+
+  it("turns growth on for a disk without it", async () => {
+    const applied: ApplyDiskRequest[] = [];
+    render(<DiskDetail name="scratch" />, { wrapper: withApi(api([free], { apply: (req) => (applied.push(req), { disk: req.disk, created: false }) })) });
+    const d = await open();
+    fireEvent.click(within(d).getByRole("checkbox"));
+    fireEvent.click(save(d));
+    await waitFor(() => expect(applied).toHaveLength(1));
+    // The max starts at twice the 10 GiB disk, and 20 GiB at the least.
+    expect(applied[0].disk?.spec?.grow).toMatchObject({ max: "20Gi", threshold: "", step: "" });
+  });
+
+  it("turns growth off, saying the disk keeps the size it has", async () => {
+    const grown = disk("pg-data", { size: "10Gi", have: "20Gi", grow, phase: DiskPhase.IN_USE, machine: "vm-api" });
+    const applied: ApplyDiskRequest[] = [];
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(api([grown], { apply: (req) => (applied.push(req), { disk: req.disk, created: false }) })) });
+    const d = await open();
+    fireEvent.click(within(d).getByRole("checkbox"));
+    expect(within(d).getByText("Turned off, it stays at the 20 GiB it has; a disk never shrinks.")).toBeTruthy();
+    fireEvent.click(within(d).getByRole("button", { name: "Turn off growth" }));
+    await waitFor(() => expect(applied).toHaveLength(1));
+    expect(applied[0].disk?.spec?.grow).toBeUndefined();
+    expect(applied[0].disk?.spec?.size).toBe("10Gi");
+  });
+
+  it("holds the max to the size the disk has on its node, above its spec.size", async () => {
+    const grown = disk("pg-data", { size: "10Gi", have: "20Gi", grow, phase: DiskPhase.IN_USE });
+    const a = api([grown]);
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(a) });
+    const d = await open();
+    max(d, "15");
+    await within(d).findByText("Grow up to: 15 GiB is less than the disk's 20 GiB.");
+    expect(save(d).disabled).toBe(true);
+    expect(a.calls).not.toContain("ApplyDisk");
+  });
+
+  it("says where it is attached keeps it from growing", async () => {
+    const ro = disk("pg-data", { grow, phase: DiskPhase.IN_USE, machine: "m-api", attachment: { kind: "Container", name: "api", as: DiskAttachmentRole.VOLUME, path: "/data", readOnly: true } });
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(api([ro])) });
+    let d = await open();
+    expect(within(d).getByText(/^api mounts it read-only; it grows by itself only while/)).toBeTruthy();
+    cleanup();
+    const rw = disk("pg-data", { grow, phase: DiskPhase.IN_USE, machine: "m-api", attachment: { kind: "Container", name: "api", as: DiskAttachmentRole.VOLUME, path: "/data" } });
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(api([rw])) });
+    d = await open();
+    expect(within(d).getByText("It grows while api runs; nothing restarts.")).toBeTruthy();
+  });
+
+  it("applies nothing when the growth changed since it was shown, and says so", async () => {
+    const a = api([growing], { get: () => disk("pg-data", { size: "10Gi", grow: { ...grow, max: "60Gi" }, version: 8n }) });
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(a) });
+    const d = await open();
+    max(d, "80");
+    fireEvent.click(save(d));
+    await within(d).findByText("pg-data's growth changed since it was shown; nothing is applied.");
+    expect(a.calls).not.toContain("ApplyDisk");
+  });
+
+  it("shows the API's refusal in the dialog", async () => {
+    const a = api([growing], {
+      apply: () => {
+        throw new ConnectError("spec.grow.max 30Gi is less than the 32Gi the disk has", Code.InvalidArgument);
+      },
+    });
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(a) });
+    const d = await open();
+    max(d, "30");
+    fireEvent.click(save(d));
+    await within(d).findByText("Changing the growth failed");
+    expect(within(d).getByText("spec.grow.max 30Gi is less than the 32Gi the disk has")).toBeTruthy();
+  });
+
+  it("is not offered on a VM's own root disk, which never grows by itself", async () => {
+    const root = disk("postgres-root", { size: "20Gi", phase: DiskPhase.IN_USE, machine: "vm-postgres", rootOf: "postgres", image: "debian-13" });
+    render(<DiskDetail name="postgres-root" />, { wrapper: withApi(api([root], { postgresFromImage: true })) });
+    await screen.findByText(", which sets its size");
+    expect(screen.queryByRole("button", { name: "Edit growth" })).toBeNull();
+    expect(screen.queryByText("Growth")).toBeNull();
+  });
+
+  it("is offered on a VM's own root disk given a growth, to turn it off", async () => {
+    const root = disk("postgres-root", { size: "20Gi", grow, phase: DiskPhase.IN_USE, machine: "vm-postgres", rootOf: "postgres", image: "debian-13" });
+    render(<DiskDetail name="postgres-root" />, { wrapper: withApi(api([root], { postgresFromImage: true })) });
+    await screen.findByText(", which sets its size");
+    expect((await screen.findAllByRole("button", { name: "Edit growth" })).length).toBeGreaterThan(0);
+  });
+
+  it("is not offered without storage.disks.apply", async () => {
+    const a = api([growing], { perms: async () => ["storage.disks.delete"] });
+    render(<DiskDetail name="pg-data" />, { wrapper: withApi(a) });
+    await screen.findByRole("button", { name: "Delete" });
+    expect(screen.queryByRole("button", { name: "Edit growth" })).toBeNull();
+    expect(screen.getByText("up to 40 GiB, at 90% full, by 2x")).toBeTruthy();
   });
 });
 

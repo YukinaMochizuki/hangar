@@ -5,7 +5,7 @@ import { diskGrowOf, diskGrowSpec, growthSteps, noDiskGrow, type DiskGrow } from
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { DiskSchema } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { changesOf, editedObject } from "@/lib/machine-edit";
-import { growthBlocked, growthOf, newDisk } from "@/lib/storage";
+import { growthBlocked, growthOf, newDisk, sameGrow } from "@/lib/storage";
 import { wholeGiB } from "@/lib/quantity";
 
 const on = (patch: Partial<DiskGrow>): DiskGrow => ({ on: true, maxGi: "20", threshold: "", step: "", ...patch });
@@ -107,5 +107,26 @@ describe("editing a growing container", () => {
 
   it("reads back into the form", () => {
     expect(diskGrowOf(growing().spec?.resources?.diskGrow, wholeGiB)).toEqual({ on: true, maxGi: "20", threshold: "", step: "3 GiB" });
+  });
+});
+
+describe("sameGrow", () => {
+  it("finds a stored growth unchanged once it is read into the fields and back", () => {
+    for (const g of [
+      { max: "40Gi", threshold: "90%", step: "2x" },
+      { max: "1Ti", threshold: "", step: "3Gi" },
+      { max: "20Gi", threshold: "", step: "2048Mi" },
+    ]) {
+      expect(sameGrow(diskGrowSpec(diskGrowOf(g, wholeGiB), 10).spec, g), g.max).toBe(true);
+    }
+  });
+
+  it("tells growth from none, and one max, threshold or step from another", () => {
+    const g = { max: "40Gi", threshold: "90%", step: "2x" };
+    expect(sameGrow(undefined, undefined)).toBe(true);
+    expect(sameGrow(g, undefined)).toBe(false);
+    expect(sameGrow(g, { ...g, max: "41Gi" })).toBe(false);
+    expect(sameGrow(g, { ...g, threshold: "" })).toBe(false);
+    expect(sameGrow(g, { ...g, step: "3x" })).toBe(false);
   });
 });

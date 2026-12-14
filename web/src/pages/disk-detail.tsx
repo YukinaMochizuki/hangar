@@ -6,13 +6,13 @@ import type { Disk } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { useDiskActions, useDiskCan } from "@/components/disk-actions";
 import { MachineLink } from "@/components/links";
 import { PageBanner } from "@/components/notice";
-import { HeadActions, type ActionSet, type Can } from "@/components/object-actions";
+import { HeadActions, type ActionSet, type Can, type ObjectAction } from "@/components/object-actions";
 import { DetailHead, DetailSkeleton } from "@/components/page";
 import { Topbar, useProjectName } from "@/components/shell";
 import { EmptyState, ErrorNotice } from "@/components/states";
 import { DiskSource, DiskState, diskYaml, MadeAs, UsedAs } from "@/components/storage";
 import { ConditionsCard, EquivalentCard, LabelsField } from "@/components/object";
-import { Card, CardHeader, Field } from "@/components/ui";
+import { Button, Card, CardHeader, Field } from "@/components/ui";
 import { date } from "@/lib/machines";
 import { diskFault, gib, growthBlocked, growthOf, rootDiskOwner, usedAs, useDisks, useSizedBy } from "@/lib/storage";
 import { DiskSize } from "@/pages/disk-list";
@@ -43,7 +43,25 @@ function Header({ d, set }: { d: Disk; set: ActionSet }) {
   );
 }
 
-function Summary({ d, set }: { d: Disk; set: ActionSet }) {
+/** How the disk grows by itself, or Off, with Edit growth beside it where the caller may change it. */
+function GrowthField({ d, edit }: { d: Disk; edit?: ObjectAction }) {
+  const growth = growthOf(d);
+  const Icon = edit?.icon;
+  return (
+    <Field label="Growth">
+      <span className="flex items-start justify-between gap-3">
+        {growth ? <span className="tabular">{growth}</span> : <span className="text-subtle">Off</span>}
+        {edit && Icon && (
+          <Button size="sm" variant="ghost" onClick={edit.onSelect} className="-my-1 shrink-0">
+            <Icon /> {edit.label}
+          </Button>
+        )}
+      </span>
+    </Field>
+  );
+}
+
+function Summary({ d, set }: { d: Disk; set: ActionSet & { editGrowth?: ObjectAction } }) {
   const owner = rootDiskOwner(d);
   const sizedBy = useSizedBy(d.metadata?.project ?? "")(d)?.metadata?.name;
   return (
@@ -64,11 +82,8 @@ function Summary({ d, set }: { d: Disk; set: ActionSet }) {
             </span>
           </Field>
         )}
-        {growthOf(d) && (
-          <Field label="Growth">
-            <span className="tabular">{growthOf(d)}</span>
-          </Field>
-        )}
+        {/* A VM's own root disk never grows by itself: no Off to say of it. */}
+        {(growthOf(d) || !sizedBy) && <GrowthField d={d} edit={set.editGrowth} />}
         <Field label="Used as">
           <UsedAs d={d} />
         </Field>
