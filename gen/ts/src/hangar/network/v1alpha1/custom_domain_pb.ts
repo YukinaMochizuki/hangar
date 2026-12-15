@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Condition, EventType, ObjectMeta } from "../../meta/v1/meta_pb";
 import { file_hangar_meta_v1_meta } from "../../meta/v1/meta_pb";
 import { file_hangar_meta_v1_options } from "../../meta/v1/options_pb";
@@ -13,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/network/v1alpha1/custom_domain.proto.
  */
 export const file_hangar_network_v1alpha1_custom_domain: GenFile = /*@__PURE__*/
-  fileDesc("CitoYW5nYXIvbmV0d29yay92MWFscGhhMS9jdXN0b21fZG9tYWluLnByb3RvEhdoYW5nYXIubmV0d29yay52MWFscGhhMSKAAgoMQ3VzdG9tRG9tYWluEhMKC2FwaV92ZXJzaW9uGAEgASgJEgwKBGtpbmQYAiABKAkSLAoIbWV0YWRhdGEYAyABKAsyGi5oYW5nYXIubWV0YS52MS5PYmplY3RNZXRhEjcKBHNwZWMYBCABKAsyKS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW5TcGVjEjsKBnN0YXR1cxgFIAEoCzIrLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkN1c3RvbURvbWFpblN0YXR1czopirUYJQoMQ3VzdG9tRG9tYWluEg1jdXN0b21kb21haW5zGgRjZG9tIAIibwoQQ3VzdG9tRG9tYWluU3BlYxIWCgZ0ZW5hbnQYASABKAlCBoq1GAIIARIWCgZkb21haW4YAiABKAlCBoq1GAIIARIQCghwcm9qZWN0cxgDIAMoCRIZChFiZWhpbmRfY2xvdWRmbGFyZRgEIAEoCCK4AQoSQ3VzdG9tRG9tYWluU3RhdHVzEhsKE29ic2VydmVkX2dlbmVyYXRpb24YASABKAMSLQoKY29uZGl0aW9ucxgCIAMoCzIZLmhhbmdhci5tZXRhLnYxLkNvbmRpdGlvbhIYChBjaGFsbGVuZ2VfdGFyZ2V0GAMgASgJEjwKB3JlY29yZHMYBCADKAsyKy5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW5SZWNvcmQiUAoSQ3VzdG9tRG9tYWluUmVjb3JkEgwKBG5hbWUYASABKAkSDAoEdHlwZRgCIAEoCRINCgV2YWx1ZRgDIAEoCRIPCgdwdXJwb3NlGAQgASgJIiYKFkdldEN1c3RvbURvbWFpblJlcXVlc3QSDAoEbmFtZRgBIAEoCSJXChdHZXRDdXN0b21Eb21haW5SZXNwb25zZRI8Cg1jdXN0b21fZG9tYWluGAEgASgLMiUuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluIlkKGExpc3RDdXN0b21Eb21haW5zUmVxdWVzdBIWCg5sYWJlbF9zZWxlY3RvchgBIAEoCRIRCglwYWdlX3NpemUYAiABKAUSEgoKcGFnZV90b2tlbhgDIAEoCSJ8ChlMaXN0Q3VzdG9tRG9tYWluc1Jlc3BvbnNlEjQKBWl0ZW1zGAEgAygLMiUuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAyJLChlXYXRjaEN1c3RvbURvbWFpbnNSZXF1ZXN0EhYKDmxhYmVsX3NlbGVjdG9yGAEgASgJEhYKDnNpbmNlX3JldmlzaW9uGAIgASgDIpUBChpXYXRjaEN1c3RvbURvbWFpbnNSZXNwb25zZRInCgR0eXBlGAEgASgOMhkuaGFuZ2FyLm1ldGEudjEuRXZlbnRUeXBlEjwKDWN1c3RvbV9kb21haW4YAiABKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4SEAoIcmV2aXNpb24YAyABKAMibQoYQXBwbHlDdXN0b21Eb21haW5SZXF1ZXN0EjwKDWN1c3RvbV9kb21haW4YASABKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4SEwoLY3JlYXRlX29ubHkYAiABKAgifAoZQXBwbHlDdXN0b21Eb21haW5SZXNwb25zZRI8Cg1jdXN0b21fZG9tYWluGAEgASgLMiUuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluEhAKCHdhcm5pbmdzGAIgAygJEg8KB2NyZWF0ZWQYAyABKAgibwoZRGVsZXRlQ3VzdG9tRG9tYWluUmVxdWVzdBIMCgRuYW1lGAEgASgJEiYKGWV4cGVjdGVkX3Jlc291cmNlX3ZlcnNpb24YAiABKANIAIgBAUIcChpfZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbiJaChpEZWxldGVDdXN0b21Eb21haW5SZXNwb25zZRI8Cg1jdXN0b21fZG9tYWluGAEgASgLMiUuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluIrIBCh9VcGRhdGVDdXN0b21Eb21haW5TdGF0dXNSZXF1ZXN0EgwKBG5hbWUYASABKAkSOwoGc3RhdHVzGAIgASgLMisuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluU3RhdHVzEiYKGWV4cGVjdGVkX3Jlc291cmNlX3ZlcnNpb24YAyABKANIAIgBAUIcChpfZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbiJgCiBVcGRhdGVDdXN0b21Eb21haW5TdGF0dXNSZXNwb25zZRI8Cg1jdXN0b21fZG9tYWluGAEgASgLMiUuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluMpUGChNDdXN0b21Eb21haW5TZXJ2aWNlEnQKD0dldEN1c3RvbURvbWFpbhIvLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkdldEN1c3RvbURvbWFpblJlcXVlc3QaMC5oYW5nYXIubmV0d29yay52MWFscGhhMS5HZXRDdXN0b21Eb21haW5SZXNwb25zZRJ6ChFMaXN0Q3VzdG9tRG9tYWlucxIxLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkxpc3RDdXN0b21Eb21haW5zUmVxdWVzdBoyLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkxpc3RDdXN0b21Eb21haW5zUmVzcG9uc2USfwoSV2F0Y2hDdXN0b21Eb21haW5zEjIuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuV2F0Y2hDdXN0b21Eb21haW5zUmVxdWVzdBozLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLldhdGNoQ3VzdG9tRG9tYWluc1Jlc3BvbnNlMAESegoRQXBwbHlDdXN0b21Eb21haW4SMS5oYW5nYXIubmV0d29yay52MWFscGhhMS5BcHBseUN1c3RvbURvbWFpblJlcXVlc3QaMi5oYW5nYXIubmV0d29yay52MWFscGhhMS5BcHBseUN1c3RvbURvbWFpblJlc3BvbnNlEn0KEkRlbGV0ZUN1c3RvbURvbWFpbhIyLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkRlbGV0ZUN1c3RvbURvbWFpblJlcXVlc3QaMy5oYW5nYXIubmV0d29yay52MWFscGhhMS5EZWxldGVDdXN0b21Eb21haW5SZXNwb25zZRKPAQoYVXBkYXRlQ3VzdG9tRG9tYWluU3RhdHVzEjguaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuVXBkYXRlQ3VzdG9tRG9tYWluU3RhdHVzUmVxdWVzdBo5Lmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLlVwZGF0ZUN1c3RvbURvbWFpblN0YXR1c1Jlc3BvbnNlQoACChtjb20uaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTFCEUN1c3RvbURvbWFpblByb3RvUAFaUGdpdGh1Yi5jb20vWXVraW5hTW9jaGl6dWtpL2hhbmdhci9nZW4vZ28vaGFuZ2FyL25ldHdvcmsvdjFhbHBoYTE7bmV0d29ya3YxYWxwaGExogIDSE5YqgIXSGFuZ2FyLk5ldHdvcmsuVjFhbHBoYTHKAhdIYW5nYXJcTmV0d29ya1xWMWFscGhhMeICI0hhbmdhclxOZXR3b3JrXFYxYWxwaGExXEdQQk1ldGFkYXRh6gIZSGFuZ2FyOjpOZXR3b3JrOjpWMWFscGhhMWIGcHJvdG8z", [file_hangar_meta_v1_meta, file_hangar_meta_v1_options]);
+  fileDesc("CitoYW5nYXIvbmV0d29yay92MWFscGhhMS9jdXN0b21fZG9tYWluLnByb3RvEhdoYW5nYXIubmV0d29yay52MWFscGhhMSKAAgoMQ3VzdG9tRG9tYWluEhMKC2FwaV92ZXJzaW9uGAEgASgJEgwKBGtpbmQYAiABKAkSLAoIbWV0YWRhdGEYAyABKAsyGi5oYW5nYXIubWV0YS52MS5PYmplY3RNZXRhEjcKBHNwZWMYBCABKAsyKS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW5TcGVjEjsKBnN0YXR1cxgFIAEoCzIrLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkN1c3RvbURvbWFpblN0YXR1czopirUYJQoMQ3VzdG9tRG9tYWluEg1jdXN0b21kb21haW5zGgRjZG9tIAIihwEKEEN1c3RvbURvbWFpblNwZWMSFgoGdGVuYW50GAEgASgJQgaKtRgCCAESFgoGZG9tYWluGAIgASgJQgaKtRgCCAESEAoIcHJvamVjdHMYAyADKAkSGQoRYmVoaW5kX2Nsb3VkZmxhcmUYBCABKAgSFgoOb3JpZ2luX3B1bGxfY2EYBSABKAkiiAIKEkN1c3RvbURvbWFpblN0YXR1cxIbChNvYnNlcnZlZF9nZW5lcmF0aW9uGAEgASgDEi0KCmNvbmRpdGlvbnMYAiADKAsyGS5oYW5nYXIubWV0YS52MS5Db25kaXRpb24SGAoQY2hhbGxlbmdlX3RhcmdldBgDIAEoCRI8CgdyZWNvcmRzGAQgAygLMisuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluUmVjb3JkEk4KEW9yaWdpbl9wdWxsX3Jvb3RzGAUgAygLMjMuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuQ3VzdG9tRG9tYWluT3JpZ2luUHVsbFJvb3QieAoaQ3VzdG9tRG9tYWluT3JpZ2luUHVsbFJvb3QSDwoHc3ViamVjdBgBIAEoCRIaChJzaGEyNTZfZmluZ2VycHJpbnQYAiABKAkSLQoJbm90X2FmdGVyGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJQChJDdXN0b21Eb21haW5SZWNvcmQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEg0KBXZhbHVlGAMgASgJEg8KB3B1cnBvc2UYBCABKAkiJgoWR2V0Q3VzdG9tRG9tYWluUmVxdWVzdBIMCgRuYW1lGAEgASgJIlcKF0dldEN1c3RvbURvbWFpblJlc3BvbnNlEjwKDWN1c3RvbV9kb21haW4YASABKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4iWQoYTGlzdEN1c3RvbURvbWFpbnNSZXF1ZXN0EhYKDmxhYmVsX3NlbGVjdG9yGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJInwKGUxpc3RDdXN0b21Eb21haW5zUmVzcG9uc2USNAoFaXRlbXMYASADKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4SFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEhAKCHJldmlzaW9uGAMgASgDIksKGVdhdGNoQ3VzdG9tRG9tYWluc1JlcXVlc3QSFgoObGFiZWxfc2VsZWN0b3IYASABKAkSFgoOc2luY2VfcmV2aXNpb24YAiABKAMilQEKGldhdGNoQ3VzdG9tRG9tYWluc1Jlc3BvbnNlEicKBHR5cGUYASABKA4yGS5oYW5nYXIubWV0YS52MS5FdmVudFR5cGUSPAoNY3VzdG9tX2RvbWFpbhgCIAEoCzIlLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkN1c3RvbURvbWFpbhIQCghyZXZpc2lvbhgDIAEoAyJtChhBcHBseUN1c3RvbURvbWFpblJlcXVlc3QSPAoNY3VzdG9tX2RvbWFpbhgBIAEoCzIlLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkN1c3RvbURvbWFpbhITCgtjcmVhdGVfb25seRgCIAEoCCJ8ChlBcHBseUN1c3RvbURvbWFpblJlc3BvbnNlEjwKDWN1c3RvbV9kb21haW4YASABKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4SEAoId2FybmluZ3MYAiADKAkSDwoHY3JlYXRlZBgDIAEoCCJvChlEZWxldGVDdXN0b21Eb21haW5SZXF1ZXN0EgwKBG5hbWUYASABKAkSJgoZZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbhgCIAEoA0gAiAEBQhwKGl9leHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uIloKGkRlbGV0ZUN1c3RvbURvbWFpblJlc3BvbnNlEjwKDWN1c3RvbV9kb21haW4YASABKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4isgEKH1VwZGF0ZUN1c3RvbURvbWFpblN0YXR1c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRI7CgZzdGF0dXMYAiABKAsyKy5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW5TdGF0dXMSJgoZZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbhgDIAEoA0gAiAEBQhwKGl9leHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uImAKIFVwZGF0ZUN1c3RvbURvbWFpblN0YXR1c1Jlc3BvbnNlEjwKDWN1c3RvbV9kb21haW4YASABKAsyJS5oYW5nYXIubmV0d29yay52MWFscGhhMS5DdXN0b21Eb21haW4ylQYKE0N1c3RvbURvbWFpblNlcnZpY2USdAoPR2V0Q3VzdG9tRG9tYWluEi8uaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuR2V0Q3VzdG9tRG9tYWluUmVxdWVzdBowLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkdldEN1c3RvbURvbWFpblJlc3BvbnNlEnoKEUxpc3RDdXN0b21Eb21haW5zEjEuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTGlzdEN1c3RvbURvbWFpbnNSZXF1ZXN0GjIuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuTGlzdEN1c3RvbURvbWFpbnNSZXNwb25zZRJ/ChJXYXRjaEN1c3RvbURvbWFpbnMSMi5oYW5nYXIubmV0d29yay52MWFscGhhMS5XYXRjaEN1c3RvbURvbWFpbnNSZXF1ZXN0GjMuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuV2F0Y2hDdXN0b21Eb21haW5zUmVzcG9uc2UwARJ6ChFBcHBseUN1c3RvbURvbWFpbhIxLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkFwcGx5Q3VzdG9tRG9tYWluUmVxdWVzdBoyLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkFwcGx5Q3VzdG9tRG9tYWluUmVzcG9uc2USfQoSRGVsZXRlQ3VzdG9tRG9tYWluEjIuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuRGVsZXRlQ3VzdG9tRG9tYWluUmVxdWVzdBozLmhhbmdhci5uZXR3b3JrLnYxYWxwaGExLkRlbGV0ZUN1c3RvbURvbWFpblJlc3BvbnNlEo8BChhVcGRhdGVDdXN0b21Eb21haW5TdGF0dXMSOC5oYW5nYXIubmV0d29yay52MWFscGhhMS5VcGRhdGVDdXN0b21Eb21haW5TdGF0dXNSZXF1ZXN0GjkuaGFuZ2FyLm5ldHdvcmsudjFhbHBoYTEuVXBkYXRlQ3VzdG9tRG9tYWluU3RhdHVzUmVzcG9uc2VCgAIKG2NvbS5oYW5nYXIubmV0d29yay52MWFscGhhMUIRQ3VzdG9tRG9tYWluUHJvdG9QAVpQZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvbmV0d29yay92MWFscGhhMTtuZXR3b3JrdjFhbHBoYTGiAgNITliqAhdIYW5nYXIuTmV0d29yay5WMWFscGhhMcoCF0hhbmdhclxOZXR3b3JrXFYxYWxwaGEx4gIjSGFuZ2FyXE5ldHdvcmtcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhlIYW5nYXI6Ok5ldHdvcms6OlYxYWxwaGExYgZwcm90bzM", [file_google_protobuf_timestamp, file_hangar_meta_v1_meta, file_hangar_meta_v1_options]);
 
 /**
  * CustomDomain is a tenant's own DNS domain, such as "example.com", which
@@ -110,6 +112,26 @@ export type CustomDomainSpec = Message<"hangar.network.v1alpha1.CustomDomainSpec
    * @generated from field: bool behind_cloudflare = 4;
    */
   behindCloudflare: boolean;
+
+  /**
+   * The roots, in PEM, of the client certificate the domain's own Cloudflare
+   * zone presents with Authenticated Origin Pulls: the certificate uploaded
+   * to the zone (zone-level or per-hostname AOP), or the CA that issued it.
+   * At most 8 certificates and 32 KiB. Set with behind_cloudflare, the
+   * visitor CF-Connecting-IP names is believed only on a connection whose
+   * client certificate is issued by one of these, so no other Cloudflare
+   * customer can send requests to the domain's hostnames as from visitors of
+   * its choosing; any other request is still served, as from Cloudflare's
+   * address. Cloudflare's shared AOP certificate, which every zone may
+   * present, and a publicly trusted CA are refused. Each answer to a
+   * request that came through Cloudflare to a hostname under the domain then
+   * says what the connection presented in its Hangar-Origin-Pull header:
+   * verified, unverified (a certificate not issued by these) or none.
+   * Without behind_cloudflare it has no effect.
+   *
+   * @generated from field: string origin_pull_ca = 5;
+   */
+  originPullCa: string;
 };
 
 /**
@@ -155,6 +177,13 @@ export type CustomDomainStatus = Message<"hangar.network.v1alpha1.CustomDomainSt
    * @generated from field: repeated hangar.network.v1alpha1.CustomDomainRecord records = 4;
    */
   records: CustomDomainRecord[];
+
+  /**
+   * The certificates spec.origin_pull_ca holds, as Hangar reads them.
+   *
+   * @generated from field: repeated hangar.network.v1alpha1.CustomDomainOriginPullRoot origin_pull_roots = 5;
+   */
+  originPullRoots: CustomDomainOriginPullRoot[];
 };
 
 /**
@@ -163,6 +192,44 @@ export type CustomDomainStatus = Message<"hangar.network.v1alpha1.CustomDomainSt
  */
 export const CustomDomainStatusSchema: GenMessage<CustomDomainStatus> = /*@__PURE__*/
   messageDesc(file_hangar_network_v1alpha1_custom_domain, 2);
+
+/**
+ * CustomDomainOriginPullRoot is one certificate of a CustomDomain's
+ * spec.origin_pull_ca.
+ *
+ * @generated from message hangar.network.v1alpha1.CustomDomainOriginPullRoot
+ */
+export type CustomDomainOriginPullRoot = Message<"hangar.network.v1alpha1.CustomDomainOriginPullRoot"> & {
+  /**
+   * The certificate's subject, such as "CN=example.com origin pull".
+   *
+   * @generated from field: string subject = 1;
+   */
+  subject: string;
+
+  /**
+   * The SHA-256 of the certificate, in hex, as openssl x509 -fingerprint
+   * -sha256 prints it.
+   *
+   * @generated from field: string sha256_fingerprint = 2;
+   */
+  sha256Fingerprint: string;
+
+  /**
+   * When the certificate expires; Cloudflare's client certificate verifies
+   * against it only until then.
+   *
+   * @generated from field: google.protobuf.Timestamp not_after = 3;
+   */
+  notAfter?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hangar.network.v1alpha1.CustomDomainOriginPullRoot.
+ * Use `create(CustomDomainOriginPullRootSchema)` to create a new message.
+ */
+export const CustomDomainOriginPullRootSchema: GenMessage<CustomDomainOriginPullRoot> = /*@__PURE__*/
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 3);
 
 /**
  * CustomDomainRecord is one DNS record a CustomDomain needs.
@@ -205,7 +272,7 @@ export type CustomDomainRecord = Message<"hangar.network.v1alpha1.CustomDomainRe
  * Use `create(CustomDomainRecordSchema)` to create a new message.
  */
 export const CustomDomainRecordSchema: GenMessage<CustomDomainRecord> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 3);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 4);
 
 /**
  * @generated from message hangar.network.v1alpha1.GetCustomDomainRequest
@@ -222,7 +289,7 @@ export type GetCustomDomainRequest = Message<"hangar.network.v1alpha1.GetCustomD
  * Use `create(GetCustomDomainRequestSchema)` to create a new message.
  */
 export const GetCustomDomainRequestSchema: GenMessage<GetCustomDomainRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 4);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 5);
 
 /**
  * @generated from message hangar.network.v1alpha1.GetCustomDomainResponse
@@ -239,7 +306,7 @@ export type GetCustomDomainResponse = Message<"hangar.network.v1alpha1.GetCustom
  * Use `create(GetCustomDomainResponseSchema)` to create a new message.
  */
 export const GetCustomDomainResponseSchema: GenMessage<GetCustomDomainResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 5);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 6);
 
 /**
  * @generated from message hangar.network.v1alpha1.ListCustomDomainsRequest
@@ -266,7 +333,7 @@ export type ListCustomDomainsRequest = Message<"hangar.network.v1alpha1.ListCust
  * Use `create(ListCustomDomainsRequestSchema)` to create a new message.
  */
 export const ListCustomDomainsRequestSchema: GenMessage<ListCustomDomainsRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 6);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 7);
 
 /**
  * @generated from message hangar.network.v1alpha1.ListCustomDomainsResponse
@@ -293,7 +360,7 @@ export type ListCustomDomainsResponse = Message<"hangar.network.v1alpha1.ListCus
  * Use `create(ListCustomDomainsResponseSchema)` to create a new message.
  */
 export const ListCustomDomainsResponseSchema: GenMessage<ListCustomDomainsResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 7);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 8);
 
 /**
  * @generated from message hangar.network.v1alpha1.WatchCustomDomainsRequest
@@ -315,7 +382,7 @@ export type WatchCustomDomainsRequest = Message<"hangar.network.v1alpha1.WatchCu
  * Use `create(WatchCustomDomainsRequestSchema)` to create a new message.
  */
 export const WatchCustomDomainsRequestSchema: GenMessage<WatchCustomDomainsRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 8);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 9);
 
 /**
  * @generated from message hangar.network.v1alpha1.WatchCustomDomainsResponse
@@ -342,7 +409,7 @@ export type WatchCustomDomainsResponse = Message<"hangar.network.v1alpha1.WatchC
  * Use `create(WatchCustomDomainsResponseSchema)` to create a new message.
  */
 export const WatchCustomDomainsResponseSchema: GenMessage<WatchCustomDomainsResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 9);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 10);
 
 /**
  * @generated from message hangar.network.v1alpha1.ApplyCustomDomainRequest
@@ -366,7 +433,7 @@ export type ApplyCustomDomainRequest = Message<"hangar.network.v1alpha1.ApplyCus
  * Use `create(ApplyCustomDomainRequestSchema)` to create a new message.
  */
 export const ApplyCustomDomainRequestSchema: GenMessage<ApplyCustomDomainRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 10);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 11);
 
 /**
  * @generated from message hangar.network.v1alpha1.ApplyCustomDomainResponse
@@ -393,7 +460,7 @@ export type ApplyCustomDomainResponse = Message<"hangar.network.v1alpha1.ApplyCu
  * Use `create(ApplyCustomDomainResponseSchema)` to create a new message.
  */
 export const ApplyCustomDomainResponseSchema: GenMessage<ApplyCustomDomainResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 11);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 12);
 
 /**
  * @generated from message hangar.network.v1alpha1.DeleteCustomDomainRequest
@@ -415,7 +482,7 @@ export type DeleteCustomDomainRequest = Message<"hangar.network.v1alpha1.DeleteC
  * Use `create(DeleteCustomDomainRequestSchema)` to create a new message.
  */
 export const DeleteCustomDomainRequestSchema: GenMessage<DeleteCustomDomainRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 12);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 13);
 
 /**
  * @generated from message hangar.network.v1alpha1.DeleteCustomDomainResponse
@@ -432,7 +499,7 @@ export type DeleteCustomDomainResponse = Message<"hangar.network.v1alpha1.Delete
  * Use `create(DeleteCustomDomainResponseSchema)` to create a new message.
  */
 export const DeleteCustomDomainResponseSchema: GenMessage<DeleteCustomDomainResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 13);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 14);
 
 /**
  * @generated from message hangar.network.v1alpha1.UpdateCustomDomainStatusRequest
@@ -459,7 +526,7 @@ export type UpdateCustomDomainStatusRequest = Message<"hangar.network.v1alpha1.U
  * Use `create(UpdateCustomDomainStatusRequestSchema)` to create a new message.
  */
 export const UpdateCustomDomainStatusRequestSchema: GenMessage<UpdateCustomDomainStatusRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 14);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 15);
 
 /**
  * @generated from message hangar.network.v1alpha1.UpdateCustomDomainStatusResponse
@@ -476,7 +543,7 @@ export type UpdateCustomDomainStatusResponse = Message<"hangar.network.v1alpha1.
  * Use `create(UpdateCustomDomainStatusResponseSchema)` to create a new message.
  */
 export const UpdateCustomDomainStatusResponseSchema: GenMessage<UpdateCustomDomainStatusResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_network_v1alpha1_custom_domain, 15);
+  messageDesc(file_hangar_network_v1alpha1_custom_domain, 16);
 
 /**
  * CustomDomainService manages custom domains.

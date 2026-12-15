@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"context"
+	"crypto/x509"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	networkv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/network/v1alpha1"
@@ -200,6 +202,9 @@ func validateCustomDomain(ctx context.Context, s *Server, _ auth.Principal, old,
 	if o := verifiedOverlap(all, spec.GetTenant(), spec.GetDomain()); o != nil && old == nil {
 		return failedPrecondition("domain %q is, or overlaps, %q, which another tenant has verified", spec.GetDomain(), o.GetSpec().GetDomain())
 	}
+	if _, err := customdomain.CheckOriginPullCA(spec.GetOriginPullCa(), publicRoots()); err != nil {
+		return invalid("spec.origin_pull_ca: %v", err)
+	}
 	seen := map[string]bool{}
 	for _, p := range spec.GetProjects() {
 		if err := ValidName(p); err != nil {
@@ -230,6 +235,41 @@ func validateCustomDomain(ctx context.Context, s *Server, _ auth.Principal, old,
 		}
 	}
 	return nil
+}
+
+// publicRoots are the roots a CustomDomain's spec.origin_pull_ca must not
+// chain to: the host's, which are the publicly trusted CAs.
+var publicRoots = sync.OnceValue(func() *x509.CertPool {
+	p, err := x509.SystemCertPool()
+	if err != nil {
+		return nil
+	}
+	return p
+})
+
+// warnCustomDomain says when spec.origin_pull_ca is set to no effect.
+func warnCustomDomain(_ *Server, obj proto.Message) []string {
+	spec := obj.(*networkv1alpha1.CustomDomain).GetSpec()
+	if spec.GetOriginPullCa() != "" && !spec.GetBehindCloudflare() {
+		return []string{"spec.origin_pull_ca has no effect while spec.behind_cloudflare is unset"}
+	}
+	return nil
+}
+
+// originPullRoots is what a CustomDomain's status says of the certificates
+// its spec.origin_pull_ca holds.
+func originPullRoots(spec *networkv1alpha1.CustomDomainSpec) []*networkv1alpha1.CustomDomainOriginPullRoot {
+	certs, err := customdomain.ParseOriginPullCA(spec.GetOriginPullCa())
+	if err != nil {
+		return nil
+	}
+	out := make([]*networkv1alpha1.CustomDomainOriginPullRoot, 0, len(certs))
+	for _, c := range certs {
+		out = append(out, &networkv1alpha1.CustomDomainOriginPullRoot{
+			Subject: c.Subject.String(), Sha256Fingerprint: customdomain.Fingerprint(c), NotAfter: timestamppb.New(c.NotAfter),
+		})
+	}
+	return out
 }
 
 // refuseDeletingDomainInUse keeps a CustomDomain an endpoint serves under,
@@ -436,6 +476,7 @@ func (s *Server) checkCustomDomain(ctx context.Context, name string) (*networkv1
 			Purpose: "only to serve the domain itself: brings its traffic to Hangar. Where a CNAME is refused at the domain itself, " +
 				"Route 53 calls it an Alias and others an ALIAS or ANAME; or use the A and AAAA records of " + traffic},
 	}
+	status.OriginPullRoots = originPullRoots(d.GetSpec())
 	if !isVerified(d) {
 		cond := &metav1.Condition{Type: CustomDomainVerified, Status: metav1.ConditionStatus_CONDITION_STATUS_FALSE, ObservedGeneration: gen}
 		all, err := s.allCustomDomains(ctx)

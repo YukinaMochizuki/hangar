@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package hangar.network.v1alpha1;
 
+import "google/protobuf/timestamp.proto";
 import "hangar/meta/v1/meta.proto";
 import "hangar/meta/v1/options.proto";
 
@@ -53,6 +54,21 @@ message CustomDomainSpec {
   // its own (5xx). Cloudflare's addresses have higher connection limits
   // whether or not this is set. The _acme-challenge record stays DNS only.
   bool behind_cloudflare = 4;
+  // The roots, in PEM, of the client certificate the domain's own Cloudflare
+  // zone presents with Authenticated Origin Pulls: the certificate uploaded
+  // to the zone (zone-level or per-hostname AOP), or the CA that issued it.
+  // At most 8 certificates and 32 KiB. Set with behind_cloudflare, the
+  // visitor CF-Connecting-IP names is believed only on a connection whose
+  // client certificate is issued by one of these, so no other Cloudflare
+  // customer can send requests to the domain's hostnames as from visitors of
+  // its choosing; any other request is still served, as from Cloudflare's
+  // address. Cloudflare's shared AOP certificate, which every zone may
+  // present, and a publicly trusted CA are refused. Each answer to a
+  // request that came through Cloudflare to a hostname under the domain then
+  // says what the connection presented in its Hangar-Origin-Pull header:
+  // verified, unverified (a certificate not issued by these) or none.
+  // Without behind_cloudflare it has no effect.
+  string origin_pull_ca = 5;
 }
 
 // CustomDomainStatus is what the tenant must put in the domain's DNS, and
@@ -69,6 +85,21 @@ message CustomDomainStatus {
   // The records the domain's DNS needs: the challenge's, and those that
   // bring an endpoint's traffic to Hangar.
   repeated CustomDomainRecord records = 4;
+  // The certificates spec.origin_pull_ca holds, as Hangar reads them.
+  repeated CustomDomainOriginPullRoot origin_pull_roots = 5;
+}
+
+// CustomDomainOriginPullRoot is one certificate of a CustomDomain's
+// spec.origin_pull_ca.
+message CustomDomainOriginPullRoot {
+  // The certificate's subject, such as "CN=example.com origin pull".
+  string subject = 1;
+  // The SHA-256 of the certificate, in hex, as openssl x509 -fingerprint
+  // -sha256 prints it.
+  string sha256_fingerprint = 2;
+  // When the certificate expires; Cloudflare's client certificate verifies
+  // against it only until then.
+  google.protobuf.Timestamp not_after = 3;
 }
 
 // CustomDomainRecord is one DNS record a CustomDomain needs.

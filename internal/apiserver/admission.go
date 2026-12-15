@@ -545,6 +545,7 @@ func hooksFor(r registry.Resource) kindHooks {
 			readableBy:        readsCustomDomain,
 			owner:             customDomainOwner,
 			validate:          validateCustomDomain,
+			warn:              warnCustomDomain,
 			beforeDelete:      refuseDeletingDomainInUse,
 			writeLocks:        only(customDomainsLock),
 		}

@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/controller"
 	"github.com/YukinaMochizuki/hangar/internal/customdomain"
 	"github.com/YukinaMochizuki/hangar/internal/edge/front/acmetest"
+	"github.com/YukinaMochizuki/hangar/internal/testutil"
 )
 
 func customDomain(name, tenant, domain string, projects ...string) *networkv1alpha1.CustomDomain {
@@ -244,6 +246,64 @@ func TestEndpointHostnames(t *testing.T) {
 	}
 	_, err = b.Apply(user, publicAt("late", "late.example.com"))
 	wantCodeOf(t, err, connect.CodeFailedPrecondition, "a hostname under a deleted domain")
+}
+
+// TestCustomDomainOriginPullCA: spec.origin_pull_ca takes certificates of
+// the owner's own and refuses what proves nothing of the owner; it is
+// warned of without behind_cloudflare, and the status says what it holds.
+func TestCustomDomainOriginPullCA(t *testing.T) {
+	t.Parallel()
+	s, system, user := running(t)
+	b := s.backend(registry.CustomDomain)
+	ca := testutil.NewCA(t, "example origin pull")
+	shared, err := os.ReadFile("../customdomain/cloudflare-origin-pull-ca.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withCA := func(pem string, behind bool) *networkv1alpha1.CustomDomain {
+		d := customDomain("example", "acme", "example.com")
+		d.Spec.OriginPullCa, d.Spec.BehindCloudflare = pem, behind
+		return d
+	}
+	for what, pem := range map[string]string{
+		"not PEM":                "a certificate",
+		"Cloudflare's shared CA": string(shared),
+	} {
+		_, err := b.Apply(user, withCA(pem, true))
+		wantCodeOf(t, err, connect.CodeInvalidArgument, what)
+		if err != nil && !strings.Contains(err.Error(), "spec.origin_pull_ca") {
+			t.Errorf("%s: refused for another reason: %v", what, err)
+		}
+	}
+
+	res, err := b.Apply(user, withCA(ca.PEM(), false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "behind_cloudflare") {
+		t.Errorf("without behind_cloudflare, warned %q", res.Warnings)
+	}
+	if res, err = b.Apply(user, withCA(ca.PEM(), true)); err != nil || len(res.Warnings) != 0 {
+		t.Fatalf("behind Cloudflare: %v, warned %q", err, res.Warnings)
+	}
+	if err := s.reconcileCustomDomain(system, controller.Key{Name: "example"}); err != nil {
+		t.Fatal(err)
+	}
+	got := mustGet[*networkv1alpha1.CustomDomain](t, s, system, registry.CustomDomain, resource.Key{Name: "example"}).GetStatus().GetOriginPullRoots()
+	if len(got) != 1 || got[0].GetSubject() != "CN=example origin pull" || got[0].GetSha256Fingerprint() != customdomain.Fingerprint(ca.Cert) ||
+		!got[0].GetNotAfter().AsTime().Equal(ca.Cert.NotAfter) {
+		t.Errorf("status.origin_pull_roots: %v", got)
+	}
+
+	if _, err := b.Apply(user, withCA("", true)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reconcileCustomDomain(system, controller.Key{Name: "example"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := mustGet[*networkv1alpha1.CustomDomain](t, s, system, registry.CustomDomain, resource.Key{Name: "example"}).GetStatus().GetOriginPullRoots(); len(got) != 0 {
+		t.Errorf("with no CA, status.origin_pull_roots: %v", got)
+	}
 }
 
 // TestCustomDomainVerification: a domain is verified once its challenge

@@ -140,6 +140,26 @@
       },
       "type": "object"
     },
+    "hangar.network.v1alpha1.CustomDomainOriginPullRoot": {
+      "additionalProperties": false,
+      "description": "CustomDomainOriginPullRoot is one certificate of a CustomDomain's spec.origin_pull_ca.",
+      "properties": {
+        "notAfter": {
+          "description": "When the certificate expires; Cloudflare's client certificate verifies against it only until then.",
+          "format": "date-time",
+          "type": "string"
+        },
+        "sha256Fingerprint": {
+          "description": "The SHA-256 of the certificate, in hex, as openssl x509 -fingerprint -sha256 prints it.",
+          "type": "string"
+        },
+        "subject": {
+          "description": "The certificate's subject, such as \"CN=example.com origin pull\".",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "hangar.network.v1alpha1.CustomDomainRecord": {
       "additionalProperties": false,
       "description": "CustomDomainRecord is one DNS record a CustomDomain needs.",
@@ -173,6 +193,10 @@
         },
         "domain": {
           "description": "The domain, in lower case without a trailing dot, such as \"example.com\". No other tenant's domain may be it, under it or above it.",
+          "type": "string"
+        },
+        "originPullCa": {
+          "description": "The roots, in PEM, of the client certificate the domain's own Cloudflare zone presents with Authenticated Origin Pulls: the certificate uploaded to the zone (zone-level or per-hostname AOP), or the CA that issued it. At most 8 certificates and 32 KiB. Set with behind_cloudflare, the visitor CF-Connecting-IP names is believed only on a connection whose client certificate is issued by one of these, so no other Cloudflare customer can send requests to the domain's hostnames as from visitors of its choosing; any other request is still served, as from Cloudflare's address. Cloudflare's shared AOP certificate, which every zone may present, and a publicly trusted CA are refused. Each answer to a request that came through Cloudflare to a hostname under the domain then says what the connection presented in its Hangar-Origin-Pull header: verified, unverified (a certificate not issued by these) or none. Without behind_cloudflare it has no effect.",
           "type": "string"
         },
         "projects": {
@@ -211,6 +235,13 @@
             "integer",
             "string"
           ]
+        },
+        "originPullRoots": {
+          "description": "The certificates spec.origin_pull_ca holds, as Hangar reads them.",
+          "items": {
+            "$ref": "#/$defs/hangar.network.v1alpha1.CustomDomainOriginPullRoot"
+          },
+          "type": "array"
         },
         "records": {
           "description": "The records the domain's DNS needs: the challenge's, and those that bring an endpoint's traffic to Hangar.",
