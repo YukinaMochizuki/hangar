@@ -3,8 +3,9 @@
 // The custom domain pages (docs/decisions/custom-domains.md): the tenant's
 // list and a domain's page loading, failed, empty and full; which controls
 // TestPermissions at the tenant allows; and every change as the RPC it
-// sends: create-only for New, Edit projects at the version the dialog
-// opened on, and Delete, held back while endpoints serve under the domain.
+// sends: create-only for New, Edit projects and Edit proxy at the version
+// the dialog opened on, and Delete, held back while endpoints serve under
+// the domain.
 
 import { Code } from "@connectrpc/connect";
 import type { ApplyCustomDomainRequest, DeleteCustomDomainRequest } from "@hangar/api/hangar/network/v1alpha1/custom_domain_pb";
@@ -127,16 +128,32 @@ describe("a custom domain's page", () => {
     expect(await screen.findByText("shop.example.org")).toBeTruthy();
   });
 
-  it("says the records are DNS only, as a proxy in front would hide the challenge record", async () => {
+  it("says the records are DNS only or proxied with Behind Cloudflare on, the challenge record always DNS only", async () => {
     show(<CustomDomainDetail name="example-org" />);
-    expect(await screen.findByText(/DNS only, no proxy \(in Cloudflare, the grey cloud\)/)).toBeTruthy();
+    expect(await screen.findByText(/DNS only \(in Cloudflare, the grey cloud\), or proxied with Behind Cloudflare on\. The _acme-challenge record stays DNS only/)).toBeTruthy();
+  });
+
+  it("shows the proxy as DNS only by default, and Behind Cloudflare once set, with when to turn it on", async () => {
+    show(<CustomDomainDetail name="example-org" />);
+    await screen.findAllByText("Waiting for DNS");
+    expect(screen.getByText("DNS only")).toBeTruthy();
+    expect(screen.getByText(/Only for records Cloudflare proxies \(the orange cloud\)/)).toBeTruthy();
+    cleanup();
+    const all = domains();
+    all[1].spec!.behindCloudflare = true;
+    show(<CustomDomainDetail name="example-org" />, { listCustomDomains: () => ({ items: all }) });
+    expect(await screen.findByText("Behind Cloudflare")).toBeTruthy();
+    // The YAML a person would apply carries it.
+    fireEvent.click(screen.getByRole("tab", { name: "YAML" }));
+    expect(document.body.textContent).toContain("behindCloudflare: true");
   });
 
   it("offers no change to someone whose roles hold no write at the tenant", async () => {
     const api = show(<CustomDomainDetail name="example-com" />, { permissions: none });
     await screen.findAllByText("Verified");
     await waitFor(() => expect(api.calls).toContain("TestPermissions"));
-    for (const name of [/Edit projects/, /Delete/, /Edit labels/]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of [/Edit projects/, /Edit proxy/, /Delete/, /Edit labels/]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.getByText("DNS only")).toBeTruthy();
     // Its CLI lists only what the caller may run.
     expect(screen.getByText("hangar get cdom example-com")).toBeTruthy();
     expect(screen.queryByText(/hangar (apply|delete)/)).toBeNull();
@@ -176,6 +193,39 @@ describe("a custom domain's page", () => {
     expect(sent.spec).toMatchObject({ tenant: "acme", domain: "example.org", projects: ["demo", "shop"] });
     expect(sent.metadata?.resourceVersion).toBe(10n);
     expect(sent.status?.challengeTarget).toBe("t-example-org.acme.example.net");
+  });
+
+  it("applies Edit proxy over the domain as read, behindCloudflare alone changed, at the version read", async () => {
+    const api = show(<CustomDomainDetail name="example-org" />);
+    await screen.findAllByText("Waiting for DNS");
+    click("Edit proxy");
+    expect(screen.getByText("No change")).toBeTruthy();
+    expect(button("Apply").disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Behind Cloudflare" }));
+    expect(screen.getByText("Turns Behind Cloudflare on")).toBeTruthy();
+    click("Apply");
+    await waitFor(() => expect(writes(api).map((w) => w.method)).toEqual(["ApplyCustomDomain"]));
+    const sent = (writes(api)[0].request as ApplyCustomDomainRequest).customDomain!;
+    expect(sent.spec).toMatchObject({ tenant: "acme", domain: "example.org", projects: ["shop"], behindCloudflare: true });
+    expect(sent.metadata?.resourceVersion).toBe(10n);
+    expect(sent.status?.challengeTarget).toBe("t-example-org.acme.example.net");
+  });
+
+  it("says the domain changed after Edit proxy opened, writes nothing over it, and starts again from it on Reload", async () => {
+    const newer = domains();
+    newer[1].metadata!.resourceVersion = 11n;
+    newer[1].spec!.behindCloudflare = true;
+    const api = show(<CustomDomainDetail name="example-org" />, { server: { domains: newer } });
+    await screen.findAllByText("Waiting for DNS");
+    click("Edit proxy");
+    fireEvent.click(screen.getByRole("radio", { name: "Behind Cloudflare" }));
+    click("Apply");
+    expect(await screen.findByText("example-org changed since this dialog opened.")).toBeTruthy();
+    expect(api.server.domains[1].metadata?.resourceVersion).toBe(11n);
+    click("Reload");
+    await waitFor(() => expect(screen.getByText("No change")).toBeTruthy());
+    expect(screen.getByRole("radio", { name: "Behind Cloudflare" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.queryByText(/changed since this dialog opened/)).toBeNull();
   });
 
   it("will not leave out a project whose endpoint serves under the domain", async () => {

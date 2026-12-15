@@ -71,6 +71,8 @@ type flags struct {
 	acmeDNS, dnsTokenFile        string
 	consoleDir                   string
 	metricsListen                string
+	cloudflareIPsURL             string
+	cloudflareIPsCache           string
 	endpointResponseTimeout      time.Duration
 	upgradeIdleTimeout           time.Duration
 	limits                       front.Limits
@@ -117,6 +119,8 @@ func bindFlags(fs *flag.FlagSet, f *flags) {
 	fs.StringVar(&f.metricsListen, "metrics-listen", "", "loopback address to serve /metrics on, such as 127.0.0.1:9103; empty disables it")
 	fs.DurationVar(&f.endpointResponseTimeout, "endpoint-response-header-timeout", 100*time.Second, "how long an endpoint has to start its answer")
 	fs.DurationVar(&f.upgradeIdleTimeout, "upgrade-idle-timeout", edge.DefaultUpgradeIdleTimeout, "how long an upgraded connection to an endpoint, a WebSocket, may carry no byte either way")
+	fs.StringVar(&f.cloudflareIPsURL, "cloudflare-ips-url", front.CloudflareIPsURL, "where Cloudflare's proxy addresses are read, daily; empty keeps the list the edge starts with")
+	fs.StringVar(&f.cloudflareIPsCache, "cloudflare-ips-cache", filepath.Join(stateDir(), "cloudflare-ips.json"), "file the last list of Cloudflare's proxy addresses read is kept in, across restarts; empty keeps none")
 	limitFlags(fs, &f.limits)
 	fs.Func("own-prefix", "the host's own IPv6 prefix, such as its /64, whose addresses, its machines', are each a client of the limits by itself; repeatable", func(s string) error {
 		p, err := netip.ParsePrefix(s)
@@ -174,6 +178,10 @@ func limitFlags(fs *flag.FlagSet, l *front.Limits) {
 	fs.Float64Var(&l.RequestRate, "request-rate", d.RequestRate, "requests a second from one client, each HTTP/2 stream one")
 	fs.IntVar(&l.RequestBurst, "request-burst", d.RequestBurst, "requests one client may send at once, past --request-rate")
 	fs.IntVar(&l.RequestsPerClient, "max-requests-per-client", d.RequestsPerClient, "requests in flight from one client, streams and WebSockets included")
+	fs.IntVar(&l.CloudflareConns, "max-cloudflare-conns", d.CloudflareConns, "open connections from all of Cloudflare's proxy addresses together")
+	fs.IntVar(&l.CloudflareConnsPerClient, "max-cloudflare-conns-per-client", d.CloudflareConnsPerClient, "open connections from one of Cloudflare's proxy addresses")
+	fs.Float64Var(&l.CloudflareConnRate, "cloudflare-conn-rate", d.CloudflareConnRate, "new connections a second from one of Cloudflare's proxy addresses")
+	fs.IntVar(&l.CloudflareConnBurst, "cloudflare-conn-burst", d.CloudflareConnBurst, "new connections one of Cloudflare's proxy addresses may open at once, past --cloudflare-conn-rate")
 	fs.IntVar(&l.MaxHeaderBytes, "max-header-bytes", d.MaxHeaderBytes, "size of a request's header")
 	fs.Int64Var(&l.APIBodyBytes, "max-api-body-bytes", d.APIBodyBytes, "size of a request's body to the API")
 	fs.Int64Var(&l.EndpointBodyBytes, "max-endpoint-body-bytes", d.EndpointBodyBytes, "size of a request's body to a public endpoint")
@@ -355,12 +363,17 @@ func domainsApart(cp, user string) error {
 // frontDoor sets up the front door on :443 and :80 and returns what serves
 // it until ctx is done, and its metrics.
 func frontDoor(ctx context.Context, f flags, log *slog.Logger, socks *sdsocket.Sockets, endpoints *edge.Edge) (func() error, []prometheus.Collector, error) {
+	cloudflare := front.NewCloudflareRanges(front.CloudflareConfig{URL: f.cloudflareIPsURL, Cache: f.cloudflareIPsCache, Log: log})
+	go cloudflare.Run(ctx)
+	limits := f.limits
+	limits.Cloudflare = cloudflare
 	door, err := front.New(front.Config{
 		CPDomain: f.cpDomain, UserDomain: f.domain,
 		DialAPI: func(ctx context.Context) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, "unix", f.publicSocket)
 		},
-		Endpoints: endpoints, CustomHost: endpoints.ServesCustomHost, ConsoleDir: f.consoleDir, Limits: f.limits, Log: log,
+		Endpoints: endpoints, CustomHost: endpoints.ServesCustomHost, BehindCloudflare: endpoints.BehindCloudflare,
+		ConsoleDir: f.consoleDir, Limits: limits, Log: log,
 	})
 	if err != nil {
 		return nil, nil, err

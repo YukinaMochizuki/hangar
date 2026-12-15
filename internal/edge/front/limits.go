@@ -25,12 +25,17 @@ import (
 // prefixes are the exception: every machine on the host has an address of
 // its /64, so there each address is a client of its own, and the network
 // caps do not apply; nor do they to the machines' IPv4 (hostTransit).
-// The defaults, and why, are in docs/decisions/front-door.md.
+// Cloudflare's addresses are each a client too, with limits of their own,
+// and capped together. The defaults, and why, are in
+// docs/decisions/front-door.md.
 type Limits struct {
 	// OwnPrefixes are the host's own: its machines' addresses, which reach
 	// the front door from inside the host. An address in one is a client
 	// by itself.
 	OwnPrefixes []netip.Prefix
+	// Cloudflare are the addresses Cloudflare's proxy connects from, each a
+	// client by itself held to the Cloudflare limits below; nil, none is.
+	Cloudflare *CloudflareRanges
 
 	// Conns caps the open connections, from everyone. Past it a new one
 	// takes another's place by fair eviction (fairness.go).
@@ -55,6 +60,17 @@ type Limits struct {
 	// RequestsPerClient caps one client's requests in flight, streams and
 	// upgraded connections included.
 	RequestsPerClient int
+
+	// CloudflareConns caps the open connections from all of Cloudflare's
+	// addresses together, in place of the network caps, so that the many
+	// visitors one address carries still leave room for everyone else.
+	CloudflareConns int
+	// CloudflareConnsPerClient, CloudflareConnRate and CloudflareConnBurst
+	// are ConnsPerClient, ConnRate and ConnBurst for one of Cloudflare's
+	// addresses.
+	CloudflareConnsPerClient int
+	CloudflareConnRate       float64
+	CloudflareConnBurst      int
 
 	// MaxHeaderBytes caps a request's header.
 	MaxHeaderBytes int
@@ -106,6 +122,11 @@ var DefaultLimits = Limits{
 	RequestBurst:      100,
 	RequestsPerClient: 128,
 
+	CloudflareConns:          768,
+	CloudflareConnsPerClient: 512,
+	CloudflareConnRate:       100,
+	CloudflareConnBurst:      500,
+
 	MaxHeaderBytes:    64 << 10,
 	APIBodyBytes:      8 << 20,
 	EndpointBodyBytes: 100 << 20,
@@ -141,6 +162,7 @@ func (l Limits) Validate() error {
 		{"connection rate", l.ConnRate > 0 && l.ConnBurst > 0},
 		{"request rate", l.RequestRate > 0 && l.RequestBurst > 0},
 		{"requests per client", l.RequestsPerClient > 0},
+		{"Cloudflare's connections", l.CloudflareConns > 0 && l.CloudflareConnsPerClient > 0 && l.CloudflareConnRate > 0 && l.CloudflareConnBurst > 0},
 		{"header bytes", l.MaxHeaderBytes > 0},
 		{"body bytes", l.APIBodyBytes > 0 && l.EndpointBodyBytes > 0 && l.UploadBodyBytes > 0},
 		{"body rate", l.MinBodyRate > 0 && l.BodyReadTimeout > 0},
@@ -166,13 +188,13 @@ func (l Limits) Validate() error {
 }
 
 // client is who a limit is kept for: an IPv4 address, or an IPv6 /64, or
-// in one of the host's own prefixes, the address alone.
+// in one of the host's own prefixes or Cloudflare's, the address alone.
 func (l Limits) client(addr netip.Addr) netip.Prefix {
 	addr = addr.Unmap()
 	bits := 32
 	if addr.Is6() {
 		bits = 64
-		if l.own(addr) {
+		if l.own(addr) || l.cloudflare(addr) {
 			bits = 128
 		}
 	}
@@ -203,11 +225,25 @@ func addrOf(remote string) (netip.Addr, bool) {
 // address space (RFC 6598), never a source from the internet.
 var hostTransit = netip.MustParsePrefix("100.64.0.0/10")
 
+// cloudflare reports whether addr is one of Cloudflare's addresses. The
+// host's own sources never are, whatever the list says.
+func (l Limits) cloudflare(addr netip.Addr) bool {
+	addr = addr.Unmap()
+	return !l.own(addr) && !hostTransit.Contains(addr) && l.Cloudflare.Contains(addr)
+}
+
+// allCloudflare is the network every one of Cloudflare's addresses is
+// counted in, together; the zero Prefix, which no address is in.
+var allCloudflare netip.Prefix
+
 // networks are the networks around addr capped together, with their caps:
 // the IPv4 /24, or the IPv6 /56 and /48; none for the host's own prefixes
-// and its machines' IPv4.
+// and its machines' IPv4; all of Cloudflare for one of its addresses.
 func (l Limits) networks(addr netip.Addr) []network {
 	addr = addr.Unmap()
+	if l.cloudflare(addr) {
+		return []network{{allCloudflare, l.CloudflareConns, "too many connections from Cloudflare"}}
+	}
 	if addr.Is4() {
 		if hostTransit.Contains(addr) {
 			return nil
@@ -258,9 +294,11 @@ type counts struct {
 
 type clientCounts struct {
 	conns, requests int
-	connRate        *rate.Limiter
-	requestRate     *rate.Limiter
-	open            map[*conn]struct{}
+	// maxConns caps conns: ConnsPerClient, or CloudflareConnsPerClient.
+	maxConns    int
+	connRate    *rate.Limiter
+	requestRate *rate.Limiter
+	open        map[*conn]struct{}
 }
 
 // conn is an admitted connection as the counts keep it. Its fields after
@@ -300,15 +338,20 @@ func (k *counts) get(c netip.Prefix) *clientCounts {
 	if now.Sub(k.lastSweep) > sweepEvery {
 		k.lastSweep = now
 		for p, cc := range k.clients {
-			if cc.conns == 0 && cc.requests == 0 && cc.connRate.TokensAt(now) >= float64(k.l.ConnBurst) && cc.requestRate.TokensAt(now) >= float64(k.l.RequestBurst) {
+			if cc.conns == 0 && cc.requests == 0 && cc.connRate.TokensAt(now) >= float64(cc.connRate.Burst()) && cc.requestRate.TokensAt(now) >= float64(k.l.RequestBurst) {
 				delete(k.clients, p)
 			}
 		}
 	}
 	cc, ok := k.clients[c]
 	if !ok {
+		connRate, connBurst, conns := k.l.ConnRate, k.l.ConnBurst, k.l.ConnsPerClient
+		if k.l.cloudflare(c.Addr()) {
+			connRate, connBurst, conns = k.l.CloudflareConnRate, k.l.CloudflareConnBurst, k.l.CloudflareConnsPerClient
+		}
 		cc = &clientCounts{
-			connRate:    rate.NewLimiter(rate.Limit(k.l.ConnRate), k.l.ConnBurst),
+			maxConns:    conns,
+			connRate:    rate.NewLimiter(rate.Limit(connRate), connBurst),
 			requestRate: rate.NewLimiter(rate.Limit(k.l.RequestRate), k.l.RequestBurst),
 			open:        map[*conn]struct{}{},
 		}
@@ -330,8 +373,12 @@ func (k *counts) openConn(addr netip.Addr, c net.Conn) (_ *conn, why string) {
 		}
 	}
 	cc := k.get(client)
-	if cc.conns >= k.l.ConnsPerClient {
+	cloudflare := k.l.cloudflare(addr)
+	if cc.conns >= cc.maxConns {
 		k.mu.Unlock()
+		if cloudflare {
+			return nil, "too many connections from one of Cloudflare's addresses"
+		}
 		return nil, "too many connections from the client"
 	}
 	var evicted *conn
@@ -343,6 +390,9 @@ func (k *counts) openConn(addr netip.Addr, c net.Conn) (_ *conn, why string) {
 	}
 	if !cc.connRate.AllowN(k.now(), 1) {
 		k.mu.Unlock()
+		if cloudflare {
+			return nil, "one of Cloudflare's addresses opens connections too fast"
+		}
 		return nil, "the client opens connections too fast"
 	}
 	if evicted != nil {

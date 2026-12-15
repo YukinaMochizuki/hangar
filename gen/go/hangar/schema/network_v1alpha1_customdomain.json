@@ -167,6 +167,10 @@
       "additionalProperties": false,
       "description": "CustomDomainSpec is the domain and who may use it.",
       "properties": {
+        "behindCloudflare": {
+          "description": "Says the domain's traffic comes through Cloudflare's proxy (its orange cloud) rather than straight to Hangar (DNS only, the grey cloud, which needs nothing set). Set, a request to a hostname under the domain that comes from Cloudflare's addresses is taken as from the visitor CF-Connecting-IP names: the limits count it as that client's, and the endpoint's X-Forwarded-For carries that address. Unset, every visitor through one Cloudflare address shares one client's limits, and the endpoint sees Cloudflare's address.\n\nA client is the address a connection comes from, an IPv4 address or an IPv6 /64. Each may send 20 requests a second (100 at once) and have 128 in flight; past these a request is answered 429 with Retry-After. Each may open 10 connections a second (50 at once) and hold 64, and every address of one IPv4 /24 384 together; past these a connection is closed without an answer, which Cloudflare shows its visitors as an error of its own (5xx). Cloudflare's addresses have higher connection limits whether or not this is set. The _acme-challenge record stays DNS only.",
+          "type": "boolean"
+        },
         "domain": {
           "description": "The domain, in lower case without a trailing dot, such as \"example.com\". No other tenant's domain may be it, under it or above it.",
           "type": "string"
