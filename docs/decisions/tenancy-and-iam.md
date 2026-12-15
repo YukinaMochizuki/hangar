@@ -283,7 +283,10 @@ cloud, and some people fund the hardware and should see more of it.
   roles read its metadata; nobody, of any role, reads its values back.
   Naming a secret in a container needs no permission on the secret:
   whoever may apply a container in a project may name any secret in it,
-  as in Kubernetes (`secrets.md`).
+  as in Kubernetes (`secrets.md`). Naming one for a workload's process to
+  read, as files or env, needs `secrets.secrets.use` in its project, which
+  the owner and editor roles and `platform.root` hold
+  (`workload-secrets.md`).
 - No role grants apply or delete on system-managed kinds (`Machine`, `Node`);
   see `docs/decisions/apply-semantics.md`.
 - **Sponsors** (people who fund the hardware) get `platform.sponsor`: the

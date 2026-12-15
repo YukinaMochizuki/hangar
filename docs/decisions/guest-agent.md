@@ -10,7 +10,9 @@ network, run the image's process, and answer the node: whether the guest is
 up, and later exec, logs, and snapshot hooks. Images are the user's, so
 nothing may be installed into them, and the node is stateless and may be
 down at any moment (`node-agent.md`), so a guest must not need it to boot or
-to boot again.
+to boot again. The one exception is a container that uses Secrets, whose
+values never go on its boot disk: it waits for them from the node at each
+boot (`workload-secrets.md`).
 
 ## Decision
 
