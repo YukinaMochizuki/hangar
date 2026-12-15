@@ -155,6 +155,7 @@ message DeletePublicEndpointRequest {
 
 message DeletePublicEndpointResponse {
   PublicEndpoint public_endpoint = 1;
+  repeated string warnings = 2;
 }
 
 message UpdatePublicEndpointStatusRequest {

@@ -195,7 +195,7 @@ func TestSecretValuesAreNeverAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noValues(t, "delete", deleted)
+	noValues(t, "delete", deleted.Object)
 	testutil.Eventually(t, "the watch saw the delete", func() bool {
 		mu.Lock()
 		defer mu.Unlock()

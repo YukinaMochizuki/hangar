@@ -150,6 +150,7 @@ message DeleteEndpointServiceRequest {
 
 message DeleteEndpointServiceResponse {
   EndpointService endpoint_service = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateEndpointServiceStatusRequest {

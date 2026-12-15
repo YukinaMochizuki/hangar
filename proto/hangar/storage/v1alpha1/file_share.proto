@@ -182,6 +182,7 @@ message DeleteFileShareRequest {
 
 message DeleteFileShareResponse {
   FileShare file_share = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateFileShareStatusRequest {

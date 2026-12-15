@@ -223,6 +223,10 @@ type kindHooks struct {
 	// warn, if set, returns what the caller of a successful apply should
 	// know about the stored object, which the answer carries as warnings.
 	warn func(s *Server, obj proto.Message) []string
+	// deleteWarn, if set, returns what the caller of a successful delete
+	// should know, given the object as Delete answers it, which the answer
+	// carries as warnings.
+	deleteWarn func(ctx context.Context, s *Server, obj proto.Message) []string
 	// immutableAlike, if set, returns obj, or a copy, with what means the
 	// same written one way, for comparing the stored and the applied
 	// object's immutable fields alone: an enum's unset value and the value

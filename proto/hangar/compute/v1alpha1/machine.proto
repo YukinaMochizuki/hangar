@@ -392,6 +392,7 @@ message DeleteMachineRequest {
 
 message DeleteMachineResponse {
   Machine machine = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateMachineStatusRequest {

@@ -956,6 +956,7 @@ func (x *DeletePortForwardRequest) GetExpectedResourceVersion() int64 {
 type DeletePortForwardResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PortForward   *PortForward           `protobuf:"bytes,1,opt,name=port_forward,json=portForward,proto3" json:"port_forward,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -993,6 +994,13 @@ func (*DeletePortForwardResponse) Descriptor() ([]byte, []int) {
 func (x *DeletePortForwardResponse) GetPortForward() *PortForward {
 	if x != nil {
 		return x.PortForward
+	}
+	return nil
+}
+
+func (x *DeletePortForwardResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1178,9 +1186,10 @@ const file_hangar_network_v1alpha1_port_forward_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"d\n" +
+	"\x1a_expected_resource_version\"\x80\x01\n" +
 	"\x19DeletePortForwardResponse\x12G\n" +
-	"\fport_forward\x18\x01 \x01(\v2$.hangar.network.v1alpha1.PortForwardR\vportForward\"\xf1\x01\n" +
+	"\fport_forward\x18\x01 \x01(\v2$.hangar.network.v1alpha1.PortForwardR\vportForward\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xf1\x01\n" +
 	"\x1eUpdatePortForwardStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12B\n" +

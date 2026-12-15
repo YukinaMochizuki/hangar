@@ -790,6 +790,7 @@ func (x *DeleteServiceTokenRequest) GetExpectedResourceVersion() int64 {
 type DeleteServiceTokenResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ServiceToken  *ServiceToken          `protobuf:"bytes,1,opt,name=service_token,json=serviceToken,proto3" json:"service_token,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -827,6 +828,13 @@ func (*DeleteServiceTokenResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteServiceTokenResponse) GetServiceToken() *ServiceToken {
 	if x != nil {
 		return x.ServiceToken
+	}
+	return nil
+}
+
+func (x *DeleteServiceTokenResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1006,9 +1014,10 @@ const file_hangar_iam_v1alpha1_service_token_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"d\n" +
+	"\x1a_expected_resource_version\"\x80\x01\n" +
 	"\x1aDeleteServiceTokenResponse\x12F\n" +
-	"\rservice_token\x18\x01 \x01(\v2!.hangar.iam.v1alpha1.ServiceTokenR\fserviceToken\"\xef\x01\n" +
+	"\rservice_token\x18\x01 \x01(\v2!.hangar.iam.v1alpha1.ServiceTokenR\fserviceToken\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xef\x01\n" +
 	"\x1fUpdateServiceTokenStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +

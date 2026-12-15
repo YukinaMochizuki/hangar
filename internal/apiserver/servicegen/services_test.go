@@ -90,9 +90,9 @@ func (r *recorder) Create(_ context.Context, obj proto.Message) (resource.ApplyR
 	return resource.ApplyResult{Object: obj, Created: true}, nil
 }
 
-func (r *recorder) Delete(_ context.Context, key resource.Key, expected *int64) (proto.Message, error) {
+func (r *recorder) Delete(_ context.Context, key resource.Key, expected *int64) (resource.DeleteResult, error) {
 	r.record(key, expected)
-	return r.object(key.Name), nil
+	return resource.DeleteResult{Object: r.object(key.Name), Warnings: []string{"still named"}}, nil
 }
 
 func (r *recorder) UpdateStatus(_ context.Context, key resource.Key, status proto.Message, expected *int64) (proto.Message, error) {
@@ -173,10 +173,14 @@ func TestProjectScopedKind(t *testing.T) {
 	}
 
 	rv := int64(42)
-	if _, err := client.DeleteContainer(ctx, connect.NewRequest(&computev1alpha1.DeleteContainerRequest{
+	del, err := client.DeleteContainer(ctx, connect.NewRequest(&computev1alpha1.DeleteContainerRequest{
 		Project: "p", Name: "web", ExpectedResourceVersion: &rv,
-	})); err != nil {
+	}))
+	if err != nil {
 		t.Fatal(err)
+	}
+	if w := del.Msg.GetWarnings(); len(w) != 1 || w[0] != "still named" {
+		t.Errorf("Delete answered warnings %q, want the backend's", w)
 	}
 	if last := rec.expected[len(rec.expected)-1]; last == nil || *last != 42 {
 		t.Errorf("Delete passed expected version %v", last)

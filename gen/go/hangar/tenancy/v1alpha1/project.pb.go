@@ -749,6 +749,7 @@ func (x *DeleteProjectRequest) GetExpectedResourceVersion() int64 {
 type DeleteProjectResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Project       *Project               `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -786,6 +787,13 @@ func (*DeleteProjectResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteProjectResponse) GetProject() *Project {
 	if x != nil {
 		return x.Project
+	}
+	return nil
+}
+
+func (x *DeleteProjectResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -950,9 +958,10 @@ const file_hangar_tenancy_v1alpha1_project_proto_rawDesc = "" +
 	"\x14DeleteProjectRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"S\n" +
+	"\x1a_expected_resource_version\"o\n" +
 	"\x15DeleteProjectResponse\x12:\n" +
-	"\aproject\x18\x01 \x01(\v2 .hangar.tenancy.v1alpha1.ProjectR\aproject\"\xcf\x01\n" +
+	"\aproject\x18\x01 \x01(\v2 .hangar.tenancy.v1alpha1.ProjectR\aproject\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xcf\x01\n" +
 	"\x1aUpdateProjectStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12>\n" +
 	"\x06status\x18\x02 \x01(\v2&.hangar.tenancy.v1alpha1.ProjectStatusR\x06status\x12?\n" +

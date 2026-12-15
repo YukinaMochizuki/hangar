@@ -115,11 +115,11 @@ func (s *billingAccountService) ApplyBillingAccount(ctx context.Context, req *co
 }
 
 func (s *billingAccountService) DeleteBillingAccount(ctx context.Context, req *connect.Request[v1alpha1.DeleteBillingAccountRequest]) (*connect.Response[v1alpha1.DeleteBillingAccountResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha1.DeleteBillingAccountResponse{BillingAccount: obj.(*v1alpha1.BillingAccount)}), nil
+	return connect.NewResponse(&v1alpha1.DeleteBillingAccountResponse{BillingAccount: res.Object.(*v1alpha1.BillingAccount), Warnings: res.Warnings}), nil
 }
 
 func (s *billingAccountService) UpdateBillingAccountStatus(ctx context.Context, req *connect.Request[v1alpha1.UpdateBillingAccountStatusRequest]) (*connect.Response[v1alpha1.UpdateBillingAccountStatusResponse], error) {
@@ -182,11 +182,11 @@ func (s *priceListService) ApplyPriceList(ctx context.Context, req *connect.Requ
 }
 
 func (s *priceListService) DeletePriceList(ctx context.Context, req *connect.Request[v1alpha1.DeletePriceListRequest]) (*connect.Response[v1alpha1.DeletePriceListResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha1.DeletePriceListResponse{PriceList: obj.(*v1alpha1.PriceList)}), nil
+	return connect.NewResponse(&v1alpha1.DeletePriceListResponse{PriceList: res.Object.(*v1alpha1.PriceList), Warnings: res.Warnings}), nil
 }
 
 func (s *priceListService) UpdatePriceListStatus(ctx context.Context, req *connect.Request[v1alpha1.UpdatePriceListStatusRequest]) (*connect.Response[v1alpha1.UpdatePriceListStatusResponse], error) {
@@ -249,11 +249,11 @@ func (s *statementService) ApplyStatement(ctx context.Context, req *connect.Requ
 }
 
 func (s *statementService) DeleteStatement(ctx context.Context, req *connect.Request[v1alpha1.DeleteStatementRequest]) (*connect.Response[v1alpha1.DeleteStatementResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha1.DeleteStatementResponse{Statement: obj.(*v1alpha1.Statement)}), nil
+	return connect.NewResponse(&v1alpha1.DeleteStatementResponse{Statement: res.Object.(*v1alpha1.Statement), Warnings: res.Warnings}), nil
 }
 
 func (s *statementService) UpdateStatementStatus(ctx context.Context, req *connect.Request[v1alpha1.UpdateStatementStatusRequest]) (*connect.Response[v1alpha1.UpdateStatementStatusResponse], error) {
@@ -316,11 +316,11 @@ func (s *containerService) ApplyContainer(ctx context.Context, req *connect.Requ
 }
 
 func (s *containerService) DeleteContainer(ctx context.Context, req *connect.Request[v1alpha11.DeleteContainerRequest]) (*connect.Response[v1alpha11.DeleteContainerResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha11.DeleteContainerResponse{Container: obj.(*v1alpha11.Container)}), nil
+	return connect.NewResponse(&v1alpha11.DeleteContainerResponse{Container: res.Object.(*v1alpha11.Container), Warnings: res.Warnings}), nil
 }
 
 func (s *containerService) UpdateContainerStatus(ctx context.Context, req *connect.Request[v1alpha11.UpdateContainerStatusRequest]) (*connect.Response[v1alpha11.UpdateContainerStatusResponse], error) {
@@ -383,11 +383,11 @@ func (s *machineService) ApplyMachine(ctx context.Context, req *connect.Request[
 }
 
 func (s *machineService) DeleteMachine(ctx context.Context, req *connect.Request[v1alpha11.DeleteMachineRequest]) (*connect.Response[v1alpha11.DeleteMachineResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha11.DeleteMachineResponse{Machine: obj.(*v1alpha11.Machine)}), nil
+	return connect.NewResponse(&v1alpha11.DeleteMachineResponse{Machine: res.Object.(*v1alpha11.Machine), Warnings: res.Warnings}), nil
 }
 
 func (s *machineService) UpdateMachineStatus(ctx context.Context, req *connect.Request[v1alpha11.UpdateMachineStatusRequest]) (*connect.Response[v1alpha11.UpdateMachineStatusResponse], error) {
@@ -450,11 +450,11 @@ func (s *machineSizeService) ApplyMachineSize(ctx context.Context, req *connect.
 }
 
 func (s *machineSizeService) DeleteMachineSize(ctx context.Context, req *connect.Request[v1alpha11.DeleteMachineSizeRequest]) (*connect.Response[v1alpha11.DeleteMachineSizeResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha11.DeleteMachineSizeResponse{MachineSize: obj.(*v1alpha11.MachineSize)}), nil
+	return connect.NewResponse(&v1alpha11.DeleteMachineSizeResponse{MachineSize: res.Object.(*v1alpha11.MachineSize), Warnings: res.Warnings}), nil
 }
 
 func (s *machineSizeService) UpdateMachineSizeStatus(ctx context.Context, req *connect.Request[v1alpha11.UpdateMachineSizeStatusRequest]) (*connect.Response[v1alpha11.UpdateMachineSizeStatusResponse], error) {
@@ -517,11 +517,11 @@ func (s *nodeService) ApplyNode(ctx context.Context, req *connect.Request[v1alph
 }
 
 func (s *nodeService) DeleteNode(ctx context.Context, req *connect.Request[v1alpha11.DeleteNodeRequest]) (*connect.Response[v1alpha11.DeleteNodeResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha11.DeleteNodeResponse{Node: obj.(*v1alpha11.Node)}), nil
+	return connect.NewResponse(&v1alpha11.DeleteNodeResponse{Node: res.Object.(*v1alpha11.Node), Warnings: res.Warnings}), nil
 }
 
 func (s *nodeService) UpdateNodeStatus(ctx context.Context, req *connect.Request[v1alpha11.UpdateNodeStatusRequest]) (*connect.Response[v1alpha11.UpdateNodeStatusResponse], error) {
@@ -584,11 +584,11 @@ func (s *virtualMachineService) ApplyVirtualMachine(ctx context.Context, req *co
 }
 
 func (s *virtualMachineService) DeleteVirtualMachine(ctx context.Context, req *connect.Request[v1alpha11.DeleteVirtualMachineRequest]) (*connect.Response[v1alpha11.DeleteVirtualMachineResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha11.DeleteVirtualMachineResponse{VirtualMachine: obj.(*v1alpha11.VirtualMachine)}), nil
+	return connect.NewResponse(&v1alpha11.DeleteVirtualMachineResponse{VirtualMachine: res.Object.(*v1alpha11.VirtualMachine), Warnings: res.Warnings}), nil
 }
 
 func (s *virtualMachineService) UpdateVirtualMachineStatus(ctx context.Context, req *connect.Request[v1alpha11.UpdateVirtualMachineStatusRequest]) (*connect.Response[v1alpha11.UpdateVirtualMachineStatusResponse], error) {
@@ -651,11 +651,11 @@ func (s *invitationService) ApplyInvitation(ctx context.Context, req *connect.Re
 }
 
 func (s *invitationService) DeleteInvitation(ctx context.Context, req *connect.Request[v1alpha12.DeleteInvitationRequest]) (*connect.Response[v1alpha12.DeleteInvitationResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha12.DeleteInvitationResponse{Invitation: obj.(*v1alpha12.Invitation)}), nil
+	return connect.NewResponse(&v1alpha12.DeleteInvitationResponse{Invitation: res.Object.(*v1alpha12.Invitation), Warnings: res.Warnings}), nil
 }
 
 func (s *invitationService) UpdateInvitationStatus(ctx context.Context, req *connect.Request[v1alpha12.UpdateInvitationStatusRequest]) (*connect.Response[v1alpha12.UpdateInvitationStatusResponse], error) {
@@ -718,11 +718,11 @@ func (s *roleBindingService) ApplyRoleBinding(ctx context.Context, req *connect.
 }
 
 func (s *roleBindingService) DeleteRoleBinding(ctx context.Context, req *connect.Request[v1alpha12.DeleteRoleBindingRequest]) (*connect.Response[v1alpha12.DeleteRoleBindingResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha12.DeleteRoleBindingResponse{RoleBinding: obj.(*v1alpha12.RoleBinding)}), nil
+	return connect.NewResponse(&v1alpha12.DeleteRoleBindingResponse{RoleBinding: res.Object.(*v1alpha12.RoleBinding), Warnings: res.Warnings}), nil
 }
 
 func (s *roleBindingService) UpdateRoleBindingStatus(ctx context.Context, req *connect.Request[v1alpha12.UpdateRoleBindingStatusRequest]) (*connect.Response[v1alpha12.UpdateRoleBindingStatusResponse], error) {
@@ -785,11 +785,11 @@ func (s *serviceTokenService) ApplyServiceToken(ctx context.Context, req *connec
 }
 
 func (s *serviceTokenService) DeleteServiceToken(ctx context.Context, req *connect.Request[v1alpha12.DeleteServiceTokenRequest]) (*connect.Response[v1alpha12.DeleteServiceTokenResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha12.DeleteServiceTokenResponse{ServiceToken: obj.(*v1alpha12.ServiceToken)}), nil
+	return connect.NewResponse(&v1alpha12.DeleteServiceTokenResponse{ServiceToken: res.Object.(*v1alpha12.ServiceToken), Warnings: res.Warnings}), nil
 }
 
 func (s *serviceTokenService) UpdateServiceTokenStatus(ctx context.Context, req *connect.Request[v1alpha12.UpdateServiceTokenStatusRequest]) (*connect.Response[v1alpha12.UpdateServiceTokenStatusResponse], error) {
@@ -852,11 +852,11 @@ func (s *userService) ApplyUser(ctx context.Context, req *connect.Request[v1alph
 }
 
 func (s *userService) DeleteUser(ctx context.Context, req *connect.Request[v1alpha12.DeleteUserRequest]) (*connect.Response[v1alpha12.DeleteUserResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha12.DeleteUserResponse{User: obj.(*v1alpha12.User)}), nil
+	return connect.NewResponse(&v1alpha12.DeleteUserResponse{User: res.Object.(*v1alpha12.User), Warnings: res.Warnings}), nil
 }
 
 func (s *userService) UpdateUserStatus(ctx context.Context, req *connect.Request[v1alpha12.UpdateUserStatusRequest]) (*connect.Response[v1alpha12.UpdateUserStatusResponse], error) {
@@ -919,11 +919,11 @@ func (s *addressService) ApplyAddress(ctx context.Context, req *connect.Request[
 }
 
 func (s *addressService) DeleteAddress(ctx context.Context, req *connect.Request[v1alpha13.DeleteAddressRequest]) (*connect.Response[v1alpha13.DeleteAddressResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteAddressResponse{Address: obj.(*v1alpha13.Address)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteAddressResponse{Address: res.Object.(*v1alpha13.Address), Warnings: res.Warnings}), nil
 }
 
 func (s *addressService) UpdateAddressStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateAddressStatusRequest]) (*connect.Response[v1alpha13.UpdateAddressStatusResponse], error) {
@@ -986,11 +986,11 @@ func (s *customDomainService) ApplyCustomDomain(ctx context.Context, req *connec
 }
 
 func (s *customDomainService) DeleteCustomDomain(ctx context.Context, req *connect.Request[v1alpha13.DeleteCustomDomainRequest]) (*connect.Response[v1alpha13.DeleteCustomDomainResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteCustomDomainResponse{CustomDomain: obj.(*v1alpha13.CustomDomain)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteCustomDomainResponse{CustomDomain: res.Object.(*v1alpha13.CustomDomain), Warnings: res.Warnings}), nil
 }
 
 func (s *customDomainService) UpdateCustomDomainStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateCustomDomainStatusRequest]) (*connect.Response[v1alpha13.UpdateCustomDomainStatusResponse], error) {
@@ -1053,11 +1053,11 @@ func (s *endpointServiceService) ApplyEndpointService(ctx context.Context, req *
 }
 
 func (s *endpointServiceService) DeleteEndpointService(ctx context.Context, req *connect.Request[v1alpha13.DeleteEndpointServiceRequest]) (*connect.Response[v1alpha13.DeleteEndpointServiceResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteEndpointServiceResponse{EndpointService: obj.(*v1alpha13.EndpointService)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteEndpointServiceResponse{EndpointService: res.Object.(*v1alpha13.EndpointService), Warnings: res.Warnings}), nil
 }
 
 func (s *endpointServiceService) UpdateEndpointServiceStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateEndpointServiceStatusRequest]) (*connect.Response[v1alpha13.UpdateEndpointServiceStatusResponse], error) {
@@ -1120,11 +1120,11 @@ func (s *iPv4PoolService) ApplyIPv4Pool(ctx context.Context, req *connect.Reques
 }
 
 func (s *iPv4PoolService) DeleteIPv4Pool(ctx context.Context, req *connect.Request[v1alpha13.DeleteIPv4PoolRequest]) (*connect.Response[v1alpha13.DeleteIPv4PoolResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteIPv4PoolResponse{Ipv4Pool: obj.(*v1alpha13.IPv4Pool)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteIPv4PoolResponse{Ipv4Pool: res.Object.(*v1alpha13.IPv4Pool), Warnings: res.Warnings}), nil
 }
 
 func (s *iPv4PoolService) UpdateIPv4PoolStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateIPv4PoolStatusRequest]) (*connect.Response[v1alpha13.UpdateIPv4PoolStatusResponse], error) {
@@ -1187,11 +1187,11 @@ func (s *networkService) ApplyNetwork(ctx context.Context, req *connect.Request[
 }
 
 func (s *networkService) DeleteNetwork(ctx context.Context, req *connect.Request[v1alpha13.DeleteNetworkRequest]) (*connect.Response[v1alpha13.DeleteNetworkResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteNetworkResponse{Network: obj.(*v1alpha13.Network)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteNetworkResponse{Network: res.Object.(*v1alpha13.Network), Warnings: res.Warnings}), nil
 }
 
 func (s *networkService) UpdateNetworkStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateNetworkStatusRequest]) (*connect.Response[v1alpha13.UpdateNetworkStatusResponse], error) {
@@ -1254,11 +1254,11 @@ func (s *networkEndpointService) ApplyNetworkEndpoint(ctx context.Context, req *
 }
 
 func (s *networkEndpointService) DeleteNetworkEndpoint(ctx context.Context, req *connect.Request[v1alpha13.DeleteNetworkEndpointRequest]) (*connect.Response[v1alpha13.DeleteNetworkEndpointResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteNetworkEndpointResponse{NetworkEndpoint: obj.(*v1alpha13.NetworkEndpoint)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteNetworkEndpointResponse{NetworkEndpoint: res.Object.(*v1alpha13.NetworkEndpoint), Warnings: res.Warnings}), nil
 }
 
 func (s *networkEndpointService) UpdateNetworkEndpointStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateNetworkEndpointStatusRequest]) (*connect.Response[v1alpha13.UpdateNetworkEndpointStatusResponse], error) {
@@ -1321,11 +1321,11 @@ func (s *portForwardService) ApplyPortForward(ctx context.Context, req *connect.
 }
 
 func (s *portForwardService) DeletePortForward(ctx context.Context, req *connect.Request[v1alpha13.DeletePortForwardRequest]) (*connect.Response[v1alpha13.DeletePortForwardResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeletePortForwardResponse{PortForward: obj.(*v1alpha13.PortForward)}), nil
+	return connect.NewResponse(&v1alpha13.DeletePortForwardResponse{PortForward: res.Object.(*v1alpha13.PortForward), Warnings: res.Warnings}), nil
 }
 
 func (s *portForwardService) UpdatePortForwardStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdatePortForwardStatusRequest]) (*connect.Response[v1alpha13.UpdatePortForwardStatusResponse], error) {
@@ -1388,11 +1388,11 @@ func (s *publicEndpointService) ApplyPublicEndpoint(ctx context.Context, req *co
 }
 
 func (s *publicEndpointService) DeletePublicEndpoint(ctx context.Context, req *connect.Request[v1alpha13.DeletePublicEndpointRequest]) (*connect.Response[v1alpha13.DeletePublicEndpointResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeletePublicEndpointResponse{PublicEndpoint: obj.(*v1alpha13.PublicEndpoint)}), nil
+	return connect.NewResponse(&v1alpha13.DeletePublicEndpointResponse{PublicEndpoint: res.Object.(*v1alpha13.PublicEndpoint), Warnings: res.Warnings}), nil
 }
 
 func (s *publicEndpointService) UpdatePublicEndpointStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdatePublicEndpointStatusRequest]) (*connect.Response[v1alpha13.UpdatePublicEndpointStatusResponse], error) {
@@ -1455,11 +1455,11 @@ func (s *securityGroupService) ApplySecurityGroup(ctx context.Context, req *conn
 }
 
 func (s *securityGroupService) DeleteSecurityGroup(ctx context.Context, req *connect.Request[v1alpha13.DeleteSecurityGroupRequest]) (*connect.Response[v1alpha13.DeleteSecurityGroupResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha13.DeleteSecurityGroupResponse{SecurityGroup: obj.(*v1alpha13.SecurityGroup)}), nil
+	return connect.NewResponse(&v1alpha13.DeleteSecurityGroupResponse{SecurityGroup: res.Object.(*v1alpha13.SecurityGroup), Warnings: res.Warnings}), nil
 }
 
 func (s *securityGroupService) UpdateSecurityGroupStatus(ctx context.Context, req *connect.Request[v1alpha13.UpdateSecurityGroupStatusRequest]) (*connect.Response[v1alpha13.UpdateSecurityGroupStatusResponse], error) {
@@ -1522,11 +1522,11 @@ func (s *secretService) ApplySecret(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *secretService) DeleteSecret(ctx context.Context, req *connect.Request[v1alpha14.DeleteSecretRequest]) (*connect.Response[v1alpha14.DeleteSecretResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha14.DeleteSecretResponse{Secret: obj.(*v1alpha14.Secret)}), nil
+	return connect.NewResponse(&v1alpha14.DeleteSecretResponse{Secret: res.Object.(*v1alpha14.Secret), Warnings: res.Warnings}), nil
 }
 
 func (s *secretService) UpdateSecretStatus(ctx context.Context, req *connect.Request[v1alpha14.UpdateSecretStatusRequest]) (*connect.Response[v1alpha14.UpdateSecretStatusResponse], error) {
@@ -1589,11 +1589,11 @@ func (s *customImageService) ApplyCustomImage(ctx context.Context, req *connect.
 }
 
 func (s *customImageService) DeleteCustomImage(ctx context.Context, req *connect.Request[v1alpha15.DeleteCustomImageRequest]) (*connect.Response[v1alpha15.DeleteCustomImageResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha15.DeleteCustomImageResponse{CustomImage: obj.(*v1alpha15.CustomImage)}), nil
+	return connect.NewResponse(&v1alpha15.DeleteCustomImageResponse{CustomImage: res.Object.(*v1alpha15.CustomImage), Warnings: res.Warnings}), nil
 }
 
 func (s *customImageService) UpdateCustomImageStatus(ctx context.Context, req *connect.Request[v1alpha15.UpdateCustomImageStatusRequest]) (*connect.Response[v1alpha15.UpdateCustomImageStatusResponse], error) {
@@ -1656,11 +1656,11 @@ func (s *diskService) ApplyDisk(ctx context.Context, req *connect.Request[v1alph
 }
 
 func (s *diskService) DeleteDisk(ctx context.Context, req *connect.Request[v1alpha15.DeleteDiskRequest]) (*connect.Response[v1alpha15.DeleteDiskResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha15.DeleteDiskResponse{Disk: obj.(*v1alpha15.Disk)}), nil
+	return connect.NewResponse(&v1alpha15.DeleteDiskResponse{Disk: res.Object.(*v1alpha15.Disk), Warnings: res.Warnings}), nil
 }
 
 func (s *diskService) UpdateDiskStatus(ctx context.Context, req *connect.Request[v1alpha15.UpdateDiskStatusRequest]) (*connect.Response[v1alpha15.UpdateDiskStatusResponse], error) {
@@ -1723,11 +1723,11 @@ func (s *fileShareService) ApplyFileShare(ctx context.Context, req *connect.Requ
 }
 
 func (s *fileShareService) DeleteFileShare(ctx context.Context, req *connect.Request[v1alpha15.DeleteFileShareRequest]) (*connect.Response[v1alpha15.DeleteFileShareResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Project: req.Msg.GetProject(), Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha15.DeleteFileShareResponse{FileShare: obj.(*v1alpha15.FileShare)}), nil
+	return connect.NewResponse(&v1alpha15.DeleteFileShareResponse{FileShare: res.Object.(*v1alpha15.FileShare), Warnings: res.Warnings}), nil
 }
 
 func (s *fileShareService) UpdateFileShareStatus(ctx context.Context, req *connect.Request[v1alpha15.UpdateFileShareStatusRequest]) (*connect.Response[v1alpha15.UpdateFileShareStatusResponse], error) {
@@ -1790,11 +1790,11 @@ func (s *imageService) ApplyImage(ctx context.Context, req *connect.Request[v1al
 }
 
 func (s *imageService) DeleteImage(ctx context.Context, req *connect.Request[v1alpha15.DeleteImageRequest]) (*connect.Response[v1alpha15.DeleteImageResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha15.DeleteImageResponse{Image: obj.(*v1alpha15.Image)}), nil
+	return connect.NewResponse(&v1alpha15.DeleteImageResponse{Image: res.Object.(*v1alpha15.Image), Warnings: res.Warnings}), nil
 }
 
 func (s *imageService) UpdateImageStatus(ctx context.Context, req *connect.Request[v1alpha15.UpdateImageStatusRequest]) (*connect.Response[v1alpha15.UpdateImageStatusResponse], error) {
@@ -1857,11 +1857,11 @@ func (s *planService) ApplyPlan(ctx context.Context, req *connect.Request[v1alph
 }
 
 func (s *planService) DeletePlan(ctx context.Context, req *connect.Request[v1alpha16.DeletePlanRequest]) (*connect.Response[v1alpha16.DeletePlanResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha16.DeletePlanResponse{Plan: obj.(*v1alpha16.Plan)}), nil
+	return connect.NewResponse(&v1alpha16.DeletePlanResponse{Plan: res.Object.(*v1alpha16.Plan), Warnings: res.Warnings}), nil
 }
 
 func (s *planService) UpdatePlanStatus(ctx context.Context, req *connect.Request[v1alpha16.UpdatePlanStatusRequest]) (*connect.Response[v1alpha16.UpdatePlanStatusResponse], error) {
@@ -1924,11 +1924,11 @@ func (s *projectService) ApplyProject(ctx context.Context, req *connect.Request[
 }
 
 func (s *projectService) DeleteProject(ctx context.Context, req *connect.Request[v1alpha16.DeleteProjectRequest]) (*connect.Response[v1alpha16.DeleteProjectResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha16.DeleteProjectResponse{Project: obj.(*v1alpha16.Project)}), nil
+	return connect.NewResponse(&v1alpha16.DeleteProjectResponse{Project: res.Object.(*v1alpha16.Project), Warnings: res.Warnings}), nil
 }
 
 func (s *projectService) UpdateProjectStatus(ctx context.Context, req *connect.Request[v1alpha16.UpdateProjectStatusRequest]) (*connect.Response[v1alpha16.UpdateProjectStatusResponse], error) {
@@ -1991,11 +1991,11 @@ func (s *tenantService) ApplyTenant(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *tenantService) DeleteTenant(ctx context.Context, req *connect.Request[v1alpha16.DeleteTenantRequest]) (*connect.Response[v1alpha16.DeleteTenantResponse], error) {
-	obj, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
+	res, err := s.b.Delete(ctx, resource.Key{Name: req.Msg.GetName()}, req.Msg.ExpectedResourceVersion)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1alpha16.DeleteTenantResponse{Tenant: obj.(*v1alpha16.Tenant)}), nil
+	return connect.NewResponse(&v1alpha16.DeleteTenantResponse{Tenant: res.Object.(*v1alpha16.Tenant), Warnings: res.Warnings}), nil
 }
 
 func (s *tenantService) UpdateTenantStatus(ctx context.Context, req *connect.Request[v1alpha16.UpdateTenantStatusRequest]) (*connect.Response[v1alpha16.UpdateTenantStatusResponse], error) {

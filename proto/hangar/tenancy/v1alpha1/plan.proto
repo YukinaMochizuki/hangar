@@ -202,6 +202,7 @@ message DeletePlanRequest {
 
 message DeletePlanResponse {
   Plan plan = 1;
+  repeated string warnings = 2;
 }
 
 message UpdatePlanStatusRequest {

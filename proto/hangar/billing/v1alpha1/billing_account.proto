@@ -187,6 +187,7 @@ message DeleteBillingAccountRequest {
 
 message DeleteBillingAccountResponse {
   BillingAccount billing_account = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateBillingAccountStatusRequest {

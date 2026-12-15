@@ -1604,6 +1604,7 @@ func (x *DeleteVirtualMachineRequest) GetExpectedResourceVersion() int64 {
 type DeleteVirtualMachineResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	VirtualMachine *VirtualMachine        `protobuf:"bytes,1,opt,name=virtual_machine,json=virtualMachine,proto3" json:"virtual_machine,omitempty"`
+	Warnings       []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1641,6 +1642,13 @@ func (*DeleteVirtualMachineResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteVirtualMachineResponse) GetVirtualMachine() *VirtualMachine {
 	if x != nil {
 		return x.VirtualMachine
+	}
+	return nil
+}
+
+func (x *DeleteVirtualMachineResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1870,9 +1878,10 @@ const file_hangar_compute_v1alpha1_virtual_machine_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"p\n" +
+	"\x1a_expected_resource_version\"\x8c\x01\n" +
 	"\x1cDeleteVirtualMachineResponse\x12P\n" +
-	"\x0fvirtual_machine\x18\x01 \x01(\v2'.hangar.compute.v1alpha1.VirtualMachineR\x0evirtualMachine\"\xf7\x01\n" +
+	"\x0fvirtual_machine\x18\x01 \x01(\v2'.hangar.compute.v1alpha1.VirtualMachineR\x0evirtualMachine\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xf7\x01\n" +
 	"!UpdateVirtualMachineStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12E\n" +

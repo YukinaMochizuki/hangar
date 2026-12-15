@@ -21,7 +21,10 @@ copies consistent.
 - The envelope is enforced by a Go test, `internal/apimachinery/schemacheck`,
   which walks every `hangar.*` descriptor: fields 1 to 5 must be `api_version`,
   `kind`, `metadata`, `spec` (`<Kind>Spec`) and `status` (`<Kind>Status`), and
-  `<Kind>Service` must have the six RPCs with the expected shapes.
+  `<Kind>Service` must have the six RPCs with the expected shapes. Every
+  `Apply` and `Delete` response carries `warnings`, which the generated
+  handler fills from the backend: empty unless the kind's hook says
+  something (`docs/decisions/api-rpc-shape.md`).
 - Generated code is committed, and CI fails if regenerating changes it. All
   plugins run locally at pinned versions; no remote plugins.
 

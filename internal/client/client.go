@@ -228,9 +228,29 @@ func (c *Client) Get(ctx context.Context, r registry.Resource, k Key) (proto.Mes
 	return c.single(ctx, r, "Get", keyFields(r, k))
 }
 
+// DeleteResult is a deleted object as it was, with what the apiserver
+// says of its deletion.
+type DeleteResult struct {
+	Object   proto.Message
+	Warnings []string
+}
+
 // Delete deletes one object and returns it as it was.
-func (c *Client) Delete(ctx context.Context, r registry.Resource, k Key) (proto.Message, error) {
-	return c.single(ctx, r, "Delete", keyFields(r, k))
+func (c *Client) Delete(ctx context.Context, r registry.Resource, k Key) (DeleteResult, error) {
+	res, md, err := c.unary(ctx, r, "Delete", keyFields(r, k))
+	if err != nil {
+		return DeleteResult{}, err
+	}
+	out, err := object(r, res.Get(objectField(r, md.Output())).Message())
+	if err != nil {
+		return DeleteResult{}, err
+	}
+	result := DeleteResult{Object: out}
+	warnings := res.Get(md.Output().Fields().ByName("warnings")).List()
+	for i := range warnings.Len() {
+		result.Warnings = append(result.Warnings, warnings.Get(i).String())
+	}
+	return result, nil
 }
 
 // Apply creates or replaces an object.

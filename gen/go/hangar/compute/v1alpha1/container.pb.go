@@ -1563,6 +1563,7 @@ func (x *DeleteContainerRequest) GetExpectedResourceVersion() int64 {
 type DeleteContainerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Container     *Container             `protobuf:"bytes,1,opt,name=container,proto3" json:"container,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1600,6 +1601,13 @@ func (*DeleteContainerResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteContainerResponse) GetContainer() *Container {
 	if x != nil {
 		return x.Container
+	}
+	return nil
+}
+
+func (x *DeleteContainerResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1826,9 +1834,10 @@ const file_hangar_compute_v1alpha1_container_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"[\n" +
+	"\x1a_expected_resource_version\"w\n" +
 	"\x17DeleteContainerResponse\x12@\n" +
-	"\tcontainer\x18\x01 \x01(\v2\".hangar.compute.v1alpha1.ContainerR\tcontainer\"\xed\x01\n" +
+	"\tcontainer\x18\x01 \x01(\v2\".hangar.compute.v1alpha1.ContainerR\tcontainer\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xed\x01\n" +
 	"\x1cUpdateContainerStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12@\n" +

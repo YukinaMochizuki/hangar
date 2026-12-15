@@ -929,6 +929,7 @@ func (x *DeleteSecretRequest) GetExpectedResourceVersion() int64 {
 type DeleteSecretResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Secret        *Secret                `protobuf:"bytes,1,opt,name=secret,proto3" json:"secret,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -966,6 +967,13 @@ func (*DeleteSecretResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteSecretResponse) GetSecret() *Secret {
 	if x != nil {
 		return x.Secret
+	}
+	return nil
+}
+
+func (x *DeleteSecretResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1160,9 +1168,10 @@ const file_hangar_secrets_v1alpha1_secret_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"O\n" +
+	"\x1a_expected_resource_version\"k\n" +
 	"\x14DeleteSecretResponse\x127\n" +
-	"\x06secret\x18\x01 \x01(\v2\x1f.hangar.secrets.v1alpha1.SecretR\x06secret\"\xe7\x01\n" +
+	"\x06secret\x18\x01 \x01(\v2\x1f.hangar.secrets.v1alpha1.SecretR\x06secret\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xe7\x01\n" +
 	"\x19UpdateSecretStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12=\n" +
