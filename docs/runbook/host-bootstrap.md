@@ -1208,8 +1208,15 @@ active alerts as the others do.
 free. Without it the journal is in `/run`, lost at every reboot, and the
 apiserver's access lines push everything else out within a day. When the
 file changes the step restarts `systemd-journald` and flushes what was in
-`/run` to disk; a line written during the restart may be lost. `verify.sh`
-checks the file and that `system.journal` is under `/var/log/journal`.
+`/run` to disk; a line written during the restart may be lost. journald
+makes the journal's directory there root's alone, and systemd's tmpfiles
+rules, which give it the group `systemd-journal` that `hangar-alloy` reads
+it as, run only at boot: so the step applies them itself
+(`systemd-tmpfiles --create --prefix /var/log/journal`) and gives the
+journal files archived before that the same group. Without it Alloy reads
+nothing until the next reboot, and Loki stays empty. `verify.sh` checks the
+file, that `system.journal` is under `/var/log/journal`, and that the
+directory and its journal files have the group `systemd-journal`.
 `journalctl --disk-usage` tells how much it takes.
 
 **What happened on the host.** Logins, sudo and account changes are in Loki
