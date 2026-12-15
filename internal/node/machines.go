@@ -112,6 +112,7 @@ func (a *Agent) reconcileMachine(ctx context.Context, k controller.Key) (err err
 		err = cmp.Or(err, letGo)
 		delete(a.growWatches, uid)
 		delete(a.tailnets, uid)
+		delete(a.secretGuests, uid)
 	case letGo != nil:
 		// Stuck, as a step of converging is.
 		err = blocked(computeapi.ReasonNetworkFailed, letGo)
@@ -153,6 +154,7 @@ func (a *Agent) reconcileMachine(ctx context.Context, k controller.Key) (err err
 			report.conds = append(report.conds, c)
 		}
 		report.conds = append(report.conds, a.memoryConditions(uid, vm)...)
+		report.secrets = a.secretsStatus(m, report)
 		if werr := a.writeStatus(ctx, m, report); werr != nil {
 			return werr
 		}
@@ -174,6 +176,9 @@ type observation struct {
 	applied bool
 	// diskNeeded is the status.disk_needed it asks; empty for none.
 	diskNeeded string
+	// secrets is the status.secrets it says: what a running container's
+	// guest holds of its Secrets.
+	secrets []*computev1alpha1.ContainerSecretStatus
 }
 
 func notReady(phase computev1alpha1.MachinePhase, reason, msg string) *observation {
@@ -447,6 +452,8 @@ func (a *Agent) converge(ctx context.Context, m *computev1alpha1.Machine, vm *dr
 		Mounts:      mnts,
 		Restart:     restartPolicy(m.GetSpec().GetRestartPolicy()),
 		Tailscale:   tailscaleSpec(m),
+		SecretFiles: secretFiles(boot),
+		SecretEnv:   secretEnv(boot),
 	}
 	if spec, err = withMemoryShare(spec, m); err != nil {
 		return nil, err
@@ -468,6 +475,10 @@ func (a *Agent) converge(ctx context.Context, m *computev1alpha1.Machine, vm *dr
 		}
 	}
 	obs, err := a.ensureVM(ctx, spec, vm)
+	if spec.NamesSecrets() && obs != nil && obs.phase == computev1alpha1.MachinePhase_MACHINE_PHASE_RUNNING && obs.started != nil &&
+		conditions.IsTrue(obs.conds, computeapi.MachineReady) {
+		obs, err = a.ensureGuestSecrets(ctx, m, spec, obs, err)
+	}
 	if obs != nil {
 		obs.image, obs.digest = boot.GetImage(), digest
 		if obs.phase == computev1alpha1.MachinePhase_MACHINE_PHASE_RUNNING && obs.started != nil {
@@ -802,6 +813,7 @@ func (a *Agent) release(ctx context.Context, m *computev1alpha1.Machine) error {
 	a.forgetGrowth(uid)
 	delete(a.tailnets, uid)
 	delete(a.toldTailnets, uid)
+	delete(a.secretGuests, uid)
 	delete(a.exported, uid)
 	delete(a.bootExported, uid)
 	a.requeueNetworksOf(a.revoking.forget(uid))
@@ -834,6 +846,7 @@ func (a *Agent) writeStatus(ctx context.Context, m *computev1alpha1.Machine, obs
 		status.ObservedGeneration = gen
 	}
 	status.DiskNeeded = obs.diskNeeded
+	status.Secrets = obs.secrets
 	if obs.diskNeeded != "" {
 		// What the poll asked was of a root disk now gone: the one to be
 		// made asks nothing until it is polled.
@@ -895,6 +908,12 @@ func runSpec(boot *computev1alpha1.ContainerBoot, image driver.ImageConfig) driv
 	}
 	env := slices.Clone(image.Env)
 	for _, e := range boot.GetEnv() {
+		if e.GetValueFrom() != nil {
+			// Its value is the guest's to set, from a Secret: never here,
+			// which the boot disk holds, and not the image's either.
+			env = withoutEnv(env, e.GetName())
+			continue
+		}
 		env = withEnv(env, e.GetName(), e.GetValue())
 	}
 	return driver.RunSpec{
@@ -944,9 +963,13 @@ func (a *Agent) mounts(ctx context.Context, m *computev1alpha1.Machine) ([]drive
 
 // withEnv returns a copy of env, KEY=VALUE pairs, with name set to value.
 func withEnv(env []string, name, value string) []string {
+	return append(withoutEnv(env, name), name+"="+value)
+}
+
+// withoutEnv returns a copy of env, KEY=VALUE pairs, without name.
+func withoutEnv(env []string, name string) []string {
 	prefix := name + "="
-	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, prefix) })
-	return append(env, prefix+value)
+	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, prefix) })
 }
 
 func restartPolicy(p computev1alpha1.RestartPolicy) driver.RestartPolicy {

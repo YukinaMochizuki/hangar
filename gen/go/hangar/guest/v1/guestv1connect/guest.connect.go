@@ -71,6 +71,12 @@ const (
 	// GuestAgentServiceMemoryUsageProcedure is the fully-qualified name of the GuestAgentService's
 	// MemoryUsage RPC.
 	GuestAgentServiceMemoryUsageProcedure = "/hangar.guest.v1.GuestAgentService/MemoryUsage"
+	// GuestAgentServiceSetSecretsProcedure is the fully-qualified name of the GuestAgentService's
+	// SetSecrets RPC.
+	GuestAgentServiceSetSecretsProcedure = "/hangar.guest.v1.GuestAgentService/SetSecrets"
+	// GuestAgentServiceSecretsStatusProcedure is the fully-qualified name of the GuestAgentService's
+	// SecretsStatus RPC.
+	GuestAgentServiceSecretsStatusProcedure = "/hangar.guest.v1.GuestAgentService/SecretsStatus"
 )
 
 // GuestAgentServiceClient is a client for the hangar.guest.v1.GuestAgentService service.
@@ -124,6 +130,21 @@ type GuestAgentServiceClient interface {
 	// of it is available, as /proc/meminfo says. See
 	// docs/decisions/machine-usage.md.
 	MemoryUsage(context.Context, *connect.Request[v1.MemoryUsageRequest]) (*connect.Response[v1.MemoryUsageResponse], error)
+	// SetSecrets gives the guest the values of Secrets its boot disk names.
+	// One delivery may take several calls, each but the last with more set:
+	// the guest keeps them in memory and takes the delivery whole with the
+	// last. Before the process starts, it keeps what it is given until it
+	// has every Secret and key the boot disk names, then writes the files,
+	// sets the env and starts the process. Once it runs, a delivery rewrites
+	// the files of the Secrets it gives, swapping /run/secrets/..data once,
+	// so a reader sees every file as before it or every file as after, and
+	// changes no env. A Secret or key the boot disk does not name is
+	// INVALID_ARGUMENT, and nothing of the delivery is taken, the calls
+	// before it with more set included. The guest never logs a value.
+	SetSecrets(context.Context, *connect.Request[v1.SetSecretsRequest]) (*connect.Response[v1.SetSecretsResponse], error)
+	// SecretsStatus says what the guest holds of its Secrets, and whether
+	// it has started its process.
+	SecretsStatus(context.Context, *connect.Request[v1.SecretsStatusRequest]) (*connect.Response[v1.SecretsStatusResponse], error)
 }
 
 // NewGuestAgentServiceClient constructs a client for the hangar.guest.v1.GuestAgentService service.
@@ -209,6 +230,18 @@ func NewGuestAgentServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(guestAgentServiceMethods.ByName("MemoryUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		setSecrets: connect.NewClient[v1.SetSecretsRequest, v1.SetSecretsResponse](
+			httpClient,
+			baseURL+GuestAgentServiceSetSecretsProcedure,
+			connect.WithSchema(guestAgentServiceMethods.ByName("SetSecrets")),
+			connect.WithClientOptions(opts...),
+		),
+		secretsStatus: connect.NewClient[v1.SecretsStatusRequest, v1.SecretsStatusResponse](
+			httpClient,
+			baseURL+GuestAgentServiceSecretsStatusProcedure,
+			connect.WithSchema(guestAgentServiceMethods.ByName("SecretsStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -226,6 +259,8 @@ type guestAgentServiceClient struct {
 	tailnetStatus *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
 	joinTailnet   *connect.Client[v1.JoinTailnetRequest, v1.JoinTailnetResponse]
 	memoryUsage   *connect.Client[v1.MemoryUsageRequest, v1.MemoryUsageResponse]
+	setSecrets    *connect.Client[v1.SetSecretsRequest, v1.SetSecretsResponse]
+	secretsStatus *connect.Client[v1.SecretsStatusRequest, v1.SecretsStatusResponse]
 }
 
 // Ping calls hangar.guest.v1.GuestAgentService.Ping.
@@ -288,6 +323,16 @@ func (c *guestAgentServiceClient) MemoryUsage(ctx context.Context, req *connect.
 	return c.memoryUsage.CallUnary(ctx, req)
 }
 
+// SetSecrets calls hangar.guest.v1.GuestAgentService.SetSecrets.
+func (c *guestAgentServiceClient) SetSecrets(ctx context.Context, req *connect.Request[v1.SetSecretsRequest]) (*connect.Response[v1.SetSecretsResponse], error) {
+	return c.setSecrets.CallUnary(ctx, req)
+}
+
+// SecretsStatus calls hangar.guest.v1.GuestAgentService.SecretsStatus.
+func (c *guestAgentServiceClient) SecretsStatus(ctx context.Context, req *connect.Request[v1.SecretsStatusRequest]) (*connect.Response[v1.SecretsStatusResponse], error) {
+	return c.secretsStatus.CallUnary(ctx, req)
+}
+
 // GuestAgentServiceHandler is an implementation of the hangar.guest.v1.GuestAgentService service.
 type GuestAgentServiceHandler interface {
 	// Ping answers once the guest is up.
@@ -339,6 +384,21 @@ type GuestAgentServiceHandler interface {
 	// of it is available, as /proc/meminfo says. See
 	// docs/decisions/machine-usage.md.
 	MemoryUsage(context.Context, *connect.Request[v1.MemoryUsageRequest]) (*connect.Response[v1.MemoryUsageResponse], error)
+	// SetSecrets gives the guest the values of Secrets its boot disk names.
+	// One delivery may take several calls, each but the last with more set:
+	// the guest keeps them in memory and takes the delivery whole with the
+	// last. Before the process starts, it keeps what it is given until it
+	// has every Secret and key the boot disk names, then writes the files,
+	// sets the env and starts the process. Once it runs, a delivery rewrites
+	// the files of the Secrets it gives, swapping /run/secrets/..data once,
+	// so a reader sees every file as before it or every file as after, and
+	// changes no env. A Secret or key the boot disk does not name is
+	// INVALID_ARGUMENT, and nothing of the delivery is taken, the calls
+	// before it with more set included. The guest never logs a value.
+	SetSecrets(context.Context, *connect.Request[v1.SetSecretsRequest]) (*connect.Response[v1.SetSecretsResponse], error)
+	// SecretsStatus says what the guest holds of its Secrets, and whether
+	// it has started its process.
+	SecretsStatus(context.Context, *connect.Request[v1.SecretsStatusRequest]) (*connect.Response[v1.SecretsStatusResponse], error)
 }
 
 // NewGuestAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -420,6 +480,18 @@ func NewGuestAgentServiceHandler(svc GuestAgentServiceHandler, opts ...connect.H
 		connect.WithSchema(guestAgentServiceMethods.ByName("MemoryUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	guestAgentServiceSetSecretsHandler := connect.NewUnaryHandler(
+		GuestAgentServiceSetSecretsProcedure,
+		svc.SetSecrets,
+		connect.WithSchema(guestAgentServiceMethods.ByName("SetSecrets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	guestAgentServiceSecretsStatusHandler := connect.NewUnaryHandler(
+		GuestAgentServiceSecretsStatusProcedure,
+		svc.SecretsStatus,
+		connect.WithSchema(guestAgentServiceMethods.ByName("SecretsStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hangar.guest.v1.GuestAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case GuestAgentServicePingProcedure:
@@ -446,6 +518,10 @@ func NewGuestAgentServiceHandler(svc GuestAgentServiceHandler, opts ...connect.H
 			guestAgentServiceJoinTailnetHandler.ServeHTTP(w, r)
 		case GuestAgentServiceMemoryUsageProcedure:
 			guestAgentServiceMemoryUsageHandler.ServeHTTP(w, r)
+		case GuestAgentServiceSetSecretsProcedure:
+			guestAgentServiceSetSecretsHandler.ServeHTTP(w, r)
+		case GuestAgentServiceSecretsStatusProcedure:
+			guestAgentServiceSecretsStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -501,4 +577,12 @@ func (UnimplementedGuestAgentServiceHandler) JoinTailnet(context.Context, *conne
 
 func (UnimplementedGuestAgentServiceHandler) MemoryUsage(context.Context, *connect.Request[v1.MemoryUsageRequest]) (*connect.Response[v1.MemoryUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.guest.v1.GuestAgentService.MemoryUsage is not implemented"))
+}
+
+func (UnimplementedGuestAgentServiceHandler) SetSecrets(context.Context, *connect.Request[v1.SetSecretsRequest]) (*connect.Response[v1.SetSecretsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.guest.v1.GuestAgentService.SetSecrets is not implemented"))
+}
+
+func (UnimplementedGuestAgentServiceHandler) SecretsStatus(context.Context, *connect.Request[v1.SecretsStatusRequest]) (*connect.Response[v1.SecretsStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.guest.v1.GuestAgentService.SecretsStatus is not implemented"))
 }

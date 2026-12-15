@@ -55,6 +55,40 @@ message BootConfig {
   // does takes more first; after a while it goes on, saying so. Zero for a
   // guest given all its memory. See docs/decisions/memory-pool.md.
   uint64 boot_memory_mib = 12;
+  // The Secrets the container reads as files under /run/secrets. Never a
+  // value: hangar-init holds the process until SetSecrets has given every
+  // Secret these and secret_env name, with every key they read. A boot
+  // disk with either is written with a magic an older hangar-init does not
+  // know, so it refuses the disk rather than run the process without them
+  // (internal/guest/bootdisk). See docs/decisions/workload-secrets.md.
+  repeated SecretFile secrets = 13;
+  // The env vars of the process that take their value from a Secret, set
+  // over process.env's, which holds none of them.
+  repeated SecretEnv secret_env = 14;
+}
+
+// SecretFile is a Secret the container reads at /run/secrets/<target>.
+message SecretFile {
+  // Names the Secret, as SetSecrets does.
+  string source = 1;
+  // A single path segment.
+  string target = 2;
+  // Set, the target is a file holding this key's value; empty, a directory
+  // holding a file per key.
+  string key = 3;
+  // Own the files and the directory.
+  uint32 uid = 4;
+  uint32 gid = 5;
+  // The files' permission bits; a directory is 0500.
+  uint32 mode = 6;
+}
+
+// SecretEnv is an env var whose value is a key of a Secret.
+message SecretEnv {
+  string name = 1;
+  // Names the Secret, as SetSecrets does.
+  string secret = 2;
+  string key = 3;
 }
 
 // Tailscale is how a container joins a tailnet. The auth key is not here:
@@ -166,6 +200,64 @@ service GuestAgentService {
   // of it is available, as /proc/meminfo says. See
   // docs/decisions/machine-usage.md.
   rpc MemoryUsage(MemoryUsageRequest) returns (MemoryUsageResponse);
+  // SetSecrets gives the guest the values of Secrets its boot disk names.
+  // One delivery may take several calls, each but the last with more set:
+  // the guest keeps them in memory and takes the delivery whole with the
+  // last. Before the process starts, it keeps what it is given until it
+  // has every Secret and key the boot disk names, then writes the files,
+  // sets the env and starts the process. Once it runs, a delivery rewrites
+  // the files of the Secrets it gives, swapping /run/secrets/..data once,
+  // so a reader sees every file as before it or every file as after, and
+  // changes no env. A Secret or key the boot disk does not name is
+  // INVALID_ARGUMENT, and nothing of the delivery is taken, the calls
+  // before it with more set included. The guest never logs a value.
+  rpc SetSecrets(SetSecretsRequest) returns (SetSecretsResponse);
+  // SecretsStatus says what the guest holds of its Secrets, and whether
+  // it has started its process.
+  rpc SecretsStatus(SecretsStatusRequest) returns (SecretsStatusResponse);
+}
+
+message SetSecretsRequest {
+  repeated SecretData secrets = 1;
+  // More calls of this delivery follow: the guest takes nothing of it
+  // until the call without.
+  bool more = 2;
+}
+
+// SecretData is a Secret's values, as the node was given them.
+message SecretData {
+  string name = 1;
+  // The keys the boot disk reads of it, or all of them for a Secret a
+  // SecretFile names with no key.
+  map<string, bytes> data = 2;
+  // The Secret's content HMAC, which SecretsStatus says back.
+  string content_hmac = 3;
+}
+
+message SetSecretsResponse {
+  // As SecretsStatus says it once the call is taken: unchanged by a call
+  // with more set.
+  SecretsStatusResponse status = 1;
+}
+
+message SecretsStatusRequest {}
+
+message SecretsStatusResponse {
+  // The guest has had every Secret it needs, and started its process.
+  bool released = 1;
+  // Each Secret the boot disk names, in the order first named.
+  repeated HeldSecret secrets = 2;
+}
+
+// HeldSecret is what a guest holds of a Secret.
+message HeldSecret {
+  string name = 1;
+  // The content HMAC of the values it last took, which its files hold;
+  // empty before the process has started.
+  string content_hmac = 2;
+  // The content HMAC of the values its process's env was started with;
+  // empty when no env var takes one, or before the process has started.
+  string env_hmac = 3;
 }
 
 message MemoryUsageRequest {}

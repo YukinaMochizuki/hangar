@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"regexp"
@@ -1301,6 +1302,15 @@ type VMSpec struct {
 	// Every container VM gets the platform's tailscale disk, where the host
 	// has one, whether or not it joins, so it can join later.
 	Tailscale *TailscaleSpec `json:",omitempty"`
+	// SecretFiles and SecretEnv are the Secrets a container's guest reads
+	// as files under /run/secrets and as env vars of Run, which holds none
+	// of the latter: names, never values, which the guest is given at each
+	// boot (Guest.SetSecrets), and holds the process until it has. They are
+	// part of the hash: a change restarts the VM. Left out of the hash when
+	// empty, so a VM started before there were secrets keeps its hash. See
+	// docs/decisions/workload-secrets.md.
+	SecretFiles []SecretFile `json:",omitempty"`
+	SecretEnv   []SecretEnv  `json:",omitempty"`
 	// MemoryPool is the pool the VM shares memory in, nil for none, and
 	// ReservedMiB the least of its memory it is left when the pool is
 	// short, zero for all of it. Neither is part of the hash: they change
@@ -1346,6 +1356,28 @@ func (s VMSpec) Reserved() int64 {
 type TailscaleSpec struct {
 	Hostname     string
 	AcceptRoutes bool `json:",omitempty"`
+}
+
+// SecretFile is a Secret a container's guest reads at
+// /run/secrets/Target: a file holding Key's value, or, with no Key, a
+// directory of mode 0500 holding a file per key; owned by UID and GID, the
+// files of Mode.
+type SecretFile struct {
+	Source, Target string
+	Key            string `json:",omitempty"`
+	UID, GID       uint32
+	Mode           uint32
+}
+
+// SecretEnv is an env var of a container's process whose value is Key of
+// Secret.
+type SecretEnv struct {
+	Name, Secret, Key string
+}
+
+// NamesSecrets reports whether s's guest reads Secrets.
+func (s VMSpec) NamesSecrets() bool {
+	return len(s.SecretFiles) > 0 || len(s.SecretEnv) > 0
 }
 
 // ConverterSpec is what a converter VM is booted with.
@@ -1657,6 +1689,63 @@ type Guest interface {
 	// of it is available, as the guest claims. A guest that cannot, as one
 	// started before it could, fails with ErrGuestCannot.
 	MemoryUsage(ctx context.Context, machineUID string) (GuestMemory, error)
+	// SetSecrets gives a container's guest the values of Secrets its VM's
+	// spec names, and says what it holds once it has taken them. Before its
+	// process starts, the guest keeps them until it has every Secret and
+	// key the spec names, then writes the files, sets the env and starts
+	// the process; after, it rewrites the files of those given, swapping
+	// them at once, and changes no env. Values of a Secret or key the spec
+	// does not name fail with ErrSecretsRefused, and nothing is taken. A
+	// guest that cannot, as one started before it could, fails with
+	// ErrGuestCannot. No value is ever logged, nor held in an error.
+	SetSecrets(ctx context.Context, machineUID string, secrets []GuestSecret) (GuestSecrets, error)
+	// SecretsStatus says what a container's guest holds of its Secrets. A
+	// guest that cannot, as one started before it could, fails with
+	// ErrGuestCannot.
+	SecretsStatus(ctx context.Context, machineUID string) (GuestSecrets, error)
+}
+
+// ErrSecretsRefused is values a guest takes nothing of, as of a Secret or
+// key its spec does not name.
+var ErrSecretsRefused = errors.New("the guest takes none of these secrets")
+
+// GuestSecret is a Secret's values, as a guest is given them: the keys its
+// spec reads, or all of them for a Secret a SecretFile reads whole. It
+// formats as its name and HMAC alone, so a log line or error holding one
+// by mistake holds no value.
+type GuestSecret struct {
+	Name        string
+	Data        map[string][]byte
+	ContentHMAC string
+}
+
+func (s GuestSecret) String() string {
+	return fmt.Sprintf("secret %s (content HMAC %s)", s.Name, s.ContentHMAC)
+}
+
+func (s GuestSecret) GoString() string { return s.String() }
+
+func (s GuestSecret) LogValue() slog.Value { return slog.StringValue(s.String()) }
+
+// MarshalJSON keeps the values out of what encodes a GuestSecret, as a
+// JSON log handler does.
+func (s GuestSecret) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) }
+
+// GuestSecrets is what a container's guest holds of its Secrets.
+type GuestSecrets struct {
+	// Released says the guest has had every Secret it needs, and started
+	// its process.
+	Released bool
+	// Held is each Secret its spec names, in the order first named.
+	Held []HeldSecret
+}
+
+// HeldSecret is what a guest holds of a Secret: the content HMAC of the
+// values its files hold, and of those its env was started with, empty
+// where it holds none.
+type HeldSecret struct {
+	Name                 string
+	ContentHMAC, EnvHMAC string
 }
 
 // GuestMemory is a guest's memory as its kernel counts it, in bytes: what

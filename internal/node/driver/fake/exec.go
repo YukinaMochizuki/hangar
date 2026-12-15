@@ -28,6 +28,7 @@ import (
 //	wait MARKER          runs until a signal or the end of the exec
 //	running MARKER       prints 1 while a wait MARKER runs in the guest, else 0
 //
+// and those that read what the guest holds of its secrets (secrets.go).
 // Any other program is not found, as a shell has it: 127. A signal ends
 // any of them with 128 plus its number.
 
@@ -67,6 +68,7 @@ func (d guest) Exec(ctx context.Context, machineUID string, spec driver.ExecSpec
 	if d.h.silent[machineUID] || d.h.hung[machineUID] {
 		return nil, fmt.Errorf("the guest agent of machine %s does not answer", machineUID)
 	}
+	spec.Process.Env = d.h.secretExecEnvLocked(machineUID, spec.Process.Env)
 	ctx, cancel := context.WithCancel(ctx)
 	p := &process{
 		h: d.h, uid: machineUID, spec: spec, cancel: cancel,
@@ -248,6 +250,10 @@ func (p *process) program(ctx context.Context) int {
 		p.h.mu.Unlock()
 		write(false, fmt.Sprintf("%d\n", n))
 		return 0
+	}
+	if out, code, ok := p.h.secretsProgram(p.uid, args); ok {
+		write(code != 0, out)
+		return code
 	}
 	write(true, args[0]+": not found\n")
 	return 127

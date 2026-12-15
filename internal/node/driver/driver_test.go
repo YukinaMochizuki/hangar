@@ -103,6 +103,44 @@ func TestAVMWithoutATPMKeepsItsHash(t *testing.T) {
 	}
 }
 
+// TestAVMWithoutSecretsKeepsItsHash: a container VM a node started before
+// VMSpec had secrets hashes as it did, so the agent does not restart it on
+// upgrade; naming a Secret, or changing which, where or how, restarts it.
+func TestAVMWithoutSecretsKeepsItsHash(t *testing.T) {
+	spec := driver.VMSpec{
+		MachineUID: "m1", Machine: "p/ct-app", VCPUs: 1, MemoryMiB: 512,
+		Root: driver.Disk{Path: "/dev/zvol/r"}, Run: driver.RunSpec{Command: []string{"app"}},
+	}
+	b, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "Secret") {
+		t.Errorf("a spec without secrets encodes as %s, which changes its hash", b)
+	}
+	before := spec.Hash()
+	with := spec
+	with.SecretFiles = []driver.SecretFile{{Source: "db", Target: "db", Key: "password", Mode: 0o400}}
+	with.SecretEnv = []driver.SecretEnv{{Name: "TOKEN", Secret: "api", Key: "token"}}
+	if with.Hash() == before {
+		t.Error("naming secrets leaves the hash as it was: the guest would not see them")
+	}
+	for name, change := range map[string]func(*driver.VMSpec){
+		"another target":     func(s *driver.VMSpec) { s.SecretFiles[0].Target = "pg" },
+		"another mode":       func(s *driver.VMSpec) { s.SecretFiles[0].Mode = 0o440 },
+		"another owner":      func(s *driver.VMSpec) { s.SecretFiles[0].UID = 1000 },
+		"another env secret": func(s *driver.VMSpec) { s.SecretEnv[0].Secret = "other" },
+		"another env key":    func(s *driver.VMSpec) { s.SecretEnv[0].Key = "other" },
+	} {
+		c := with
+		c.SecretFiles, c.SecretEnv = slices.Clone(with.SecretFiles), slices.Clone(with.SecretEnv)
+		change(&c)
+		if c.Hash() == with.Hash() {
+			t.Errorf("%s leaves the hash as it was", name)
+		}
+	}
+}
+
 // TestAVMStartedBeforeDiskSerialsRunsItsSpec: a VM a node started before
 // volumes had serials, by Hash or by LegacyHash, runs the spec that now
 // gives them; one started with other serials, or other volumes, does not.

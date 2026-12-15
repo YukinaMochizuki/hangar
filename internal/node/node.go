@@ -214,6 +214,8 @@ type Agent struct {
 	tpmKeys nodev1connect.VirtualTPMKeyServiceClient
 	// tailscaleKeys gives the auth keys containers join tailnets with.
 	tailscaleKeys nodev1connect.TailscaleAuthKeyServiceClient
+	// workloadSecrets gives the values of the Secrets containers read.
+	workloadSecrets nodev1connect.WorkloadSecretServiceClient
 	// inventory says what the store binds to the node (readBound).
 	inventory nodev1connect.NodeInventoryServiceClient
 	images    *imageMaker
@@ -281,6 +283,10 @@ type Agent struct {
 	tailnets       map[string]*tailnetWatch
 	toldTailnets   map[string]toldTailnet
 	tailnetTrigger chan struct{}
+	// secretGuests is what each running container's guest holds of its
+	// Secrets in its current boot, as far as the agent knows (secrets.go).
+	// Guarded by host.
+	secretGuests map[string]*guestSecrets
 	// usages is what the usage sampler keeps of each running machine,
 	// which MachineUsage answers.
 	usages *usages
@@ -450,6 +456,8 @@ func New(cfg Config) (*Agent, error) {
 		pullCreds:        nodev1connect.NewImagePullCredentialsServiceClient(cfg.HTTP, cfg.BaseURL),
 		tpmKeys:          nodev1connect.NewVirtualTPMKeyServiceClient(cfg.HTTP, cfg.BaseURL),
 		tailscaleKeys:    nodev1connect.NewTailscaleAuthKeyServiceClient(cfg.HTTP, cfg.BaseURL),
+		workloadSecrets:  nodev1connect.NewWorkloadSecretServiceClient(cfg.HTTP, cfg.BaseURL),
+		secretGuests:     map[string]*guestSecrets{},
 		inventory:        nodev1connect.NewNodeInventoryServiceClient(cfg.HTTP, cfg.BaseURL),
 		tailnets:         map[string]*tailnetWatch{},
 		toldTailnets:     map[string]toldTailnet{},

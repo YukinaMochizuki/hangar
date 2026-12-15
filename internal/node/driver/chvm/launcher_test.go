@@ -299,6 +299,14 @@ func (g *launcherGuest) MemoryUsage(context.Context, string) (driver.GuestMemory
 	return driver.GuestMemory{}, errors.New("the launcher never asks a guest's memory")
 }
 
+func (g *launcherGuest) SetSecrets(context.Context, string, []driver.GuestSecret) (driver.GuestSecrets, error) {
+	return driver.GuestSecrets{}, errors.New("the launcher never gives a guest its secrets")
+}
+
+func (g *launcherGuest) SecretsStatus(context.Context, string) (driver.GuestSecrets, error) {
+	return driver.GuestSecrets{}, errors.New("the launcher never asks a guest's secrets")
+}
+
 func (g *launcherGuest) GrowRoot(context.Context, string) error {
 	return errors.New("the launcher never grows a guest's root")
 }
