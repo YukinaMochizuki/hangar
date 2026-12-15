@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -83,6 +84,8 @@ type world struct {
 	// writes burstable machines' CPU credits to their status; zero is
 	// node.DefaultCreditCheckpoint.
 	creditCheckpoint time.Duration
+	// agentLog, if set before the agent starts, is where it logs.
+	agentLog *slog.Logger
 	// sweepInterval, if set before the agent starts, is how often it
 	// sweeps; 100ms if not.
 	sweepInterval time.Duration
@@ -201,6 +204,7 @@ func (w *world) startAgent() {
 			return (&net.Dialer{}).DialContext(ctx, "unix", w.env.Socket)
 		},
 		LogPoll: 20 * time.Millisecond,
+		Log:     w.agentLog,
 		Host: func() (*computev1alpha1.NodeResources, error) {
 			return &computev1alpha1.NodeResources{Cpu: "8", Memory: cmp.Or(w.hostMemory, "16Gi")}, nil
 		},

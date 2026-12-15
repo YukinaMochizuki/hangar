@@ -16,6 +16,22 @@ type Stopper struct {
 	proc     *Process
 	stopping bool
 	grace    time.Duration
+	// asked is closed once Stop is called, made when first wanted.
+	asked chan struct{}
+}
+
+// Asked is closed once a stop is asked for, as for something that waits
+// before the process starts.
+func (s *Stopper) Asked() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.asked == nil {
+		s.asked = make(chan struct{})
+		if s.stopping {
+			close(s.asked)
+		}
+	}
+	return s.asked
 }
 
 // Stop starts stopping the process, once: a second call changes nothing.
@@ -27,6 +43,9 @@ func (s *Stopper) Stop(grace time.Duration) {
 		return
 	}
 	s.stopping, s.grace = true, grace
+	if s.asked != nil {
+		close(s.asked)
+	}
 	if s.proc != nil {
 		stopGroup(s.proc, grace)
 	}

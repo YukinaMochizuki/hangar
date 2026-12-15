@@ -82,7 +82,18 @@ type Server struct {
 	TailnetState func() *guestv1.TailnetStatusResponse
 	TailnetSet   func(*guestv1.Tailscale)
 	TailnetJoin  func(key string) error
+	// SecretsGive and SecretsHeld, if set, take the values of the Secrets
+	// the boot disk names, a part of a delivery more parts follow or its
+	// last, and say what the guest holds of them; SecretsGive's errors wrap
+	// ErrSecretsRefused where it takes nothing of the delivery. Neither
+	// ever logs a value.
+	SecretsGive func(secrets []*guestv1.SecretData, more bool) error
+	SecretsHeld func() *guestv1.SecretsStatusResponse
 }
+
+// ErrSecretsRefused is values SetSecrets takes nothing of, such as of a
+// Secret or key the boot disk does not name.
+var ErrSecretsRefused = errors.New("the guest takes none of these secrets")
 
 // Refusals of JoinTailnet.
 var (
@@ -214,6 +225,30 @@ func (s *Server) JoinTailnet(_ context.Context, req *connect.Request[guestv1.Joi
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
 	return nil, connect.NewError(connect.CodeInternal, err)
+}
+
+// SetSecrets takes the values of the guest's Secrets. Neither the values
+// nor the request is logged, and no error holds a value.
+func (s *Server) SetSecrets(_ context.Context, req *connect.Request[guestv1.SetSecretsRequest]) (*connect.Response[guestv1.SetSecretsResponse], error) {
+	if s.SecretsGive == nil || s.SecretsHeld == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this guest reads no secrets"))
+	}
+	err := s.SecretsGive(req.Msg.GetSecrets(), req.Msg.GetMore())
+	switch {
+	case errors.Is(err, ErrSecretsRefused):
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case err != nil:
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&guestv1.SetSecretsResponse{Status: s.SecretsHeld()}), nil
+}
+
+// SecretsStatus says what the guest holds of its Secrets.
+func (s *Server) SecretsStatus(context.Context, *connect.Request[guestv1.SecretsStatusRequest]) (*connect.Response[guestv1.SecretsStatusResponse], error) {
+	if s.SecretsHeld == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this guest reads no secrets"))
+	}
+	return connect.NewResponse(s.SecretsHeld()), nil
 }
 
 func volumeError(err error) error {
