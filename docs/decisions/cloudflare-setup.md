@@ -65,3 +65,7 @@ other things.
 - The host's address is public in DNS, and nothing filters traffic before
   it: the front door's limits and the host's firewall are all there is
   (`front-door.md`).
+- This is the platform's own zones. A tenant's custom domain may be behind
+  Cloudflare's proxy, in the tenant's own account, which the front door
+  recognises by Cloudflare's published addresses (`front-door.md`,
+  `custom-domains.md`); this tool has nothing to do with it.

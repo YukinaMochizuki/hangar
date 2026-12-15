@@ -127,11 +127,25 @@ otherwise a stale record pointing at the host would let anyone take it.
   ALIAS or ANAME, which are some providers' names alone: Cloudflare takes
   a CNAME there and flattens it, and the record's text names Route 53's
   Alias, ALIAS, ANAME and the A and AAAA records of `cname.` for providers
-  that refuse it. Every record is DNS only: behind a proxy (Cloudflare's
-  orange cloud) the challenge CNAME is not seen and traffic does not come
-  straight to the host, and the console says so above the records.
+  that refuse it. The challenge CNAME is always DNS only: proxied, it is
+  not seen. The records that bring traffic are DNS only too, the
+  supported setup, which needs nothing more; or proxied by Cloudflare
+  (its orange cloud), for which the tenant sets
+  `spec.behind_cloudflare` (below). The console says so above the
+  records.
   `cname.` resolves through the endpoint domain's wildcard record; it has
   no `-`, so no endpoint's label is it.
+- **A domain behind Cloudflare says so** (`spec.behind_cloudflare`,
+  false unless set; the tenant changes it at will, as `spec.projects`).
+  Set, the front door takes a request from Cloudflare's addresses to a
+  hostname the domain serves as from the visitor `Cf-Connecting-Ip`
+  names, for its limits and the endpoint's `X-Forwarded-For`
+  (`front-door.md`). Unset, all of a proxied domain's visitors through
+  one Cloudflare address share that address's limits, and the endpoint
+  sees Cloudflare's address. The field's own comment, which `hangar
+  explain` shows, states the limits; the console keeps to a sentence
+  beside the setting. Only a custom domain has it: the endpoint domain's
+  zone is the platform's, which the tenant cannot proxy.
 - **Cookies.** At a custom hostname the edge keeps an endpoint's
   `Set-Cookie` `Domain` attribute when it is the custom domain the
   hostname is under, or under it: that reaches only the tenant's own

@@ -1,6 +1,7 @@
 # The front door: hangar-edge on :443, with certificates of its own
 
-Status: accepted, 2026-10.
+Status: accepted, 2026-10; Cloudflare's proxy for a custom domain behind
+it, 2026-12.
 
 ## Context
 
@@ -113,13 +114,72 @@ stand in front of the internet with nothing else in front of it.
 - **The client's address is `Hangar-Client-Ip`, and only the edge says it.**
   - The edge drops whatever the client sent of `Hangar-Client-Ip`,
     `Forwarded`, `X-Real-Ip`, `Cf-Connecting-Ip` and `True-Client-Ip`, and
-    sets `X-Forwarded-For`, `-Host` and `-Proto` afresh.
+    sets `X-Forwarded-For`, `-Host` and `-Proto` afresh. The one exception
+    is Cloudflare's proxy, for a custom domain behind it (below): there the
+    client is the visitor `Cf-Connecting-Ip` names, and the header is then
+    dropped too.
   - To the apiserver it sets `Hangar-Client-Ip` to the address of its own
     TCP peer.
   - The apiserver believes the header only on the public socket from the
     edge's uid (`auth.TrustClientIPFrom`). On its TCP listener it drops the
     header and takes the connection's address (`auth.ClientIPFromConn`).
     Its audit lines, sign-in's included, carry it as `client_ip`.
+- **Cloudflare's proxy is believed for a custom domain that says it is
+  behind it** (`internal/edge/front/cloudflare.go`). DNS only stays the
+  supported setup and needs nothing; a tenant whose domain's records are
+  proxied by Cloudflare (the orange cloud) sets the domain's
+  `spec.behind_cloudflare` (`custom-domains.md`). Without it, every
+  visitor through one Cloudflare address is one client, and an ordinary
+  load from a few of them meets the limits: connections closed at accept,
+  which Cloudflare shows its visitors as its own 5xx, and 429s.
+  - **Cloudflare's addresses.** The edge starts from the list in its
+    binary, or the one it last read, kept in its state directory
+    (`--cloudflare-ips-cache`), and reads Cloudflare's published list
+    (`--cloudflare-ips-url`, `api.cloudflare.com/client/v4/ips`, no
+    credential) at start and every 24 hours, an hour after a read that
+    failed. A list is taken only when it has both families, at most 256
+    networks, each in canonical form, no IPv4 wider than a /12 or IPv6
+    than a /24 (Cloudflare's widest are a /13 and a /29), and none
+    reaching into private, local, documentation, multicast or other
+    special-use space or the host's transit range: every address in it
+    gets the higher limits, so a wrong one is kept out rather than
+    believed. A failed read keeps the list the edge has. Whatever the
+    list says, the host's own sources (`--own-prefix`, the transit range)
+    are never Cloudflare's.
+  - **At accept**, before the host is known, for every domain: one of
+    Cloudflare's addresses is a client by itself (an IPv6 one too, not
+    its /64), with its own caps, 512 connections and 100 a second, burst
+    500 (`--max-cloudflare-conns-per-client`, `--cloudflare-conn-rate`,
+    `--cloudflare-conn-burst`). The network caps do not count it; all of
+    Cloudflare's addresses together are capped at half the door, 768
+    (`--max-cloudflare-conns`), and are one network to fair eviction, so
+    traffic through Cloudflare, which any Cloudflare customer can send,
+    never keeps direct clients out. Cloudflare reaches an origin from a
+    few addresses of one data centre, over HTTP/1.1 unless the zone turns
+    on HTTP/2 to origin; at worst one connection to a request in flight,
+    so 512 holds the in-flight requests of four visitors at their cap.
+    Refusals of these limits say Cloudflare in the edge's log.
+  - **Per request**, `Cf-Connecting-Ip` is believed only when the
+    connection comes from one of Cloudflare's addresses, the Host is a
+    custom hostname an endpoint serves under a verified domain with
+    `behind_cloudflare` set (never `api.`, `console.` or the endpoint
+    domain's names), and the header is one address. Then that address is
+    the request's client before the request limits: they count the
+    visitor, and the endpoint's `X-Forwarded-For` carries it. Any other
+    request is the connection's, and the header is dropped.
+  - **What remains.** The trust is in Cloudflare, not in the domain's
+    owner: any Cloudflare customer can have Cloudflare send requests to
+    the host with a hostname behind Cloudflare as their Host (a zone
+    whose origin is the host, a Worker's fetch), and the door takes the
+    `Cf-Connecting-Ip` Cloudflare sends with them. Cloudflare sets that
+    header itself on what it proxies, so a visitor cannot name another.
+    If a customer's own Worker or rules ever could, it could spread its
+    requests to that hostname over made-up visitors, past the request
+    limits, or name a real visitor and spend that visitor's request
+    budget at the hostname. Connections stay within Cloudflare's own
+    caps either way. Binding the trust to the domain owner's own zone,
+    with Authenticated Origin Pulls and the zone's own certificate,
+    closes it; it is not done.
 - **Limits** (`internal/edge/front/limits.go`; each is a flag of
   hangar-edge). A client is an IPv4 address or an IPv6 /64, but in the
   host's own /64 (`--own-prefix`): every machine on the host has an
@@ -134,7 +194,8 @@ stand in front of the internet with nothing else in front of it.
   still a client and held to a client's cap, but the host's networks
   together can fill the door, as they could before the /24 cap; fair
   eviction (below) trims them as any other holder. The IPv4 /24 is capped
-  as the IPv6 /48 is.
+  as the IPv6 /48 is. Cloudflare's addresses have limits of their own
+  (above).
 
   The caps: 1536 connections, 64 a client, a quarter of the door (384) a
   /24 or /48 and a sixteenth (96) a /56, the shares they first had. A
@@ -195,6 +256,9 @@ stand in front of the internet with nothing else in front of it.
   | open connections, every client in one IPv6 /48 | 384 | closed at accept |
   | open connections, every address in one IPv4 /24 | 384 | closed at accept |
   | new connections, one client | 10/s, burst 50 | closed at accept |
+  | open connections, one of Cloudflare's addresses (in place of a client's, and of the network caps) | 512 | closed at accept |
+  | open connections, all of Cloudflare's addresses | 768 | closed at accept |
+  | new connections, one of Cloudflare's addresses | 100/s, burst 500 | closed at accept |
   | requests, one client (each HTTP/2 stream one) | 20/s, burst 100 | 429 with `Retry-After` |
   | requests in flight, one client (streams and WebSockets included) | 128 | 429 |
   | request header | 64 KiB (net/http reads 4 KiB past it) | 431 |
@@ -273,7 +337,8 @@ stand in front of the internet with nothing else in front of it.
     no holder can keep a newcomer out by holding many, busy or not
     (`internal/edge/front/fairness.go`). In order:
     1. The network holding most, the IPv4 /24 or IPv6 /48 (a host's own
-       source, a transit or own-prefix address, being one by itself), if
+       source, a transit or own-prefix address, being one by itself, and
+       all of Cloudflare's addresses together one), if
        it holds more than C's network would with C's connection: its
        client holding most gives one up.
     2. Else the client holding most, if it holds more than C would: it
@@ -343,9 +408,11 @@ stand in front of the internet with nothing else in front of it.
 
 ## Consequences
 
-- Cloudflare no longer sees the traffic, and nothing filters it before the
-  host: the limits and the firewall are all there is. Cloudflare is DNS
-  alone (`cloudflare-setup.md`).
+- Cloudflare no longer sees the platform's traffic, and nothing filters it
+  before the host: the limits and the firewall are all there is.
+  Cloudflare is DNS alone for the platform's zones
+  (`cloudflare-setup.md`); a tenant's custom domain may still be behind
+  Cloudflare's proxy, which the front door then trusts as above.
 - The cutover from the tunnel is one switch: deploy, the certificates,
   then DNS, with the tunnel removed afterwards; between the deploy and DNS
   only the admin socket works (`docs/runbook/cloudflare.md`).

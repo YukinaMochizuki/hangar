@@ -35,6 +35,9 @@ type pipeOptions struct {
 	api       http.Handler
 	endpoints http.Handler
 	tls       bool
+	// customHost and behindCloudflare, if set, are the front door's
+	// Config.CustomHost and Config.BehindCloudflare.
+	customHost, behindCloudflare func(string) bool
 }
 
 // client is the address every connection to a pipeDoor comes from.
@@ -69,6 +72,7 @@ func startPipeDoorWith(t *testing.T, o pipeOptions) *pipeDoor {
 	f, err := front.New(front.Config{
 		CPDomain: cpDomain, UserDomain: userDomain,
 		DialAPI: dialAPI, Endpoints: o.endpoints, Limits: o.limits,
+		CustomHost: o.customHost, BehindCloudflare: o.behindCloudflare,
 		Log: slog.New(slog.NewTextHandler(d.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {

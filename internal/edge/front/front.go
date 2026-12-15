@@ -44,6 +44,10 @@ type Config struct {
 	// CustomHost, if set, reports whether a hostname outside the front
 	// door's domains is one an endpoint serves now under a custom domain.
 	CustomHost func(host string) bool
+	// BehindCloudflare, if set, reports whether a custom hostname is under a
+	// domain whose traffic comes through Cloudflare's proxy, from which the
+	// front door then takes the visitor's address (fromCloudflare).
+	BehindCloudflare func(host string) bool
 	// ConsoleDir holds the console's files, index.html at its top; empty,
 	// or without index.html, the console is not installed.
 	ConsoleDir string
@@ -134,7 +138,48 @@ func (f *Front) siteOf(host string) site {
 // spoofable are the headers that say who the client is or how it came,
 // which only the front door may set: whatever the client sent of them is
 // dropped. X-Forwarded-* are dropped and set again by the proxies.
-var spoofable = []string{auth.ClientIPHeader, "Forwarded", "X-Real-Ip", "Cf-Connecting-Ip", "True-Client-Ip"}
+var spoofable = []string{auth.ClientIPHeader, "Forwarded", "X-Real-Ip", cloudflareClientHeader, "True-Client-Ip"}
+
+// cloudflareClientHeader is where Cloudflare's proxy names the visitor it
+// took a request from.
+const cloudflareClientHeader = "Cf-Connecting-Ip"
+
+// fromCloudflare makes the address cloudflareClientHeader names a request's
+// client, for the limits and the endpoint, when Cloudflare's proxy sent it
+// to a hostname of a domain behind Cloudflare; any other request it passes
+// on as it came, and ServeHTTP drops the header.
+func (f *Front) fromCloudflare(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if ap, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
+			if ip, ok := f.cloudflareVisitor(ap.Addr().Unmap(), r); ok {
+				r.RemoteAddr = netip.AddrPortFrom(ip, ap.Port()).String()
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// cloudflareVisitor is the visitor r names, if r came from peer, one of
+// Cloudflare's addresses, for a custom hostname behind Cloudflare, and
+// names one address.
+func (f *Front) cloudflareVisitor(peer netip.Addr, r *http.Request) (netip.Addr, bool) {
+	if f.cfg.BehindCloudflare == nil || !f.cfg.Limits.cloudflare(peer) {
+		return netip.Addr{}, false
+	}
+	host := edge.Hostname(r.Host)
+	if f.siteOf(host) != endpointSite || strings.HasSuffix(host, "."+f.cfg.UserDomain) || !f.cfg.BehindCloudflare(host) {
+		return netip.Addr{}, false
+	}
+	values := r.Header.Values(cloudflareClientHeader)
+	if len(values) != 1 {
+		return netip.Addr{}, false
+	}
+	ip, err := netip.ParseAddr(strings.TrimSpace(values[0]))
+	if err != nil || ip.Zone() != "" {
+		return netip.Addr{}, false
+	}
+	return ip.Unmap(), true
+}
 
 // ServeHTTP routes a request that came in over TLS.
 func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -317,7 +362,7 @@ func (f *Front) Serve(ctx context.Context, ls Listeners, tlsConfig *tls.Config) 
 	tc.MinVersion = tls.VersionTLS12
 	tc.NextProtos = []string{"h2", "http/1.1"}
 	https := &http.Server{
-		Handler:           f.measure(l.boundWrites(l.limitBodyRate(f.counts.limitRequests(f)))),
+		Handler:           f.measure(l.boundWrites(l.limitBodyRate(f.fromCloudflare(f.counts.limitRequests(f))))),
 		ConnState:         f.counts.connState,
 		TLSConfig:         tc,
 		Protocols:         protocols,
@@ -339,7 +384,7 @@ func (f *Front) Serve(ctx context.Context, ls Listeners, tlsConfig *tls.Config) 
 		},
 	}
 	plain := &http.Server{
-		Handler:           l.boundWrites(l.limitBodyRate(f.counts.limitRequests(f.redirectHandler()))),
+		Handler:           l.boundWrites(l.limitBodyRate(f.fromCloudflare(f.counts.limitRequests(f.redirectHandler())))),
 		ConnState:         f.counts.connState,
 		ReadHeaderTimeout: l.ReadHeaderTimeout,
 		IdleTimeout:       l.IdleTimeout,
