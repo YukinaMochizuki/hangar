@@ -603,6 +603,15 @@ func (e *Edge) ServesCustomHost(host string) bool {
 	return e.servesHostLocked(Hostname(host))
 }
 
+// BehindCloudflare reports whether host is a custom hostname the edge serves
+// now under a domain whose traffic comes through Cloudflare's proxy.
+func (e *Edge) BehindCloudflare(host string) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	d, ok := e.servedLocked(Hostname(host))
+	return ok && d.BehindCloudflare
+}
+
 // servesLocked returns the custom domain host serves under: a PUBLIC
 // endpoint asks for it, and the domain it is under, of its project's
 // tenant's (customdomain.Of, as the apiserver admits it), is verified and
@@ -611,23 +620,30 @@ func (e *Edge) ServesCustomHost(host string) bool {
 // deleted under a domain another tenant has since verified. Callers hold
 // e.mu.
 func (e *Edge) servesLocked(host string) (string, bool) {
+	d, ok := e.servedLocked(host)
+	return d.Domain, ok
+}
+
+// servedLocked is the custom domain servesLocked finds, whole. Callers hold
+// e.mu.
+func (e *Edge) servedLocked(host string) (customdomain.Domain, bool) {
 	uid, ok := e.byHost[host]
 	if !ok {
-		return "", false
+		return customdomain.Domain{}, false
 	}
 	ep, ok := e.byUID[uid]
 	if !ok || !ep.public {
-		return "", false
+		return customdomain.Domain{}, false
 	}
 	tenant, ok := e.authz.TenantOf(ep.project)
 	if !ok {
-		return "", false
+		return customdomain.Domain{}, false
 	}
 	d, ok := customdomain.Of(host, tenant, e.domains)
 	if !ok || !d.Verified || !d.Allows(ep.project) {
-		return "", false
+		return customdomain.Domain{}, false
 	}
-	return d.Domain, true
+	return d, true
 }
 
 // servesHostLocked is whether servesLocked serves host.

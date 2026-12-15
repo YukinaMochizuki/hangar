@@ -105,6 +105,9 @@ type Domain struct {
 	// Projects are the projects it lets serve under it; none is all.
 	Projects []string
 	Verified bool
+	// BehindCloudflare says its traffic comes through Cloudflare's proxy,
+	// which the front door trusts for the visitor's address.
+	BehindCloudflare bool
 }
 
 // Allows reports whether d lets project's endpoints serve under it.

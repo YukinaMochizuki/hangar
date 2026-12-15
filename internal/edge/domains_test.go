@@ -46,9 +46,15 @@ func customWorld(t *testing.T) (*world, *acmetest.Server) {
 // has the apiserver look for its challenge CNAME again.
 func (w *world) customDomain(labels map[string]string) {
 	w.t.Helper()
+	w.applyDomain(labels, false)
+}
+
+// applyDomain is customDomain, behind Cloudflare or not.
+func (w *world) applyDomain(labels map[string]string, behindCloudflare bool) {
+	w.t.Helper()
 	if _, err := w.root.Apply(context.Background(), registry.CustomDomain, &networkv1alpha1.CustomDomain{
 		Metadata: &metav1.ObjectMeta{Name: "example", Labels: labels},
-		Spec:     &networkv1alpha1.CustomDomainSpec{Tenant: apiservertest.Tenant, Domain: tenantDomain},
+		Spec:     &networkv1alpha1.CustomDomainSpec{Tenant: apiservertest.Tenant, Domain: tenantDomain, BehindCloudflare: behindCloudflare},
 	}); err != nil {
 		w.t.Fatal(err)
 	}
@@ -134,6 +140,37 @@ func TestACustomHostnameServesOnceItsDomainIsVerified(t *testing.T) {
 	if w.edge.ServesCustomHost(customHost) {
 		t.Error("the edge serves a hostname no endpoint asks for")
 	}
+}
+
+// TestACustomHostnameIsBehindCloudflareAsItsDomainSays: a hostname the edge
+// serves is behind Cloudflare while its domain says so, and only then; one
+// it does not serve never is.
+func TestACustomHostnameIsBehindCloudflareAsItsDomainSays(t *testing.T) {
+	w, dns := customWorld(t)
+	w.publicAt(customHost)
+	w.verify(dns)
+	testutil.Eventually(w.t, "the custom hostname served", func() (bool, string) {
+		return w.edge.ServesCustomHost(customHost), "not yet"
+	})
+	if w.edge.BehindCloudflare(customHost) {
+		t.Error("behind Cloudflare by default")
+	}
+
+	labels := map[string]string{"checked": "again"}
+	w.applyDomain(labels, true)
+	testutil.Eventually(w.t, "the hostname behind Cloudflare", func() (bool, string) {
+		return w.edge.BehindCloudflare(strings.ToUpper(customHost) + "."), "not yet"
+	})
+	for _, h := range []string{"other." + tenantDomain, host} {
+		if w.edge.BehindCloudflare(h) {
+			t.Errorf("%s, which the domain does not serve, is behind Cloudflare", h)
+		}
+	}
+
+	w.applyDomain(labels, false)
+	testutil.Eventually(w.t, "the hostname no longer behind Cloudflare", func() (bool, string) {
+		return !w.edge.BehindCloudflare(customHost), "still"
+	})
 }
 
 // TestCookiesAtACustomHostnameKeepADomainOfTheirOwn: at a custom hostname

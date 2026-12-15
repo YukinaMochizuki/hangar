@@ -99,7 +99,8 @@ func decodeDomain(o store.Object) (liveDomain, bool) {
 	return liveDomain{
 		uid: d.GetMetadata().GetUid(),
 		view: customdomain.Domain{Name: d.GetMetadata().GetName(), Domain: Hostname(spec.GetDomain()), Tenant: spec.GetTenant(),
-			Projects: slices.Clone(spec.GetProjects()), Verified: verified && d.GetStatus().GetChallengeTarget() != ""},
+			Projects: slices.Clone(spec.GetProjects()), Verified: verified && d.GetStatus().GetChallengeTarget() != "",
+			BehindCloudflare: spec.GetBehindCloudflare()},
 		challenge: d.GetStatus().GetChallengeTarget(),
 	}, true
 }

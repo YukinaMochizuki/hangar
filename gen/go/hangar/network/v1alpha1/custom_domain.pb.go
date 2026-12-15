@@ -114,9 +114,27 @@ type CustomDomainSpec struct {
 	Domain string `protobuf:"bytes,2,opt,name=domain,proto3" json:"domain,omitempty"`
 	// Names the Projects of the tenant whose endpoints may serve under the
 	// domain; empty lets every project of the tenant.
-	Projects      []string `protobuf:"bytes,3,rep,name=projects,proto3" json:"projects,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Projects []string `protobuf:"bytes,3,rep,name=projects,proto3" json:"projects,omitempty"`
+	// Says the domain's traffic comes through Cloudflare's proxy (its orange
+	// cloud) rather than straight to Hangar (DNS only, the grey cloud, which
+	// needs nothing set). Set, a request to a hostname under the domain that
+	// comes from Cloudflare's addresses is taken as from the visitor
+	// CF-Connecting-IP names: the limits count it as that client's, and the
+	// endpoint's X-Forwarded-For carries that address. Unset, every visitor
+	// through one Cloudflare address shares one client's limits, and the
+	// endpoint sees Cloudflare's address.
+	//
+	// A client is the address a connection comes from, an IPv4 address or an
+	// IPv6 /64. Each may send 20 requests a second (100 at once) and have 128
+	// in flight; past these a request is answered 429 with Retry-After. Each
+	// may open 10 connections a second (50 at once) and hold 64, and every
+	// address of one IPv4 /24 384 together; past these a connection is closed
+	// without an answer, which Cloudflare shows its visitors as an error of
+	// its own (5xx). Cloudflare's addresses have higher connection limits
+	// whether or not this is set. The _acme-challenge record stays DNS only.
+	BehindCloudflare bool `protobuf:"varint,4,opt,name=behind_cloudflare,json=behindCloudflare,proto3" json:"behind_cloudflare,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CustomDomainSpec) Reset() {
@@ -168,6 +186,13 @@ func (x *CustomDomainSpec) GetProjects() []string {
 		return x.Projects
 	}
 	return nil
+}
+
+func (x *CustomDomainSpec) GetBehindCloudflare() bool {
+	if x != nil {
+		return x.BehindCloudflare
+	}
+	return false
 }
 
 // CustomDomainStatus is what the tenant must put in the domain's DNS, and
@@ -966,11 +991,12 @@ const file_hangar_network_v1alpha1_custom_domain_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1a.hangar.meta.v1.ObjectMetaR\bmetadata\x12=\n" +
 	"\x04spec\x18\x04 \x01(\v2).hangar.network.v1alpha1.CustomDomainSpecR\x04spec\x12C\n" +
 	"\x06status\x18\x05 \x01(\v2+.hangar.network.v1alpha1.CustomDomainStatusR\x06status:)\x8a\xb5\x18%\n" +
-	"\fCustomDomain\x12\rcustomdomains\x1a\x04cdom \x02\"n\n" +
+	"\fCustomDomain\x12\rcustomdomains\x1a\x04cdom \x02\"\x9b\x01\n" +
 	"\x10CustomDomainSpec\x12\x1e\n" +
 	"\x06tenant\x18\x01 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\x06tenant\x12\x1e\n" +
 	"\x06domain\x18\x02 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\x06domain\x12\x1a\n" +
-	"\bprojects\x18\x03 \x03(\tR\bprojects\"\xf2\x01\n" +
+	"\bprojects\x18\x03 \x03(\tR\bprojects\x12+\n" +
+	"\x11behind_cloudflare\x18\x04 \x01(\bR\x10behindCloudflare\"\xf2\x01\n" +
 	"\x12CustomDomainStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
 	"\n" +
