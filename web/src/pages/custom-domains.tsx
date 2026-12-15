@@ -1,13 +1,14 @@
 // A tenant's custom domains and one domain's page
 // (docs/decisions/custom-domains.md): whether it is verified and why not,
-// the DNS records it needs, the projects that may serve under it and the
-// endpoints that do. pages/create-custom-domain.tsx makes one.
+// the DNS records it needs, the projects that may serve under it, whether
+// Cloudflare's proxy is in front of it, and the endpoints that do.
+// pages/create-custom-domain.tsx makes one.
 
 import { clone } from "@bufbuild/protobuf";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { CustomDomainSchema, type CustomDomain } from "@hangar/api/hangar/network/v1alpha1/custom_domain_pb";
 import type { PublicEndpoint } from "@hangar/api/hangar/network/v1alpha1/public_endpoint_pb";
-import { ArrowUpRight, FolderCog, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowUpRight, Cloud, FolderCog, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { ConfirmDeleteDialog } from "@/components/delete-dialog";
 import { Dialog } from "@/components/dialog";
@@ -23,7 +24,7 @@ import { Topbar, useTenantName } from "@/components/shell";
 import { ErrorNotice, Skeleton } from "@/components/states";
 import { NoMatch, tbodyRow, Th, theadRow } from "@/components/table";
 import { Button, buttonVariants, Card, CardEmpty, CardHeader, CopyButton, Field, Led, StateText } from "@/components/ui";
-import { domainOf, domainPerms, domainState, useCheckDomain, useCustomDomains, useDeleteDomain, useDomainCan, usesOf, useTenantEndpoints, type DomainUse } from "@/lib/custom-domains";
+import { domainOf, domainPerms, domainState, proxyLabel, useCheckDomain, useCustomDomains, useDeleteDomain, useDomainCan, usesOf, useTenantEndpoints, type DomainUse } from "@/lib/custom-domains";
 import { errorMessage } from "@/lib/api";
 import { date } from "@/lib/machines";
 import { count, customDomainYaml, nameOf } from "@/lib/network";
@@ -62,19 +63,20 @@ function StateCell({ d }: { d: CustomDomain }) {
 
 /**
  * A domain's actions, on its page and in its row's menu: Edit projects,
- * Edit labels and Delete, each shown once TestPermissions at the tenant
- * holds its permission. Delete is off, with the fact, while endpoints have
- * hostnames under the domain, which the API refuses, and while that is not
- * known.
+ * Edit proxy, Edit labels and Delete, each shown once TestPermissions at
+ * the tenant holds its permission. Delete is off, with the fact, while
+ * endpoints have hostnames under the domain, which the API refuses, and
+ * while that is not known.
  */
 function useDomainActions(d: CustomDomain, uses: Uses, can: Can, after?: () => void): ActionSet {
   const name = nameOf(d);
-  const [open, setOpen] = useState<"projects" | "labels" | "delete" | null>(null);
+  const [open, setOpen] = useState<"projects" | "proxy" | "labels" | "delete" | null>(null);
   const del = useDeleteDomain(name);
   const deleting = !!d.metadata?.deleteTime;
   const actions: ObjectAction[] = [];
   const mayApply = can(domainPerms.apply);
   if (mayApply) actions.push({ label: "Edit projects", icon: FolderCog, onSelect: () => setOpen("projects") });
+  if (mayApply) actions.push({ label: "Edit proxy", icon: Cloud, onSelect: () => setOpen("proxy") });
   if (can(domainPerms.delete)) actions.push({ label: "Delete", icon: Trash2, danger: true, onSelect: () => setOpen("delete") });
   const close = () => setOpen(null);
   const endpoints = [...new Set(uses.items.map((u) => nameOf(u.endpoint)))];
@@ -86,6 +88,7 @@ function useDomainActions(d: CustomDomain, uses: Uses, can: Can, after?: () => v
     dialogs: (
       <>
         {open === "projects" && <EditProjectsDialog d={d} uses={uses} onClose={close} />}
+        {open === "proxy" && <EditProxyDialog d={d} onClose={close} />}
         {open === "labels" && <EditLabelsDialog kind="customDomain" object={d} onClose={close} />}
         {open === "delete" && (
           <ConfirmDeleteDialog
@@ -276,6 +279,7 @@ function Loaded({ d, all, can }: { d: CustomDomain; all: CustomDomain[]; can: Ca
   const set = useDomainActions(d, uses, can, () => void navigate({ to: "/tenants/$tenant/domains", params: { tenant } }));
   const state = domainState(d);
   const editProjects = set.actions.find((a) => a.label === "Edit projects")?.onSelect;
+  const editProxy = set.actions.find((a) => a.label === "Edit proxy")?.onSelect;
   return (
     <>
       <DetailHead
@@ -309,6 +313,22 @@ function Loaded({ d, all, can }: { d: CustomDomain; all: CustomDomain[]; can: Ca
                 }
               />
               <AllowedProjects d={d} tenant={tenant} />
+            </Card>
+            <Card>
+              <CardHeader
+                title="Cloudflare proxy"
+                action={
+                  editProxy && (
+                    <Button size="sm" variant="ghost" onClick={editProxy} className="-mr-2">
+                      <Cloud /> Edit proxy
+                    </Button>
+                  )
+                }
+              />
+              <div className="px-4 py-3 text-[13px]">
+                <p className="font-medium">{proxyLabel(d)}</p>
+                <p className="mt-1 text-[12.5px] text-muted">{proxyNote}</p>
+              </div>
             </Card>
             <UsesCard uses={uses} />
             <ConditionsCard conditions={d.status?.conditions ?? []} />
@@ -408,7 +428,9 @@ function RecordsCard({ d }: { d: CustomDomain }) {
         <CardEmpty>Not given yet.</CardEmpty>
       ) : (
         <>
-          <p className="border-b px-4 py-2.5 text-[12.5px] text-muted">DNS only, no proxy (in Cloudflare, the grey cloud): behind a proxy no certificate is issued.</p>
+          <p className="border-b px-4 py-2.5 text-[12.5px] text-muted">
+            DNS only (in Cloudflare, the grey cloud), or proxied with Behind Cloudflare on. The _acme-challenge record stays DNS only: proxied, no certificate is issued.
+          </p>
           <ul className="divide-y md:hidden">
             {records.map((r) => (
               <li key={r.name + r.type} className="px-4 py-2.5 text-[13px]">
@@ -638,6 +660,68 @@ function EditProjectsDialog({ d, uses, onClose }: { d: CustomDomain; uses: Uses;
         label={
           <>
             <FolderCog /> Apply
+          </>
+        }
+        onCancel={onClose}
+        onSubmit={() => apply.mutate(obj, { onSuccess: onClose })}
+      />
+    </Dialog>
+  );
+}
+
+/** When Behind Cloudflare is wanted, and what goes wrong without it. */
+const proxyNote =
+  "Only for records Cloudflare proxies (the orange cloud): without it, its visitors share one client's limits and the app sees Cloudflare's address.";
+
+/**
+ * Edit proxy: DNS only, or Behind Cloudflare. It applies the domain as it
+ * opened on, with spec.behindCloudflare alone changed, at that resource
+ * version, as Edit projects does: a newer domain is never written over, and
+ * Reload starts the dialog again from it.
+ */
+function EditProxyDialog({ d, onClose }: { d: CustomDomain; onClose: () => void }) {
+  const [base, setBase] = useState(d);
+  const before = !!base.spec?.behindCloudflare;
+  const [behind, setBehind] = useState(before);
+  const apply = useApplyObjectAt("customDomain");
+  const reload = useReadObject("customDomain", "", nameOf(base));
+  const stale = isStale(apply.error);
+  const obj = clone(CustomDomainSchema, base);
+  if (obj.spec) obj.spec.behindCloudflare = behind;
+  const startAgain = () =>
+    reload.mutate(undefined, {
+      onSuccess: (fresh) => {
+        setBase(fresh);
+        setBehind(!!fresh.spec?.behindCloudflare);
+        apply.reset();
+      },
+    });
+  return (
+    <Dialog open onClose={onClose} title={`Edit proxy of ${domainOf(d)}`} wide>
+      <div role="radiogroup" aria-label="Proxy" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Choice selected={!behind} onClick={() => setBehind(false)} label="DNS only" className="p-3">
+          <div className="text-[13px] font-medium text-foreground">DNS only</div>
+          <div className="mt-0.5 text-[12px] leading-snug">The records point straight here (the grey cloud). Needs nothing more.</div>
+        </Choice>
+        <Choice selected={behind} onClick={() => setBehind(true)} label="Behind Cloudflare" className="p-3">
+          <div className="text-[13px] font-medium text-foreground">Behind Cloudflare</div>
+          <div className="mt-0.5 text-[12px] leading-snug">Cloudflare proxies the records (the orange cloud). Each visitor gets their own limits, and the app sees their address.</div>
+        </Choice>
+      </div>
+      <p className="mt-3 text-[12.5px] text-muted">Keep the _acme-challenge record DNS only.</p>
+      <div className="mt-4 text-[12.5px] text-foreground">{behind === before ? "No change" : behind ? "Turns Behind Cloudflare on" : "Turns Behind Cloudflare off"}</div>
+      <FormEquivalent yaml={customDomainYaml(obj)} cli={[`hangar apply -f ${nameOf(d)}.yaml`]} />
+      {stale && <StaleNotice title={`${nameOf(base)} changed since this dialog opened.`} reloading={reload.isPending} error={reload.error} onReload={startAgain} />}
+      <FormFooter
+        problems={[]}
+        blocked={behind === before || stale}
+        error={stale ? null : apply.error}
+        failed="Changing the proxy failed"
+        pending={apply.isPending}
+        pendingLabel="Applying…"
+        label={
+          <>
+            <Cloud /> Apply
           </>
         }
         onCancel={onClose}

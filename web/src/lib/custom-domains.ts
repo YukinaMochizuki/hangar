@@ -16,7 +16,7 @@ import { conditionOf, nameOf, type ListState } from "@/lib/network";
 import { useCan } from "@/lib/permissions";
 import { useProjects } from "@/lib/projects";
 
-/** What a domain's controls need at its tenant: New, Edit projects and labels (apply), and Delete. */
+/** What a domain's controls need at its tenant: New, Edit projects, proxy and labels (apply), and Delete. */
 export const domainPerms = { apply: "network.customdomains.apply", delete: "network.customdomains.delete" } as const;
 
 /** domainPerms, asked of TestPermissions at the tenant, once for a page and its rows. */
@@ -179,6 +179,9 @@ export function domainState(d: CustomDomain): DomainState {
 }
 
 export const isVerified = (d: CustomDomain) => domainState(d).tone === "ok";
+
+/** How visitors reach the domain's hostnames, as spec.behindCloudflare says: through Cloudflare's proxy, or straight. */
+export const proxyLabel = (d: CustomDomain) => (d.spec?.behindCloudflare ? "Behind Cloudflare" : "DNS only");
 
 /**
  * The domain of `domains` a hostname is under, as the apiserver finds it
