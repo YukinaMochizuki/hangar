@@ -33,6 +33,10 @@ const (
 	// A Tailscale auth key, which a container joins a tailnet with. See
 	// docs/decisions/container-tailscale.md.
 	SecretType_SECRET_TYPE_TAILSCALE_AUTH SecretType = 2
+	// Values of the user's own, which a container reads as files under
+	// /run/secrets or as env vars. Only an opaque secret reaches a
+	// workload. See docs/decisions/workload-secrets.md.
+	SecretType_SECRET_TYPE_OPAQUE SecretType = 3
 )
 
 // Enum value maps for SecretType.
@@ -41,11 +45,13 @@ var (
 		0: "SECRET_TYPE_UNSPECIFIED",
 		1: "SECRET_TYPE_REGISTRY_AUTH",
 		2: "SECRET_TYPE_TAILSCALE_AUTH",
+		3: "SECRET_TYPE_OPAQUE",
 	}
 	SecretType_value = map[string]int32{
 		"SECRET_TYPE_UNSPECIFIED":    0,
 		"SECRET_TYPE_REGISTRY_AUTH":  1,
 		"SECRET_TYPE_TAILSCALE_AUTH": 2,
+		"SECRET_TYPE_OPAQUE":         3,
 	}
 )
 
@@ -77,9 +83,10 @@ func (SecretType) EnumDescriptor() ([]byte, []int) {
 }
 
 // Secret holds credentials, such as a registry login, for the platform to
-// use on a project's behalf. Its values are write-only: apply sets them, and
-// no answer, event, log line or error ever holds them again. They are
-// stored encrypted. See docs/decisions/secrets.md.
+// use on a project's behalf, or, of type opaque, for a container to read.
+// Its values are write-only: apply sets them, and no answer, event, log
+// line or error ever holds them again. They are stored encrypted. See
+// docs/decisions/secrets.md and docs/decisions/workload-secrets.md.
 type Secret struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ApiVersion    string                 `protobuf:"bytes,1,opt,name=api_version,json=apiVersion,proto3" json:"api_version,omitempty"`
@@ -164,7 +171,9 @@ type SecretSpec struct {
 	// carries them, and every answer leaves them out. A registry-auth secret
 	// holds one key, ".dockerconfigjson", in the Docker config format, as
 	// docker login writes it. A tailscale-auth secret holds one key,
-	// "authkey": a Tailscale auth key.
+	// "authkey": a Tailscale auth key. An opaque secret holds at least one
+	// key, each a file name ([-._a-zA-Z0-9]+, at most 253 bytes, neither "."
+	// nor starting with ".."), each value any bytes.
 	Data map[string][]byte `protobuf:"bytes,2,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// What the apiserver stores of data, encrypted. It is the apiserver's
 	// alone: an apply that sets it is refused, and no answer holds it.
@@ -1179,12 +1188,13 @@ const file_hangar_secrets_v1alpha1_secret_proto_rawDesc = "" +
 	"\x19expected_resource_version\x18\x04 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
 	"\x1a_expected_resource_version\"U\n" +
 	"\x1aUpdateSecretStatusResponse\x127\n" +
-	"\x06secret\x18\x01 \x01(\v2\x1f.hangar.secrets.v1alpha1.SecretR\x06secret*h\n" +
+	"\x06secret\x18\x01 \x01(\v2\x1f.hangar.secrets.v1alpha1.SecretR\x06secret*\x80\x01\n" +
 	"\n" +
 	"SecretType\x12\x1b\n" +
 	"\x17SECRET_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SECRET_TYPE_REGISTRY_AUTH\x10\x01\x12\x1e\n" +
-	"\x1aSECRET_TYPE_TAILSCALE_AUTH\x10\x022\xa2\x05\n" +
+	"\x1aSECRET_TYPE_TAILSCALE_AUTH\x10\x02\x12\x16\n" +
+	"\x12SECRET_TYPE_OPAQUE\x10\x032\xa2\x05\n" +
 	"\rSecretService\x12b\n" +
 	"\tGetSecret\x12).hangar.secrets.v1alpha1.GetSecretRequest\x1a*.hangar.secrets.v1alpha1.GetSecretResponse\x12h\n" +
 	"\vListSecrets\x12+.hangar.secrets.v1alpha1.ListSecretsRequest\x1a,.hangar.secrets.v1alpha1.ListSecretsResponse\x12m\n" +

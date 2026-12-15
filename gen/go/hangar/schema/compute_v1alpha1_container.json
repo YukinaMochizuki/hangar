@@ -27,6 +27,61 @@
       },
       "type": "object"
     },
+    "hangar.compute.v1alpha1.ContainerSecret": {
+      "additionalProperties": false,
+      "description": "ContainerSecret is an opaque Secret a container reads as files.",
+      "properties": {
+        "gid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "key": {
+          "description": "Set, /run/secrets/<target> is a file holding this key's value; empty, it is a directory holding a file per key.",
+          "type": "string"
+        },
+        "mode": {
+          "description": "The files' permission bits, at most 0777; 0 is 0400. Directories are 0500.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "description": "Names an opaque Secret in the container's project. One that does not exist, or a key it does not hold, holds the process back at boot until it does.",
+          "type": "string"
+        },
+        "target": {
+          "description": "Where it is: /run/secrets/<target>, a file name as a Secret's keys are (at most 253 bytes, not starting with \"..\"), unique among the container's secrets; empty is source.",
+          "type": "string"
+        },
+        "uid": {
+          "description": "Own the files and directories; 0 is root.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "hangar.compute.v1alpha1.ContainerSecretStatus": {
+      "additionalProperties": false,
+      "description": "ContainerSecretStatus is what a running container holds of a Secret.",
+      "properties": {
+        "deliveredHmac": {
+          "description": "The Secret's content_hmac its files hold; empty while it has none.",
+          "type": "string"
+        },
+        "envHmac": {
+          "description": "The Secret's content_hmac its env was booted with; empty when no env var takes a value from it. One older than the Secret's says the process holds an older value until it restarts.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Names the Secret.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "hangar.compute.v1alpha1.ContainerSpec": {
       "additionalProperties": false,
       "description": "ContainerSpec is the desired state of a container.",
@@ -95,6 +150,13 @@
           ],
           "type": "string"
         },
+        "secrets": {
+          "description": "The opaque Secrets of the container's project its processes read as files under /run/secrets, at most 16, as a Compose service's secrets in their long syntax. Naming one needs secrets.secrets.use in the project. Their values never reach a disk: the container's node hands them to its guest at each boot, which holds the process until they come, and again when a Secret's data changes, which restarts nothing. Changing this list restarts the container. See docs/decisions/workload-secrets.md.",
+          "items": {
+            "$ref": "#/$defs/hangar.compute.v1alpha1.ContainerSecret"
+          },
+          "type": "array"
+        },
         "tailscale": {
           "$ref": "#/$defs/hangar.compute.v1alpha1.ContainerTailscale",
           "description": "Set, the container joins a tailnet as a node of its own, its processes seeing it as an interface, tailscale0, beside the others. The tailscale CLI is at /run/hangar/tailscale/bin/tailscale. The status condition TailnetJoined says whether it has joined. None of it restarts the container: setting it on a running container joins the tailnet as it runs; unsetting it logs the node out, stops it, and deletes its state, so setting it again joins as a new node with the key; a new hostname or accept_routes is set on the running node. See docs/decisions/container-tailscale.md."
@@ -134,6 +196,13 @@
         "placement": {
           "$ref": "#/$defs/hangar.compute.v1alpha1.Placement",
           "description": "The hardware of the node the container is placed on, as that node describes it now; unset until it is placed."
+        },
+        "secrets": {
+          "description": "What the running container holds of each Secret it names, as its node last said; empty while it runs none.",
+          "items": {
+            "$ref": "#/$defs/hangar.compute.v1alpha1.ContainerSecretStatus"
+          },
+          "type": "array"
         }
       },
       "type": "object"
@@ -228,7 +297,23 @@
           "type": "string"
         },
         "value": {
+          "description": "Exclusive with value_from.",
           "type": "string"
+        },
+        "valueFrom": {
+          "$ref": "#/$defs/hangar.compute.v1alpha1.EnvVarSource",
+          "description": "Where the value comes from, in place of value. Only a container's env takes one."
+        }
+      },
+      "type": "object"
+    },
+    "hangar.compute.v1alpha1.EnvVarSource": {
+      "additionalProperties": false,
+      "description": "EnvVarSource is where an env var's value comes from.",
+      "properties": {
+        "secretKeyRef": {
+          "$ref": "#/$defs/hangar.compute.v1alpha1.SecretKeySelector",
+          "description": "A key of an opaque Secret in the container's project. Naming one needs secrets.secrets.use in the project. The process gets the value the Secret held at boot: a change to its data reaches the env at the next boot alone. Changing which Secret or key restarts the container. See docs/decisions/workload-secrets.md."
         }
       },
       "type": "object"
@@ -324,6 +409,21 @@
         },
         "memoryReserved": {
           "description": "The memory reserved for the machine, never squeezed below while its tenant's machines share its memory as a pool; empty is memory. A whole number of 256Mi, at least the machine's minimum memory and at most memory. Below memory only for a tenant whose plan's memory_limit_percent is above 100 and whose BillingAccount is not PAY_AS_YOU_GO. It is what counts against the memory quota. Never set for a burstable machine (cpu_baseline below 100): the platform sets its Machine's, half its memory, in its node's host pool, and its quota counts all its memory. A Machine carries it only when below memory. See docs/decisions/memory-pool.md.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "hangar.compute.v1alpha1.SecretKeySelector": {
+      "additionalProperties": false,
+      "description": "SecretKeySelector names a key of a Secret.",
+      "properties": {
+        "key": {
+          "description": "A key of the Secret: a file name, at most 253 bytes, not starting with \"..\".",
+          "type": "string"
+        },
+        "name": {
+          "description": "Names a Secret in the object's project.",
           "type": "string"
         }
       },

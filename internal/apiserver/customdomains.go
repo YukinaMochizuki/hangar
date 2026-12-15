@@ -248,7 +248,7 @@ var publicRoots = sync.OnceValue(func() *x509.CertPool {
 })
 
 // warnCustomDomain says when spec.origin_pull_ca is set to no effect.
-func warnCustomDomain(_ *Server, obj proto.Message) []string {
+func warnCustomDomain(_ context.Context, _ *Server, obj proto.Message) []string {
 	spec := obj.(*networkv1alpha1.CustomDomain).GetSpec()
 	if spec.GetOriginPullCa() != "" && !spec.GetBehindCloudflare() {
 		return []string{"spec.origin_pull_ca has no effect while spec.behind_cloudflare is unset"}

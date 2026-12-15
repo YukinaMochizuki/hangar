@@ -71,6 +71,36 @@ message ContainerSpec {
   // or accept_routes is set on the running node. See
   // docs/decisions/container-tailscale.md.
   ContainerTailscale tailscale = 12;
+  // The opaque Secrets of the container's project its processes read as
+  // files under /run/secrets, at most 16, as a Compose service's secrets in
+  // their long syntax. Naming one needs secrets.secrets.use in the
+  // project. Their values never reach a disk: the container's node hands
+  // them to its guest at each boot, which holds the process until they
+  // come, and again when a Secret's data changes, which restarts nothing.
+  // Changing this list restarts the container. See
+  // docs/decisions/workload-secrets.md.
+  repeated ContainerSecret secrets = 13;
+}
+
+// ContainerSecret is an opaque Secret a container reads as files.
+message ContainerSecret {
+  // Names an opaque Secret in the container's project. One that does not
+  // exist, or a key it does not hold, holds the process back at boot until
+  // it does.
+  string source = 1;
+  // Where it is: /run/secrets/<target>, a file name as a Secret's keys are
+  // (at most 253 bytes, not starting with ".."), unique among the
+  // container's secrets; empty is source.
+  string target = 2;
+  // Set, /run/secrets/<target> is a file holding this key's value; empty,
+  // it is a directory holding a file per key.
+  string key = 3;
+  // Own the files and directories; 0 is root.
+  uint32 uid = 4;
+  uint32 gid = 5;
+  // The files' permission bits, at most 0777; 0 is 0400. Directories are
+  // 0500.
+  uint32 mode = 6;
 }
 
 // ContainerTailscale joins the container to a tailnet as a node of its own.
@@ -128,7 +158,30 @@ enum ContainerRunState {
 // EnvVar is one environment variable.
 message EnvVar {
   string name = 1;
+  // Exclusive with value_from.
   string value = 2;
+  // Where the value comes from, in place of value. Only a container's env
+  // takes one.
+  EnvVarSource value_from = 3;
+}
+
+// EnvVarSource is where an env var's value comes from.
+message EnvVarSource {
+  // A key of an opaque Secret in the container's project. Naming one needs
+  // secrets.secrets.use in the project. The process gets the value the
+  // Secret held at boot: a change to its data reaches the env at the next
+  // boot alone. Changing which Secret or key restarts the container. See
+  // docs/decisions/workload-secrets.md.
+  SecretKeySelector secret_key_ref = 1;
+}
+
+// SecretKeySelector names a key of a Secret.
+message SecretKeySelector {
+  // Names a Secret in the object's project.
+  string name = 1;
+  // A key of the Secret: a file name, at most 253 bytes, not starting
+  // with "..".
+  string key = 2;
 }
 
 // ContainerPort is a port the container listens on.
@@ -222,6 +275,21 @@ message ContainerStatus {
   // or as it started, larger, to hold its image; empty while it has not.
   // The tenant's disk quota counts the larger of the two.
   string disk = 4;
+  // What the running container holds of each Secret it names, as its node
+  // last said; empty while it runs none.
+  repeated ContainerSecretStatus secrets = 5;
+}
+
+// ContainerSecretStatus is what a running container holds of a Secret.
+message ContainerSecretStatus {
+  // Names the Secret.
+  string name = 1;
+  // The Secret's content_hmac its files hold; empty while it has none.
+  string delivered_hmac = 2;
+  // The Secret's content_hmac its env was booted with; empty when no env
+  // var takes a value from it. One older than the Secret's says the
+  // process holds an older value until it restarts.
+  string env_hmac = 3;
 }
 
 // ContainerService manages containers.

@@ -183,11 +183,14 @@ a moved object's data without anything telling its author to check.
   the new one's, under the current KEK. `Keyring.Rewrap` cannot: the data,
   not only its data key, is sealed for the object.
 - **Secrets a container names are copied, not moved.** A container's
-  `image_pull_secrets` and `tailscale` auth key name Secrets of its project,
-  which other containers there may name too. Each is made in the target
-  with a uid of its own, its data sealed for its new key. One the target
-  already has of the same name is used if its data is the same, and
-  refuses the move if not. The source keeps its Secrets.
+  `image_pull_secrets`, `tailscale` auth key, `secrets` and env vars'
+  `secret_key_ref` name Secrets of its project, which other containers
+  there may name too. Each is made in the target with a uid of its own, its
+  data sealed for its new key. One the target already has of the same name
+  is used if its data is the same, and refuses the move if not. The source
+  keeps its Secrets. A Secret the container's processes read needs
+  `secrets.secrets.use` in the target, as applying the container there
+  would (`workload-secrets.md`).
 - **A FileShare's server joins the target's networks.** The share keeps its
   zvol and its node (`status.node` never changes,
   `docs/decisions/file-shares.md`); its `networks` are mapped as a machine's

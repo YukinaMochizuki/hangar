@@ -222,7 +222,7 @@ type kindHooks struct {
 	forReader func(s *Server, p auth.Principal, obj proto.Message)
 	// warn, if set, returns what the caller of a successful apply should
 	// know about the stored object, which the answer carries as warnings.
-	warn func(s *Server, obj proto.Message) []string
+	warn func(ctx context.Context, s *Server, obj proto.Message) []string
 	// deleteWarn, if set, returns what the caller of a successful delete
 	// should know, given the object as Delete answers it, which the answer
 	// carries as warnings.
@@ -362,7 +362,7 @@ func hooksFor(r registry.Resource) kindHooks {
 		// against them, and its names on its networks against the VMs' and
 		// the other containers' (checkAliasesFree).
 		return kindHooks{target: projectTarget, owner: ownedByProject, validate: validateContainer, cascades: true,
-			writeLocks: only(attachLock)}
+			writeLocks: only(attachLock), warn: warnContainer}
 	case registry.Machine.Kind:
 		// A machine is owned by the object it was made from, which is
 		// already owned by the project.
@@ -598,8 +598,12 @@ func hooksFor(r registry.Resource) kindHooks {
 			beforeDelete: refuseDeletingGroupInUse,
 		}
 	case registry.Secret.Kind:
-		// Values are write-only and stored sealed; nodes get a login only
-		// through ImagePullCredentialsService. See docs/decisions/secrets.md.
+		// Values are write-only and stored sealed; nodes get them only
+		// through the node-only services: ImagePullCredentialsService,
+		// TailscaleAuthKeyService and WorkloadSecretService. See
+		// docs/decisions/secrets.md. Deleting one in use is allowed, and
+		// answered with the containers that still name it
+		// (docs/decisions/workload-secrets.md).
 		return kindHooks{
 			target:          projectTarget,
 			owner:           ownedByProject,
@@ -607,6 +611,7 @@ func hooksFor(r registry.Resource) kindHooks {
 			hiddenFromNodes: true,
 			seal:            sealSecret,
 			redact:          redactSecret,
+			deleteWarn:      warnSecretDeleted,
 		}
 	case registry.Plan.Kind:
 		// Platform administrators keep the plans; a tenant reads its own
@@ -890,7 +895,7 @@ func validateRoleBinding(ctx context.Context, s *Server, p auth.Principal, old, 
 // warnRoleBinding says when a binding below the platform names a person who
 // is not a platform member, whose grants count for nothing until they are
 // one. Whether they were invited is not said: that is the platform's.
-func warnRoleBinding(s *Server, obj proto.Message) []string {
+func warnRoleBinding(_ context.Context, s *Server, obj proto.Message) []string {
 	spec := obj.(*iamv1alpha1.RoleBinding).GetSpec()
 	email := spec.GetSubject().GetUser()
 	if email == "" || spec.GetScope().GetPlatform() != nil {
@@ -941,6 +946,13 @@ func validateContainer(ctx context.Context, s *Server, p auth.Principal, old, ob
 		return err
 	}
 	if err := validateTailscale("spec.tailscale", spec.GetTailscale(), false); err != nil {
+		return err
+	}
+	if err := validateWorkloadSecrets("spec", spec.GetSecrets(), spec.GetEnv(), false); err != nil {
+		return err
+	}
+	if err := s.checkSecretsUsable(ctx, p, meta.GetProject(), "container "+meta.GetName(),
+		workloadSecretNames(spec.GetSecrets(), spec.GetEnv())); err != nil {
 		return err
 	}
 	if err := validateContainerVolumes(spec.GetVolumes()); err != nil {
@@ -1162,6 +1174,9 @@ func validateMachine(ctx context.Context, s *Server, _ auth.Principal, old, obj 
 		return invalid("spec.container.image is required")
 	}
 	if err := validateTailscale("spec.container.tailscale", spec.GetContainer().GetTailscale(), true); err != nil {
+		return err
+	}
+	if err := validateWorkloadSecrets("spec.container", spec.GetContainer().GetSecrets(), spec.GetContainer().GetEnv(), true); err != nil {
 		return err
 	}
 	if err := validateBootVolumes(spec); err != nil {

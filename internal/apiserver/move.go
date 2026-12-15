@@ -2069,13 +2069,15 @@ func (mv *move) writeEndpoint(ctx context.Context, ep *networkv1alpha1.PublicEnd
 // its data sealed for its new key; uses one the target has of the same
 // type and data; and refuses one it has otherwise. The source's are never
 // changed. The caller needs get on Secrets in the source and apply on them
-// in the target for each name, checked before any of them is read: what a
-// preview says of one tells whether it exists, and whether its data equals
-// the target's.
+// in the target for each name, and use in the target for each a container's
+// processes read, as applying the container there would, checked before
+// any of them is read: what a preview says of one tells whether it exists,
+// and whether its data equals the target's.
 func (mv *move) copySecrets(ctx context.Context) error {
 	s := mv.s
 	var names []string
 	users := map[string][]string{} // containers by secret
+	used := map[string]bool{}      // read by a container's processes
 	for _, o := range mv.owners {
 		c := o.container()
 		if c == nil {
@@ -2085,6 +2087,11 @@ func (mv *move) copySecrets(ctx context.Context) error {
 		if ts := c.GetSpec().GetTailscale().GetAuthSecret(); ts != "" {
 			named = append(named, ts)
 		}
+		read := workloadSecretNames(c.GetSpec().GetSecrets(), c.GetSpec().GetEnv())
+		for _, n := range read {
+			used[n] = true
+		}
+		named = append(named, read...)
 		for _, n := range named {
 			if _, seen := users[n]; !seen {
 				names = append(names, n)
@@ -2101,6 +2108,9 @@ func (mv *move) copySecrets(ctx context.Context) error {
 		}
 		if err := b.authorize(mv.p, authz.Apply, b.target(resource.Key{Project: mv.to(), Name: n}, nil), "secret "+n+" in project "+mv.to()); err != nil {
 			return err
+		}
+		if used[n] && !s.authz.Allowed(mv.p, authz.SecretUse, authz.Target{Project: mv.to()}) {
+			return denied("%s may not have %s read secret %q in project %q: that needs %s there", mv.p, strings.Join(users[n], ", "), n, mv.to(), authz.SecretUse)
 		}
 	}
 	for _, n := range names {
