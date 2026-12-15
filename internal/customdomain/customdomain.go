@@ -7,6 +7,7 @@ package customdomain
 
 import (
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base32"
 	"fmt"
 	"slices"
@@ -108,6 +109,11 @@ type Domain struct {
 	// BehindCloudflare says its traffic comes through Cloudflare's proxy,
 	// which the front door trusts for the visitor's address.
 	BehindCloudflare bool
+	// OriginPull, if set, are the roots of the client certificate the
+	// domain's own Cloudflare zone presents (spec.origin_pull_ca): with
+	// BehindCloudflare, the visitor's address is believed only from a
+	// connection that presented one they issued.
+	OriginPull *x509.CertPool
 }
 
 // Allows reports whether d lets project's endpoints serve under it.

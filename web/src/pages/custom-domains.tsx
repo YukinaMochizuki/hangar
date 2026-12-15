@@ -12,7 +12,7 @@ import { ArrowUpRight, Cloud, FolderCog, Plus, RefreshCw, Trash2 } from "lucide-
 import { useState, type ReactNode } from "react";
 import { ConfirmDeleteDialog } from "@/components/delete-dialog";
 import { Dialog } from "@/components/dialog";
-import { FormEquivalent } from "@/components/form";
+import { FormEquivalent, FormField, Textarea } from "@/components/form";
 import { Choice } from "@/components/form-page";
 import { EditLabelsDialog } from "@/components/labels-dialog";
 import { ConditionsCard, EquivalentCard, LabelsField } from "@/components/object";
@@ -24,7 +24,7 @@ import { Topbar, useTenantName } from "@/components/shell";
 import { ErrorNotice, Skeleton } from "@/components/states";
 import { NoMatch, tbodyRow, Th, theadRow } from "@/components/table";
 import { Button, buttonVariants, Card, CardEmpty, CardHeader, CopyButton, Field, Led, StateText } from "@/components/ui";
-import { domainOf, domainPerms, domainState, proxyLabel, useCheckDomain, useCustomDomains, useDeleteDomain, useDomainCan, usesOf, useTenantEndpoints, type DomainUse } from "@/lib/custom-domains";
+import { domainOf, domainPerms, domainState, originPullProblem, proxyLabel, useCheckDomain, useCustomDomains, useDeleteDomain, useDomainCan, usesOf, useTenantEndpoints, type DomainUse } from "@/lib/custom-domains";
 import { errorMessage } from "@/lib/api";
 import { date } from "@/lib/machines";
 import { count, customDomainYaml, nameOf } from "@/lib/network";
@@ -325,10 +325,7 @@ function Loaded({ d, all, can }: { d: CustomDomain; all: CustomDomain[]; can: Ca
                   )
                 }
               />
-              <div className="px-4 py-3 text-[13px]">
-                <p className="font-medium">{proxyLabel(d)}</p>
-                <p className="mt-1 text-[12.5px] text-muted">{proxyNote}</p>
-              </div>
+              <ProxyFields d={d} host={uses.items.find((u) => u.serving)?.hostname ?? domainOf(d)} />
             </Card>
             <UsesCard uses={uses} />
             <ConditionsCard conditions={d.status?.conditions ?? []} />
@@ -669,9 +666,79 @@ function EditProjectsDialog({ d, uses, onClose }: { d: CustomDomain; uses: Uses;
   );
 }
 
-/** When Behind Cloudflare is wanted, and what goes wrong without it. */
+/**
+ * The Cloudflare proxy card's body: the domain's proxy and its origin pull
+ * certificate as values, the way the page's other cards show theirs, then
+ * one line naming both proxies and how to switch, and, with a certificate,
+ * the command that shows whether the zone presented it on its way to host.
+ */
+function ProxyFields({ d, host }: { d: CustomDomain; host: string }) {
+  // Expiry is shown by the day, so the time the card opened is close enough.
+  const [now] = useState(() => Date.now());
+  const behind = !!d.spec?.behindCloudflare;
+  const roots = d.status?.originPullRoots ?? [];
+  const command = `curl -sI https://${host} | grep -i hangar-origin-pull`;
+  const soon = now + 30 * 24 * 3600 * 1000;
+  return (
+    <>
+      <dl className="divide-y px-4">
+        <Field label="Proxy">{proxyLabel(d)}</Field>
+        <Field label="Origin pull">
+          {!behind ? (
+            <span className="text-muted">{d.spec?.originPullCa ? "Set; not used with DNS only" : "Not used with DNS only"}</span>
+          ) : roots.length === 0 && d.spec?.originPullCa ? (
+            <span className="text-muted">Set; Hangar has yet to read it</span>
+          ) : roots.length === 0 ? (
+            <>
+              None
+              <span className="mt-0.5 block text-[12px] text-muted">A request through any Cloudflare zone is taken as from the visitor it names.</span>
+            </>
+          ) : (
+            <ul className="space-y-1.5 break-normal">
+              {roots.map((r) => {
+                const until = date(r.notAfter);
+                const expired = !!until && until.getTime() < now;
+                const tone = expired ? "text-fail" : until && until.getTime() < soon ? "text-pending" : "text-muted";
+                return (
+                  <li key={r.sha256Fingerprint}>
+                    <span className="break-words font-mono text-[12.5px]">{r.subject}</span>
+                    <span className={`block text-[12px] ${tone}`}>
+                      {expired ? "Expired" : "Expires"} {until?.toISOString().slice(0, 10)}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="min-w-0 truncate font-mono text-[11.5px] text-subtle">SHA-256 {r.sha256Fingerprint}</span>
+                      <CopyButton text={r.sha256Fingerprint} className="shrink-0" />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Field>
+      </dl>
+      <div className="border-t px-4 py-2.5 text-[12px] text-muted">
+        <p>{proxyNote}</p>
+        {behind && roots.length > 0 && (
+          <>
+            <p className="mt-2">Whether your zone presented the certificate, in each answer through Cloudflare:</p>
+            <div className="mt-1 flex items-center gap-1 rounded-md bg-surface-2 px-2.5 py-1.5 text-foreground">
+              <span className="min-w-0 truncate font-mono text-[12px]">{command}</span>
+              <CopyButton text={command} className="ml-auto shrink-0" />
+            </div>
+            <p className="mt-1 text-subtle">
+              <span className="font-mono">verified</span>: it did. <span className="font-mono">unverified</span>: another certificate.{" "}
+              <span className="font-mono">none</span>: no certificate; Authenticated Origin Pulls is off for the zone.
+            </p>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** The two proxies, and how to switch between them. */
 const proxyNote =
-  "Only for records Cloudflare proxies (the orange cloud): without it, its visitors share one client's limits and the app sees Cloudflare's address.";
+  "Two settings: DNS only, the records point straight here (the grey cloud); or Behind Cloudflare, Cloudflare proxies them (the orange cloud) and each visitor gets their own limits. Edit proxy switches between them and sets the origin pull certificate.";
 
 /**
  * Edit proxy: DNS only, or Behind Cloudflare. It applies the domain as it
@@ -683,16 +750,29 @@ function EditProxyDialog({ d, onClose }: { d: CustomDomain; onClose: () => void 
   const [base, setBase] = useState(d);
   const before = !!base.spec?.behindCloudflare;
   const [behind, setBehind] = useState(before);
+  const pemBefore = base.spec?.originPullCa ?? "";
+  const [pem, setPem] = useState(pemBefore);
   const apply = useApplyObjectAt("customDomain");
   const reload = useReadObject("customDomain", "", nameOf(base));
   const stale = isStale(apply.error);
   const obj = clone(CustomDomainSchema, base);
-  if (obj.spec) obj.spec.behindCloudflare = behind;
+  // Only while its field shows: switched to DNS only, the certificate stays as it was.
+  const pemChanged = behind && pem.trim() !== pemBefore.trim();
+  if (obj.spec) {
+    obj.spec.behindCloudflare = behind;
+    if (pemChanged) obj.spec.originPullCa = pem.trim() ? pem.trim() + "\n" : "";
+  }
+  const change = [
+    ...(behind === before ? [] : [behind ? "Turns Behind Cloudflare on" : "Turns Behind Cloudflare off"]),
+    ...(!pemChanged ? [] : !pemBefore ? ["Sets the origin pull certificate"] : pem.trim() ? ["Changes the origin pull certificate"] : ["Removes the origin pull certificate"]),
+  ].join(" · ");
+  const problem = behind ? originPullProblem(pem) : undefined;
   const startAgain = () =>
     reload.mutate(undefined, {
       onSuccess: (fresh) => {
         setBase(fresh);
         setBehind(!!fresh.spec?.behindCloudflare);
+        setPem(fresh.spec?.originPullCa ?? "");
         apply.reset();
       },
     });
@@ -709,12 +789,34 @@ function EditProxyDialog({ d, onClose }: { d: CustomDomain; onClose: () => void 
         </Choice>
       </div>
       <p className="mt-3 text-[12.5px] text-muted">Keep the _acme-challenge record DNS only.</p>
-      <div className="mt-4 text-[12.5px] text-foreground">{behind === before ? "No change" : behind ? "Turns Behind Cloudflare on" : "Turns Behind Cloudflare off"}</div>
+      {behind && (
+        <FormField
+          className="mt-4"
+          label={
+            <span className="flex items-baseline gap-2">
+              <span className="font-medium">Origin pull certificate</span>
+              <span className="text-[11.5px] text-subtle">Optional</span>
+            </span>
+          }
+          hint="The certificate your zone presents with Authenticated Origin Pulls (zone-level or per-hostname), or the CA that issued it, in PEM; several to change it without a gap. Set, only requests from your zone are taken as from the visitor they name. Not Cloudflare's shared certificate, which every zone presents."
+        >
+          <Textarea
+            value={pem}
+            onChange={(e) => setPem(e.target.value)}
+            aria-label="Origin pull certificate"
+            rows={6}
+            placeholder="-----BEGIN CERTIFICATE-----"
+            spellCheck={false}
+            className="font-mono text-[12px]"
+          />
+        </FormField>
+      )}
+      <div className="mt-4 text-[12.5px] text-foreground">{change || "No change"}</div>
       <FormEquivalent yaml={customDomainYaml(obj)} cli={[`hangar apply -f ${nameOf(d)}.yaml`]} />
       {stale && <StaleNotice title={`${nameOf(base)} changed since this dialog opened.`} reloading={reload.isPending} error={reload.error} onReload={startAgain} />}
       <FormFooter
-        problems={[]}
-        blocked={behind === before || stale}
+        problems={problem ? [problem] : []}
+        blocked={!change || stale}
         error={stale ? null : apply.error}
         failed="Changing the proxy failed"
         pending={apply.isPending}

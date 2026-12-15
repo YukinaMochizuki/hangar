@@ -133,19 +133,54 @@ describe("a custom domain's page", () => {
     expect(await screen.findByText(/DNS only \(in Cloudflare, the grey cloud\), or proxied with Behind Cloudflare on\. The _acme-challenge record stays DNS only/)).toBeTruthy();
   });
 
-  it("shows the proxy as DNS only by default, and Behind Cloudflare once set, with when to turn it on", async () => {
+  it("shows the proxy as a value, DNS only by default and Behind Cloudflare once set, naming both and how to switch", async () => {
     show(<CustomDomainDetail name="example-org" />);
     await screen.findAllByText("Waiting for DNS");
-    expect(screen.getByText("DNS only")).toBeTruthy();
-    expect(screen.getByText(/Only for records Cloudflare proxies \(the orange cloud\)/)).toBeTruthy();
+    expect(screen.getByText("Proxy").nextElementSibling?.textContent).toBe("DNS only");
+    expect(screen.getByText("Origin pull").nextElementSibling?.textContent).toBe("Not used with DNS only");
+    expect(screen.getByText(/Two settings: DNS only, .* or Behind Cloudflare, .* Edit proxy switches between them/)).toBeTruthy();
     cleanup();
     const all = domains();
     all[1].spec!.behindCloudflare = true;
     show(<CustomDomainDetail name="example-org" />, { listCustomDomains: () => ({ items: all }) });
     expect(await screen.findByText("Behind Cloudflare")).toBeTruthy();
+    expect(screen.getByText("Origin pull").nextElementSibling?.textContent).toMatch(/^None/);
     // The YAML a person would apply carries it.
     fireEvent.click(screen.getByRole("tab", { name: "YAML" }));
     expect(document.body.textContent).toContain("behindCloudflare: true");
+  });
+
+  it("shows each origin pull certificate the status reads, and how to check the zone presents it", async () => {
+    const all = domains();
+    all[1].spec!.behindCloudflare = true;
+    all[1].spec!.originPullCa = "-----BEGIN CERTIFICATE-----\n";
+    all[1].status!.originPullRoots = [
+      { $typeName: "hangar.network.v1alpha1.CustomDomainOriginPullRoot", subject: "CN=example.org origin pull", sha256Fingerprint: "AA:BB", notAfter: { $typeName: "google.protobuf.Timestamp", seconds: 4102444800n, nanos: 0 } },
+    ];
+    show(<CustomDomainDetail name="example-org" />, { listCustomDomains: () => ({ items: all }) });
+    expect(await screen.findByText("CN=example.org origin pull")).toBeTruthy();
+    expect(screen.getByText("Expires 2100-01-01")).toBeTruthy();
+    expect(screen.getByText("SHA-256 AA:BB")).toBeTruthy();
+    // example.org is not verified, so nothing under it serves yet: the domain itself.
+    expect(screen.getByText("curl -sI https://example.org | grep -i hangar-origin-pull")).toBeTruthy();
+  });
+
+  it("sets the origin pull certificate in Edit proxy, and holds back a private key", async () => {
+    const api = show(<CustomDomainDetail name="example-org" />);
+    await screen.findAllByText("Waiting for DNS");
+    click("Edit proxy");
+    expect(screen.queryByLabelText("Origin pull certificate")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Behind Cloudflare" }));
+    type("Origin pull certificate", "-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----");
+    expect(screen.getByText(/It holds a private key/)).toBeTruthy();
+    expect(button("Apply").disabled).toBe(true);
+    const pem = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
+    type("Origin pull certificate", pem + "\n\n");
+    expect(screen.getByText("Turns Behind Cloudflare on · Sets the origin pull certificate")).toBeTruthy();
+    click("Apply");
+    await waitFor(() => expect(writes(api).map((w) => w.method)).toEqual(["ApplyCustomDomain"]));
+    const sent = (writes(api)[0].request as ApplyCustomDomainRequest).customDomain!;
+    expect(sent.spec).toMatchObject({ behindCloudflare: true, originPullCa: pem + "\n", projects: ["shop"] });
   });
 
   it("offers no change to someone whose roles hold no write at the tenant", async () => {

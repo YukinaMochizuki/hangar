@@ -2,6 +2,7 @@ package edge_test
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"net/http"
@@ -52,9 +53,16 @@ func (w *world) customDomain(labels map[string]string) {
 // applyDomain is customDomain, behind Cloudflare or not.
 func (w *world) applyDomain(labels map[string]string, behindCloudflare bool) {
 	w.t.Helper()
+	w.applyDomainSpec(labels, &networkv1alpha1.CustomDomainSpec{BehindCloudflare: behindCloudflare})
+}
+
+// applyDomainSpec is customDomain with spec, its tenant and domain filled in.
+func (w *world) applyDomainSpec(labels map[string]string, spec *networkv1alpha1.CustomDomainSpec) {
+	w.t.Helper()
+	spec.Tenant, spec.Domain = apiservertest.Tenant, tenantDomain
 	if _, err := w.root.Apply(context.Background(), registry.CustomDomain, &networkv1alpha1.CustomDomain{
 		Metadata: &metav1.ObjectMeta{Name: "example", Labels: labels},
-		Spec:     &networkv1alpha1.CustomDomainSpec{Tenant: apiservertest.Tenant, Domain: tenantDomain, BehindCloudflare: behindCloudflare},
+		Spec:     spec,
 	}); err != nil {
 		w.t.Fatal(err)
 	}
@@ -152,24 +160,67 @@ func TestACustomHostnameIsBehindCloudflareAsItsDomainSays(t *testing.T) {
 	testutil.Eventually(w.t, "the custom hostname served", func() (bool, string) {
 		return w.edge.ServesCustomHost(customHost), "not yet"
 	})
-	if w.edge.BehindCloudflare(customHost) {
+	behind := func(h string) bool {
+		_, ok := w.edge.BehindCloudflare(h)
+		return ok
+	}
+	if behind(customHost) {
 		t.Error("behind Cloudflare by default")
 	}
 
 	labels := map[string]string{"checked": "again"}
 	w.applyDomain(labels, true)
 	testutil.Eventually(w.t, "the hostname behind Cloudflare", func() (bool, string) {
-		return w.edge.BehindCloudflare(strings.ToUpper(customHost) + "."), "not yet"
+		return behind(strings.ToUpper(customHost) + "."), "not yet"
 	})
 	for _, h := range []string{"other." + tenantDomain, host} {
-		if w.edge.BehindCloudflare(h) {
+		if behind(h) {
 			t.Errorf("%s, which the domain does not serve, is behind Cloudflare", h)
 		}
 	}
 
 	w.applyDomain(labels, false)
 	testutil.Eventually(w.t, "the hostname no longer behind Cloudflare", func() (bool, string) {
-		return !w.edge.BehindCloudflare(customHost), "still"
+		return !behind(customHost), "still"
+	})
+}
+
+// TestOriginPullRootsFollowTheDomain: a verified domain behind Cloudflare
+// that names the roots of its zone's client certificate has them asked for
+// in a handshake for itself or a name one label below it, and checked for
+// a hostname it serves; behind Cloudflare no more, nothing is asked for.
+func TestOriginPullRootsFollowTheDomain(t *testing.T) {
+	w, dns := customWorld(t)
+	w.publicAt(customHost)
+	w.verify(dns)
+	ca := testutil.NewCA(t, "example origin pull")
+	cert := ca.Client(t, "zone")
+	verifies := func(pool *x509.CertPool) bool {
+		if pool == nil {
+			return false
+		}
+		_, err := cert.Leaf.Verify(x509.VerifyOptions{Roots: pool, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}})
+		return err == nil
+	}
+	w.applyDomainSpec(map[string]string{"aop": "on"}, &networkv1alpha1.CustomDomainSpec{BehindCloudflare: true, OriginPullCa: ca.PEM()})
+	testutil.Eventually(w.t, "the hostname's roots", func() (bool, string) {
+		pool, ok := w.edge.BehindCloudflare(customHost)
+		return ok && verifies(pool), "not yet"
+	})
+	for _, name := range []string{tenantDomain, customHost, "other." + tenantDomain} {
+		if !verifies(w.edge.OriginPullFor(name)) {
+			t.Errorf("a handshake for %s asks for no certificate the roots issued", name)
+		}
+	}
+	for _, name := range []string{"a.b." + tenantDomain, host, ""} {
+		if w.edge.OriginPullFor(name) != nil {
+			t.Errorf("a handshake for %q asks for a certificate", name)
+		}
+	}
+
+	w.applyDomainSpec(map[string]string{"aop": "off"}, &networkv1alpha1.CustomDomainSpec{OriginPullCa: ca.PEM()})
+	testutil.Eventually(w.t, "no roots asked for", func() (bool, string) {
+		return w.edge.OriginPullFor(customHost) == nil, "still"
 	})
 }
 

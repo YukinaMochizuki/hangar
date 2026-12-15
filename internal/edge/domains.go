@@ -2,6 +2,7 @@ package edge
 
 import (
 	"context"
+	"crypto/x509"
 	"maps"
 	"slices"
 	"time"
@@ -100,9 +101,30 @@ func decodeDomain(o store.Object) (liveDomain, bool) {
 		uid: d.GetMetadata().GetUid(),
 		view: customdomain.Domain{Name: d.GetMetadata().GetName(), Domain: Hostname(spec.GetDomain()), Tenant: spec.GetTenant(),
 			Projects: slices.Clone(spec.GetProjects()), Verified: verified && d.GetStatus().GetChallengeTarget() != "",
-			BehindCloudflare: spec.GetBehindCloudflare()},
+			BehindCloudflare: spec.GetBehindCloudflare(), OriginPull: originPullPool(spec.GetOriginPullCa())},
 		challenge: d.GetStatus().GetChallengeTarget(),
 	}, true
+}
+
+// originPullPool is the pool of a CustomDomain's spec.origin_pull_ca; nil
+// when it has none, and an empty pool, which verifies no certificate, when
+// it holds what the apiserver would no longer admit.
+func originPullPool(s string) *x509.CertPool {
+	certs, err := customdomain.ParseOriginPullCA(s)
+	if err == nil && len(certs) == 0 {
+		return nil
+	}
+	pool := x509.NewCertPool()
+	if err != nil {
+		return pool
+	}
+	for _, c := range certs {
+		if customdomain.IsCloudflareShared(c) {
+			return x509.NewCertPool()
+		}
+		pool.AddCert(c)
+	}
+	return pool
 }
 
 // setDomains makes the domains exactly those of byUID, ends the requests

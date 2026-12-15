@@ -373,7 +373,8 @@ func frontDoor(ctx context.Context, f flags, log *slog.Logger, socks *sdsocket.S
 			return (&net.Dialer{}).DialContext(ctx, "unix", f.publicSocket)
 		},
 		Endpoints: endpoints, CustomHost: endpoints.ServesCustomHost, BehindCloudflare: endpoints.BehindCloudflare,
-		ConsoleDir: f.consoleDir, Limits: limits, Log: log,
+		OriginPullFor: endpoints.OriginPullFor,
+		ConsoleDir:    f.consoleDir, Limits: limits, Log: log,
 	})
 	if err != nil {
 		return nil, nil, err

@@ -1,7 +1,8 @@
 # The front door: hangar-edge on :443, with certificates of its own
 
 Status: accepted, 2026-10; Cloudflare's proxy for a custom domain behind
-it, 2026-12.
+it, and Authenticated Origin Pulls with the domain owner's own
+certificate, 2026-12.
 
 ## Context
 
@@ -163,12 +164,44 @@ stand in front of the internet with nothing else in front of it.
     connection comes from one of Cloudflare's addresses, the Host is a
     custom hostname an endpoint serves under a verified domain with
     `behind_cloudflare` set (never `api.`, `console.` or the endpoint
-    domain's names), and the header is one address. Then that address is
-    the request's client before the request limits: they count the
-    visitor, and the endpoint's `X-Forwarded-For` carries it. Any other
+    domain's names), the domain's own client certificate was presented
+    when it names one (below), and the header is one address. Then that
+    address is the request's client before the request limits: they count
+    the visitor, and the endpoint's `X-Forwarded-For` carries it. Any other
     request is the connection's, and the header is dropped.
-  - **What remains.** The trust is in Cloudflare, not in the domain's
-    owner: any Cloudflare customer can have Cloudflare send requests to
+  - **The owner's own zone, with Authenticated Origin Pulls.** A domain
+    behind Cloudflare may name the roots of the client certificate its
+    own Cloudflare zone presents (`spec.origin_pull_ca`, PEM; the CA that
+    issued the certificate uploaded to the zone for zone-level or
+    per-hostname AOP). A handshake whose server name a verified domain
+    behind Cloudflare with roots serves (`Edge.OriginPullFor`) asks for a
+    client certificate, naming those roots in its CertificateRequest so a
+    browser connecting directly is not prompted to pick one; every other
+    handshake asks for none. Such a handshake resumes only a session that
+    presented a certificate (a mark in the ticket it sealed): a session
+    without one, made before the domain named roots or not, is never
+    resumed into it, so the next connection is asked. The handshake never
+    verifies it and never fails for it: each request verifies the
+    connection's certificate,
+    for client authentication, against the roots of the domain its Host is
+    under, as they are then (`originPull` in
+    `internal/edge/front/front.go`). Per request, because one connection
+    carries the requests of any custom hostname whatever its server name,
+    and so a changed or removed root counts on connections already open.
+    Verified, `Cf-Connecting-Ip` is believed as above; with no
+    certificate, or one the roots did not issue, the request is still
+    served, as from Cloudflare's address. Every answer to such a request
+    through Cloudflare carries `Hangar-Origin-Pull: verified`,
+    `unverified` or `none`, set over whatever the endpoint sent, which is
+    how the owner checks the zone's setup (the console's Cloudflare proxy
+    card shows the command); no other answer carries it. The apiserver
+    refuses Cloudflare's shared AOP certificate, which any zone may
+    present, one it issued, and any root that chains to the host's public
+    roots (`customdomain.CheckOriginPullCA`); the edge treats a stored
+    value it could not take as roots that verify nothing.
+  - **What remains.** For a domain behind Cloudflare that names no
+    roots, the trust is in Cloudflare, not in the domain's owner: any
+    Cloudflare customer can have Cloudflare send requests to
     the host with a hostname behind Cloudflare as their Host (a zone
     whose origin is the host, a Worker's fetch), and the door takes the
     `Cf-Connecting-Ip` Cloudflare sends with them. Cloudflare sets that
@@ -177,9 +210,12 @@ stand in front of the internet with nothing else in front of it.
     requests to that hostname over made-up visitors, past the request
     limits, or name a real visitor and spend that visitor's request
     budget at the hostname. Connections stay within Cloudflare's own
-    caps either way. Binding the trust to the domain owner's own zone,
-    with Authenticated Origin Pulls and the zone's own certificate,
-    closes it; it is not done.
+    caps either way. Naming the roots of the zone's own certificate,
+    above, binds the trust to the owner's zone and closes this for the
+    domain; naming them is the owner's choice, so it stays open for a
+    domain that names none. With roots, what the owner's zone sends
+    without its certificate (Cloudflare presents none for a Durable
+    Object's requests) is served as from Cloudflare's address.
 - **Limits** (`internal/edge/front/limits.go`; each is a flag of
   hangar-edge). A client is an IPv4 address or an IPv6 /64, but in the
   host's own /64 (`--own-prefix`): every machine on the host has an

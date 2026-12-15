@@ -10,6 +10,7 @@ import (
 	v1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -133,8 +134,23 @@ type CustomDomainSpec struct {
 	// its own (5xx). Cloudflare's addresses have higher connection limits
 	// whether or not this is set. The _acme-challenge record stays DNS only.
 	BehindCloudflare bool `protobuf:"varint,4,opt,name=behind_cloudflare,json=behindCloudflare,proto3" json:"behind_cloudflare,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The roots, in PEM, of the client certificate the domain's own Cloudflare
+	// zone presents with Authenticated Origin Pulls: the certificate uploaded
+	// to the zone (zone-level or per-hostname AOP), or the CA that issued it.
+	// At most 8 certificates and 32 KiB. Set with behind_cloudflare, the
+	// visitor CF-Connecting-IP names is believed only on a connection whose
+	// client certificate is issued by one of these, so no other Cloudflare
+	// customer can send requests to the domain's hostnames as from visitors of
+	// its choosing; any other request is still served, as from Cloudflare's
+	// address. Cloudflare's shared AOP certificate, which every zone may
+	// present, and a publicly trusted CA are refused. Each answer to a
+	// request that came through Cloudflare to a hostname under the domain then
+	// says what the connection presented in its Hangar-Origin-Pull header:
+	// verified, unverified (a certificate not issued by these) or none.
+	// Without behind_cloudflare it has no effect.
+	OriginPullCa  string `protobuf:"bytes,5,opt,name=origin_pull_ca,json=originPullCa,proto3" json:"origin_pull_ca,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CustomDomainSpec) Reset() {
@@ -195,6 +211,13 @@ func (x *CustomDomainSpec) GetBehindCloudflare() bool {
 	return false
 }
 
+func (x *CustomDomainSpec) GetOriginPullCa() string {
+	if x != nil {
+		return x.OriginPullCa
+	}
+	return ""
+}
+
 // CustomDomainStatus is what the tenant must put in the domain's DNS, and
 // whether it has.
 type CustomDomainStatus struct {
@@ -209,9 +232,11 @@ type CustomDomainStatus struct {
 	ChallengeTarget string `protobuf:"bytes,3,opt,name=challenge_target,json=challengeTarget,proto3" json:"challenge_target,omitempty"`
 	// The records the domain's DNS needs: the challenge's, and those that
 	// bring an endpoint's traffic to Hangar.
-	Records       []*CustomDomainRecord `protobuf:"bytes,4,rep,name=records,proto3" json:"records,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Records []*CustomDomainRecord `protobuf:"bytes,4,rep,name=records,proto3" json:"records,omitempty"`
+	// The certificates spec.origin_pull_ca holds, as Hangar reads them.
+	OriginPullRoots []*CustomDomainOriginPullRoot `protobuf:"bytes,5,rep,name=origin_pull_roots,json=originPullRoots,proto3" json:"origin_pull_roots,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CustomDomainStatus) Reset() {
@@ -272,6 +297,80 @@ func (x *CustomDomainStatus) GetRecords() []*CustomDomainRecord {
 	return nil
 }
 
+func (x *CustomDomainStatus) GetOriginPullRoots() []*CustomDomainOriginPullRoot {
+	if x != nil {
+		return x.OriginPullRoots
+	}
+	return nil
+}
+
+// CustomDomainOriginPullRoot is one certificate of a CustomDomain's
+// spec.origin_pull_ca.
+type CustomDomainOriginPullRoot struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The certificate's subject, such as "CN=example.com origin pull".
+	Subject string `protobuf:"bytes,1,opt,name=subject,proto3" json:"subject,omitempty"`
+	// The SHA-256 of the certificate, in hex, as openssl x509 -fingerprint
+	// -sha256 prints it.
+	Sha256Fingerprint string `protobuf:"bytes,2,opt,name=sha256_fingerprint,json=sha256Fingerprint,proto3" json:"sha256_fingerprint,omitempty"`
+	// When the certificate expires; Cloudflare's client certificate verifies
+	// against it only until then.
+	NotAfter      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=not_after,json=notAfter,proto3" json:"not_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomDomainOriginPullRoot) Reset() {
+	*x = CustomDomainOriginPullRoot{}
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomDomainOriginPullRoot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomDomainOriginPullRoot) ProtoMessage() {}
+
+func (x *CustomDomainOriginPullRoot) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomDomainOriginPullRoot.ProtoReflect.Descriptor instead.
+func (*CustomDomainOriginPullRoot) Descriptor() ([]byte, []int) {
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CustomDomainOriginPullRoot) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *CustomDomainOriginPullRoot) GetSha256Fingerprint() string {
+	if x != nil {
+		return x.Sha256Fingerprint
+	}
+	return ""
+}
+
+func (x *CustomDomainOriginPullRoot) GetNotAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NotAfter
+	}
+	return nil
+}
+
 // CustomDomainRecord is one DNS record a CustomDomain needs.
 type CustomDomainRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -290,7 +389,7 @@ type CustomDomainRecord struct {
 
 func (x *CustomDomainRecord) Reset() {
 	*x = CustomDomainRecord{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[3]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -302,7 +401,7 @@ func (x *CustomDomainRecord) String() string {
 func (*CustomDomainRecord) ProtoMessage() {}
 
 func (x *CustomDomainRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[3]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -315,7 +414,7 @@ func (x *CustomDomainRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CustomDomainRecord.ProtoReflect.Descriptor instead.
 func (*CustomDomainRecord) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{3}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CustomDomainRecord) GetName() string {
@@ -355,7 +454,7 @@ type GetCustomDomainRequest struct {
 
 func (x *GetCustomDomainRequest) Reset() {
 	*x = GetCustomDomainRequest{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[4]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -367,7 +466,7 @@ func (x *GetCustomDomainRequest) String() string {
 func (*GetCustomDomainRequest) ProtoMessage() {}
 
 func (x *GetCustomDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[4]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -380,7 +479,7 @@ func (x *GetCustomDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCustomDomainRequest.ProtoReflect.Descriptor instead.
 func (*GetCustomDomainRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{4}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetCustomDomainRequest) GetName() string {
@@ -399,7 +498,7 @@ type GetCustomDomainResponse struct {
 
 func (x *GetCustomDomainResponse) Reset() {
 	*x = GetCustomDomainResponse{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[5]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +510,7 @@ func (x *GetCustomDomainResponse) String() string {
 func (*GetCustomDomainResponse) ProtoMessage() {}
 
 func (x *GetCustomDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[5]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +523,7 @@ func (x *GetCustomDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCustomDomainResponse.ProtoReflect.Descriptor instead.
 func (*GetCustomDomainResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{5}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetCustomDomainResponse) GetCustomDomain() *CustomDomain {
@@ -445,7 +544,7 @@ type ListCustomDomainsRequest struct {
 
 func (x *ListCustomDomainsRequest) Reset() {
 	*x = ListCustomDomainsRequest{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[6]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -457,7 +556,7 @@ func (x *ListCustomDomainsRequest) String() string {
 func (*ListCustomDomainsRequest) ProtoMessage() {}
 
 func (x *ListCustomDomainsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[6]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -470,7 +569,7 @@ func (x *ListCustomDomainsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCustomDomainsRequest.ProtoReflect.Descriptor instead.
 func (*ListCustomDomainsRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{6}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListCustomDomainsRequest) GetLabelSelector() string {
@@ -505,7 +604,7 @@ type ListCustomDomainsResponse struct {
 
 func (x *ListCustomDomainsResponse) Reset() {
 	*x = ListCustomDomainsResponse{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[7]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +616,7 @@ func (x *ListCustomDomainsResponse) String() string {
 func (*ListCustomDomainsResponse) ProtoMessage() {}
 
 func (x *ListCustomDomainsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[7]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +629,7 @@ func (x *ListCustomDomainsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCustomDomainsResponse.ProtoReflect.Descriptor instead.
 func (*ListCustomDomainsResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{7}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListCustomDomainsResponse) GetItems() []*CustomDomain {
@@ -564,7 +663,7 @@ type WatchCustomDomainsRequest struct {
 
 func (x *WatchCustomDomainsRequest) Reset() {
 	*x = WatchCustomDomainsRequest{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[8]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +675,7 @@ func (x *WatchCustomDomainsRequest) String() string {
 func (*WatchCustomDomainsRequest) ProtoMessage() {}
 
 func (x *WatchCustomDomainsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[8]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +688,7 @@ func (x *WatchCustomDomainsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchCustomDomainsRequest.ProtoReflect.Descriptor instead.
 func (*WatchCustomDomainsRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{8}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WatchCustomDomainsRequest) GetLabelSelector() string {
@@ -617,7 +716,7 @@ type WatchCustomDomainsResponse struct {
 
 func (x *WatchCustomDomainsResponse) Reset() {
 	*x = WatchCustomDomainsResponse{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[9]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -629,7 +728,7 @@ func (x *WatchCustomDomainsResponse) String() string {
 func (*WatchCustomDomainsResponse) ProtoMessage() {}
 
 func (x *WatchCustomDomainsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[9]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +741,7 @@ func (x *WatchCustomDomainsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchCustomDomainsResponse.ProtoReflect.Descriptor instead.
 func (*WatchCustomDomainsResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{9}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WatchCustomDomainsResponse) GetType() v1.EventType {
@@ -677,7 +776,7 @@ type ApplyCustomDomainRequest struct {
 
 func (x *ApplyCustomDomainRequest) Reset() {
 	*x = ApplyCustomDomainRequest{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[10]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -689,7 +788,7 @@ func (x *ApplyCustomDomainRequest) String() string {
 func (*ApplyCustomDomainRequest) ProtoMessage() {}
 
 func (x *ApplyCustomDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[10]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -702,7 +801,7 @@ func (x *ApplyCustomDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyCustomDomainRequest.ProtoReflect.Descriptor instead.
 func (*ApplyCustomDomainRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{10}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ApplyCustomDomainRequest) GetCustomDomain() *CustomDomain {
@@ -730,7 +829,7 @@ type ApplyCustomDomainResponse struct {
 
 func (x *ApplyCustomDomainResponse) Reset() {
 	*x = ApplyCustomDomainResponse{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[11]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -742,7 +841,7 @@ func (x *ApplyCustomDomainResponse) String() string {
 func (*ApplyCustomDomainResponse) ProtoMessage() {}
 
 func (x *ApplyCustomDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[11]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -755,7 +854,7 @@ func (x *ApplyCustomDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyCustomDomainResponse.ProtoReflect.Descriptor instead.
 func (*ApplyCustomDomainResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{11}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ApplyCustomDomainResponse) GetCustomDomain() *CustomDomain {
@@ -789,7 +888,7 @@ type DeleteCustomDomainRequest struct {
 
 func (x *DeleteCustomDomainRequest) Reset() {
 	*x = DeleteCustomDomainRequest{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[12]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +900,7 @@ func (x *DeleteCustomDomainRequest) String() string {
 func (*DeleteCustomDomainRequest) ProtoMessage() {}
 
 func (x *DeleteCustomDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[12]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +913,7 @@ func (x *DeleteCustomDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCustomDomainRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCustomDomainRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{12}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeleteCustomDomainRequest) GetName() string {
@@ -840,7 +939,7 @@ type DeleteCustomDomainResponse struct {
 
 func (x *DeleteCustomDomainResponse) Reset() {
 	*x = DeleteCustomDomainResponse{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[13]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +951,7 @@ func (x *DeleteCustomDomainResponse) String() string {
 func (*DeleteCustomDomainResponse) ProtoMessage() {}
 
 func (x *DeleteCustomDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[13]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +964,7 @@ func (x *DeleteCustomDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCustomDomainResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCustomDomainResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{13}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteCustomDomainResponse) GetCustomDomain() *CustomDomain {
@@ -886,7 +985,7 @@ type UpdateCustomDomainStatusRequest struct {
 
 func (x *UpdateCustomDomainStatusRequest) Reset() {
 	*x = UpdateCustomDomainStatusRequest{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[14]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -898,7 +997,7 @@ func (x *UpdateCustomDomainStatusRequest) String() string {
 func (*UpdateCustomDomainStatusRequest) ProtoMessage() {}
 
 func (x *UpdateCustomDomainStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[14]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -911,7 +1010,7 @@ func (x *UpdateCustomDomainStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCustomDomainStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCustomDomainStatusRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{14}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateCustomDomainStatusRequest) GetName() string {
@@ -944,7 +1043,7 @@ type UpdateCustomDomainStatusResponse struct {
 
 func (x *UpdateCustomDomainStatusResponse) Reset() {
 	*x = UpdateCustomDomainStatusResponse{}
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[15]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1055,7 @@ func (x *UpdateCustomDomainStatusResponse) String() string {
 func (*UpdateCustomDomainStatusResponse) ProtoMessage() {}
 
 func (x *UpdateCustomDomainStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[15]
+	mi := &file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1068,7 @@ func (x *UpdateCustomDomainStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCustomDomainStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCustomDomainStatusResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{15}
+	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateCustomDomainStatusResponse) GetCustomDomain() *CustomDomain {
@@ -983,7 +1082,7 @@ var File_hangar_network_v1alpha1_custom_domain_proto protoreflect.FileDescriptor
 
 const file_hangar_network_v1alpha1_custom_domain_proto_rawDesc = "" +
 	"\n" +
-	"+hangar/network/v1alpha1/custom_domain.proto\x12\x17hangar.network.v1alpha1\x1a\x19hangar/meta/v1/meta.proto\x1a\x1changar/meta/v1/options.proto\"\xaa\x02\n" +
+	"+hangar/network/v1alpha1/custom_domain.proto\x12\x17hangar.network.v1alpha1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19hangar/meta/v1/meta.proto\x1a\x1changar/meta/v1/options.proto\"\xaa\x02\n" +
 	"\fCustomDomain\x12\x1f\n" +
 	"\vapi_version\x18\x01 \x01(\tR\n" +
 	"apiVersion\x12\x12\n" +
@@ -991,19 +1090,25 @@ const file_hangar_network_v1alpha1_custom_domain_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1a.hangar.meta.v1.ObjectMetaR\bmetadata\x12=\n" +
 	"\x04spec\x18\x04 \x01(\v2).hangar.network.v1alpha1.CustomDomainSpecR\x04spec\x12C\n" +
 	"\x06status\x18\x05 \x01(\v2+.hangar.network.v1alpha1.CustomDomainStatusR\x06status:)\x8a\xb5\x18%\n" +
-	"\fCustomDomain\x12\rcustomdomains\x1a\x04cdom \x02\"\x9b\x01\n" +
+	"\fCustomDomain\x12\rcustomdomains\x1a\x04cdom \x02\"\xc1\x01\n" +
 	"\x10CustomDomainSpec\x12\x1e\n" +
 	"\x06tenant\x18\x01 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\x06tenant\x12\x1e\n" +
 	"\x06domain\x18\x02 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\x06domain\x12\x1a\n" +
 	"\bprojects\x18\x03 \x03(\tR\bprojects\x12+\n" +
-	"\x11behind_cloudflare\x18\x04 \x01(\bR\x10behindCloudflare\"\xf2\x01\n" +
+	"\x11behind_cloudflare\x18\x04 \x01(\bR\x10behindCloudflare\x12$\n" +
+	"\x0eorigin_pull_ca\x18\x05 \x01(\tR\foriginPullCa\"\xd3\x02\n" +
 	"\x12CustomDomainStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
 	"\n" +
 	"conditions\x18\x02 \x03(\v2\x19.hangar.meta.v1.ConditionR\n" +
 	"conditions\x12)\n" +
 	"\x10challenge_target\x18\x03 \x01(\tR\x0fchallengeTarget\x12E\n" +
-	"\arecords\x18\x04 \x03(\v2+.hangar.network.v1alpha1.CustomDomainRecordR\arecords\"l\n" +
+	"\arecords\x18\x04 \x03(\v2+.hangar.network.v1alpha1.CustomDomainRecordR\arecords\x12_\n" +
+	"\x11origin_pull_roots\x18\x05 \x03(\v23.hangar.network.v1alpha1.CustomDomainOriginPullRootR\x0foriginPullRoots\"\x9e\x01\n" +
+	"\x1aCustomDomainOriginPullRoot\x12\x18\n" +
+	"\asubject\x18\x01 \x01(\tR\asubject\x12-\n" +
+	"\x12sha256_fingerprint\x18\x02 \x01(\tR\x11sha256Fingerprint\x127\n" +
+	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"l\n" +
 	"\x12CustomDomainRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
@@ -1071,60 +1176,64 @@ func file_hangar_network_v1alpha1_custom_domain_proto_rawDescGZIP() []byte {
 	return file_hangar_network_v1alpha1_custom_domain_proto_rawDescData
 }
 
-var file_hangar_network_v1alpha1_custom_domain_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_hangar_network_v1alpha1_custom_domain_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_hangar_network_v1alpha1_custom_domain_proto_goTypes = []any{
 	(*CustomDomain)(nil),                     // 0: hangar.network.v1alpha1.CustomDomain
 	(*CustomDomainSpec)(nil),                 // 1: hangar.network.v1alpha1.CustomDomainSpec
 	(*CustomDomainStatus)(nil),               // 2: hangar.network.v1alpha1.CustomDomainStatus
-	(*CustomDomainRecord)(nil),               // 3: hangar.network.v1alpha1.CustomDomainRecord
-	(*GetCustomDomainRequest)(nil),           // 4: hangar.network.v1alpha1.GetCustomDomainRequest
-	(*GetCustomDomainResponse)(nil),          // 5: hangar.network.v1alpha1.GetCustomDomainResponse
-	(*ListCustomDomainsRequest)(nil),         // 6: hangar.network.v1alpha1.ListCustomDomainsRequest
-	(*ListCustomDomainsResponse)(nil),        // 7: hangar.network.v1alpha1.ListCustomDomainsResponse
-	(*WatchCustomDomainsRequest)(nil),        // 8: hangar.network.v1alpha1.WatchCustomDomainsRequest
-	(*WatchCustomDomainsResponse)(nil),       // 9: hangar.network.v1alpha1.WatchCustomDomainsResponse
-	(*ApplyCustomDomainRequest)(nil),         // 10: hangar.network.v1alpha1.ApplyCustomDomainRequest
-	(*ApplyCustomDomainResponse)(nil),        // 11: hangar.network.v1alpha1.ApplyCustomDomainResponse
-	(*DeleteCustomDomainRequest)(nil),        // 12: hangar.network.v1alpha1.DeleteCustomDomainRequest
-	(*DeleteCustomDomainResponse)(nil),       // 13: hangar.network.v1alpha1.DeleteCustomDomainResponse
-	(*UpdateCustomDomainStatusRequest)(nil),  // 14: hangar.network.v1alpha1.UpdateCustomDomainStatusRequest
-	(*UpdateCustomDomainStatusResponse)(nil), // 15: hangar.network.v1alpha1.UpdateCustomDomainStatusResponse
-	(*v1.ObjectMeta)(nil),                    // 16: hangar.meta.v1.ObjectMeta
-	(*v1.Condition)(nil),                     // 17: hangar.meta.v1.Condition
-	(v1.EventType)(0),                        // 18: hangar.meta.v1.EventType
+	(*CustomDomainOriginPullRoot)(nil),       // 3: hangar.network.v1alpha1.CustomDomainOriginPullRoot
+	(*CustomDomainRecord)(nil),               // 4: hangar.network.v1alpha1.CustomDomainRecord
+	(*GetCustomDomainRequest)(nil),           // 5: hangar.network.v1alpha1.GetCustomDomainRequest
+	(*GetCustomDomainResponse)(nil),          // 6: hangar.network.v1alpha1.GetCustomDomainResponse
+	(*ListCustomDomainsRequest)(nil),         // 7: hangar.network.v1alpha1.ListCustomDomainsRequest
+	(*ListCustomDomainsResponse)(nil),        // 8: hangar.network.v1alpha1.ListCustomDomainsResponse
+	(*WatchCustomDomainsRequest)(nil),        // 9: hangar.network.v1alpha1.WatchCustomDomainsRequest
+	(*WatchCustomDomainsResponse)(nil),       // 10: hangar.network.v1alpha1.WatchCustomDomainsResponse
+	(*ApplyCustomDomainRequest)(nil),         // 11: hangar.network.v1alpha1.ApplyCustomDomainRequest
+	(*ApplyCustomDomainResponse)(nil),        // 12: hangar.network.v1alpha1.ApplyCustomDomainResponse
+	(*DeleteCustomDomainRequest)(nil),        // 13: hangar.network.v1alpha1.DeleteCustomDomainRequest
+	(*DeleteCustomDomainResponse)(nil),       // 14: hangar.network.v1alpha1.DeleteCustomDomainResponse
+	(*UpdateCustomDomainStatusRequest)(nil),  // 15: hangar.network.v1alpha1.UpdateCustomDomainStatusRequest
+	(*UpdateCustomDomainStatusResponse)(nil), // 16: hangar.network.v1alpha1.UpdateCustomDomainStatusResponse
+	(*v1.ObjectMeta)(nil),                    // 17: hangar.meta.v1.ObjectMeta
+	(*v1.Condition)(nil),                     // 18: hangar.meta.v1.Condition
+	(*timestamppb.Timestamp)(nil),            // 19: google.protobuf.Timestamp
+	(v1.EventType)(0),                        // 20: hangar.meta.v1.EventType
 }
 var file_hangar_network_v1alpha1_custom_domain_proto_depIdxs = []int32{
-	16, // 0: hangar.network.v1alpha1.CustomDomain.metadata:type_name -> hangar.meta.v1.ObjectMeta
+	17, // 0: hangar.network.v1alpha1.CustomDomain.metadata:type_name -> hangar.meta.v1.ObjectMeta
 	1,  // 1: hangar.network.v1alpha1.CustomDomain.spec:type_name -> hangar.network.v1alpha1.CustomDomainSpec
 	2,  // 2: hangar.network.v1alpha1.CustomDomain.status:type_name -> hangar.network.v1alpha1.CustomDomainStatus
-	17, // 3: hangar.network.v1alpha1.CustomDomainStatus.conditions:type_name -> hangar.meta.v1.Condition
-	3,  // 4: hangar.network.v1alpha1.CustomDomainStatus.records:type_name -> hangar.network.v1alpha1.CustomDomainRecord
-	0,  // 5: hangar.network.v1alpha1.GetCustomDomainResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
-	0,  // 6: hangar.network.v1alpha1.ListCustomDomainsResponse.items:type_name -> hangar.network.v1alpha1.CustomDomain
-	18, // 7: hangar.network.v1alpha1.WatchCustomDomainsResponse.type:type_name -> hangar.meta.v1.EventType
-	0,  // 8: hangar.network.v1alpha1.WatchCustomDomainsResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
-	0,  // 9: hangar.network.v1alpha1.ApplyCustomDomainRequest.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
-	0,  // 10: hangar.network.v1alpha1.ApplyCustomDomainResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
-	0,  // 11: hangar.network.v1alpha1.DeleteCustomDomainResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
-	2,  // 12: hangar.network.v1alpha1.UpdateCustomDomainStatusRequest.status:type_name -> hangar.network.v1alpha1.CustomDomainStatus
-	0,  // 13: hangar.network.v1alpha1.UpdateCustomDomainStatusResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
-	4,  // 14: hangar.network.v1alpha1.CustomDomainService.GetCustomDomain:input_type -> hangar.network.v1alpha1.GetCustomDomainRequest
-	6,  // 15: hangar.network.v1alpha1.CustomDomainService.ListCustomDomains:input_type -> hangar.network.v1alpha1.ListCustomDomainsRequest
-	8,  // 16: hangar.network.v1alpha1.CustomDomainService.WatchCustomDomains:input_type -> hangar.network.v1alpha1.WatchCustomDomainsRequest
-	10, // 17: hangar.network.v1alpha1.CustomDomainService.ApplyCustomDomain:input_type -> hangar.network.v1alpha1.ApplyCustomDomainRequest
-	12, // 18: hangar.network.v1alpha1.CustomDomainService.DeleteCustomDomain:input_type -> hangar.network.v1alpha1.DeleteCustomDomainRequest
-	14, // 19: hangar.network.v1alpha1.CustomDomainService.UpdateCustomDomainStatus:input_type -> hangar.network.v1alpha1.UpdateCustomDomainStatusRequest
-	5,  // 20: hangar.network.v1alpha1.CustomDomainService.GetCustomDomain:output_type -> hangar.network.v1alpha1.GetCustomDomainResponse
-	7,  // 21: hangar.network.v1alpha1.CustomDomainService.ListCustomDomains:output_type -> hangar.network.v1alpha1.ListCustomDomainsResponse
-	9,  // 22: hangar.network.v1alpha1.CustomDomainService.WatchCustomDomains:output_type -> hangar.network.v1alpha1.WatchCustomDomainsResponse
-	11, // 23: hangar.network.v1alpha1.CustomDomainService.ApplyCustomDomain:output_type -> hangar.network.v1alpha1.ApplyCustomDomainResponse
-	13, // 24: hangar.network.v1alpha1.CustomDomainService.DeleteCustomDomain:output_type -> hangar.network.v1alpha1.DeleteCustomDomainResponse
-	15, // 25: hangar.network.v1alpha1.CustomDomainService.UpdateCustomDomainStatus:output_type -> hangar.network.v1alpha1.UpdateCustomDomainStatusResponse
-	20, // [20:26] is the sub-list for method output_type
-	14, // [14:20] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	18, // 3: hangar.network.v1alpha1.CustomDomainStatus.conditions:type_name -> hangar.meta.v1.Condition
+	4,  // 4: hangar.network.v1alpha1.CustomDomainStatus.records:type_name -> hangar.network.v1alpha1.CustomDomainRecord
+	3,  // 5: hangar.network.v1alpha1.CustomDomainStatus.origin_pull_roots:type_name -> hangar.network.v1alpha1.CustomDomainOriginPullRoot
+	19, // 6: hangar.network.v1alpha1.CustomDomainOriginPullRoot.not_after:type_name -> google.protobuf.Timestamp
+	0,  // 7: hangar.network.v1alpha1.GetCustomDomainResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
+	0,  // 8: hangar.network.v1alpha1.ListCustomDomainsResponse.items:type_name -> hangar.network.v1alpha1.CustomDomain
+	20, // 9: hangar.network.v1alpha1.WatchCustomDomainsResponse.type:type_name -> hangar.meta.v1.EventType
+	0,  // 10: hangar.network.v1alpha1.WatchCustomDomainsResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
+	0,  // 11: hangar.network.v1alpha1.ApplyCustomDomainRequest.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
+	0,  // 12: hangar.network.v1alpha1.ApplyCustomDomainResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
+	0,  // 13: hangar.network.v1alpha1.DeleteCustomDomainResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
+	2,  // 14: hangar.network.v1alpha1.UpdateCustomDomainStatusRequest.status:type_name -> hangar.network.v1alpha1.CustomDomainStatus
+	0,  // 15: hangar.network.v1alpha1.UpdateCustomDomainStatusResponse.custom_domain:type_name -> hangar.network.v1alpha1.CustomDomain
+	5,  // 16: hangar.network.v1alpha1.CustomDomainService.GetCustomDomain:input_type -> hangar.network.v1alpha1.GetCustomDomainRequest
+	7,  // 17: hangar.network.v1alpha1.CustomDomainService.ListCustomDomains:input_type -> hangar.network.v1alpha1.ListCustomDomainsRequest
+	9,  // 18: hangar.network.v1alpha1.CustomDomainService.WatchCustomDomains:input_type -> hangar.network.v1alpha1.WatchCustomDomainsRequest
+	11, // 19: hangar.network.v1alpha1.CustomDomainService.ApplyCustomDomain:input_type -> hangar.network.v1alpha1.ApplyCustomDomainRequest
+	13, // 20: hangar.network.v1alpha1.CustomDomainService.DeleteCustomDomain:input_type -> hangar.network.v1alpha1.DeleteCustomDomainRequest
+	15, // 21: hangar.network.v1alpha1.CustomDomainService.UpdateCustomDomainStatus:input_type -> hangar.network.v1alpha1.UpdateCustomDomainStatusRequest
+	6,  // 22: hangar.network.v1alpha1.CustomDomainService.GetCustomDomain:output_type -> hangar.network.v1alpha1.GetCustomDomainResponse
+	8,  // 23: hangar.network.v1alpha1.CustomDomainService.ListCustomDomains:output_type -> hangar.network.v1alpha1.ListCustomDomainsResponse
+	10, // 24: hangar.network.v1alpha1.CustomDomainService.WatchCustomDomains:output_type -> hangar.network.v1alpha1.WatchCustomDomainsResponse
+	12, // 25: hangar.network.v1alpha1.CustomDomainService.ApplyCustomDomain:output_type -> hangar.network.v1alpha1.ApplyCustomDomainResponse
+	14, // 26: hangar.network.v1alpha1.CustomDomainService.DeleteCustomDomain:output_type -> hangar.network.v1alpha1.DeleteCustomDomainResponse
+	16, // 27: hangar.network.v1alpha1.CustomDomainService.UpdateCustomDomainStatus:output_type -> hangar.network.v1alpha1.UpdateCustomDomainStatusResponse
+	22, // [22:28] is the sub-list for method output_type
+	16, // [16:22] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_hangar_network_v1alpha1_custom_domain_proto_init() }
@@ -1132,15 +1241,15 @@ func file_hangar_network_v1alpha1_custom_domain_proto_init() {
 	if File_hangar_network_v1alpha1_custom_domain_proto != nil {
 		return
 	}
-	file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[12].OneofWrappers = []any{}
-	file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[14].OneofWrappers = []any{}
+	file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[13].OneofWrappers = []any{}
+	file_hangar_network_v1alpha1_custom_domain_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_network_v1alpha1_custom_domain_proto_rawDesc), len(file_hangar_network_v1alpha1_custom_domain_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -184,6 +184,18 @@ export const isVerified = (d: CustomDomain) => domainState(d).tone === "ok";
 export const proxyLabel = (d: CustomDomain) => (d.spec?.behindCloudflare ? "Behind Cloudflare" : "DNS only");
 
 /**
+ * What is plainly wrong with an origin pull certificate as typed, before the
+ * API, which checks the rest, is asked: a private key, or no certificate.
+ */
+export function originPullProblem(pem: string): string | undefined {
+  const s = pem.trim();
+  if (!s) return undefined;
+  if (s.includes("PRIVATE KEY-----")) return "It holds a private key. Give the certificate alone; its key stays with Cloudflare.";
+  if (!s.includes("-----BEGIN CERTIFICATE-----")) return "Paste the certificate in PEM, from -----BEGIN CERTIFICATE----- on.";
+  return undefined;
+}
+
+/**
  * The domain of `domains` a hostname is under, as the apiserver finds it
  * (customdomain.Of): the domain itself or one label below it, the longest
  * when two serve it.

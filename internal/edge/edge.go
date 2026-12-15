@@ -13,6 +13,7 @@ package edge
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -604,12 +605,37 @@ func (e *Edge) ServesCustomHost(host string) bool {
 }
 
 // BehindCloudflare reports whether host is a custom hostname the edge serves
-// now under a domain whose traffic comes through Cloudflare's proxy.
-func (e *Edge) BehindCloudflare(host string) bool {
+// now under a domain whose traffic comes through Cloudflare's proxy, and
+// the roots of the client certificate that domain's own zone presents, nil
+// when it names none.
+func (e *Edge) BehindCloudflare(host string) (*x509.CertPool, bool) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	d, ok := e.servedLocked(Hostname(host))
-	return ok && d.BehindCloudflare
+	if !ok || !d.BehindCloudflare {
+		return nil, false
+	}
+	return d.OriginPull, true
+}
+
+// OriginPullFor is the roots of the client certificate to ask for in a
+// handshake for serverName: those of the verified domain that serves the
+// name, the longest as customdomain.Of has it, when it is behind
+// Cloudflare; nil when there are none.
+func (e *Edge) OriginPullFor(serverName string) *x509.CertPool {
+	name := Hostname(serverName)
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	var best customdomain.Domain
+	for _, d := range e.domains {
+		if d.Verified && customdomain.Serves(d.Domain, name) && len(d.Domain) > len(best.Domain) {
+			best = d
+		}
+	}
+	if !best.BehindCloudflare {
+		return nil
+	}
+	return best.OriginPull
 }
 
 // servesLocked returns the custom domain host serves under: a PUBLIC
