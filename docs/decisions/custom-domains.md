@@ -146,6 +146,19 @@ otherwise a stale record pointing at the host would let anyone take it.
   explain` shows, states the limits; the console keeps to a sentence
   beside the setting. Only a custom domain has it: the endpoint domain's
   zone is the platform's, which the tenant cannot proxy.
+- **A domain behind Cloudflare may name its zone's own client
+  certificate** (`spec.origin_pull_ca`: PEM roots, at most 8 certificates
+  and 32 KiB; optional, changed at will). Named, the visitor is believed
+  only from a connection that presented a certificate they issued, which
+  only the owner's zone does with Authenticated Origin Pulls; the rest is
+  served as from Cloudflare's address (`front-door.md`). The apiserver
+  refuses Cloudflare's shared AOP certificate and publicly trusted CAs,
+  warns when it is set without `behind_cloudflare`, where it does
+  nothing, and writes each root's subject, SHA-256 and expiry into
+  `status.origin_pull_roots`. The console shows the proxy and the
+  certificate as values on the domain's Cloudflare proxy card and sets
+  both in Edit proxy. Setting it up in Cloudflare:
+  `docs/runbook/custom-domain-origin-pull.md`.
 - **Cookies.** At a custom hostname the edge keeps an endpoint's
   `Set-Cookie` `Domain` attribute when it is the custom domain the
   hostname is under, or under it: that reaches only the tenant's own
