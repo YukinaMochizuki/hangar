@@ -3,6 +3,7 @@ package front_test
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"fmt"
 	"io"
 	"maps"
@@ -42,7 +43,9 @@ func cloudflareDoor(t *testing.T, l front.Limits, endpoints http.Handler) *pipeD
 		limits: l, endpoints: endpoints, tls: true,
 		customHost: func(h string) bool { return h == proxiedHost || h == directHost },
 		// The endpoint domain's names too, which the door alone keeps out.
-		behindCloudflare: func(h string) bool { return h == proxiedHost || strings.HasSuffix(h, "."+userDomain) },
+		behindCloudflare: func(h string) (*x509.CertPool, bool) {
+			return nil, h == proxiedHost || strings.HasSuffix(h, "."+userDomain)
+		},
 	})
 }
 

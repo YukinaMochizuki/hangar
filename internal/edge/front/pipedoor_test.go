@@ -35,9 +35,12 @@ type pipeOptions struct {
 	api       http.Handler
 	endpoints http.Handler
 	tls       bool
-	// customHost and behindCloudflare, if set, are the front door's
-	// Config.CustomHost and Config.BehindCloudflare.
-	customHost, behindCloudflare func(string) bool
+	// customHost, behindCloudflare and originPullFor, if set, are the front
+	// door's Config.CustomHost, Config.BehindCloudflare and
+	// Config.OriginPullFor.
+	customHost       func(string) bool
+	behindCloudflare func(string) (*x509.CertPool, bool)
+	originPullFor    func(string) *x509.CertPool
 }
 
 // client is the address every connection to a pipeDoor comes from.
@@ -72,7 +75,7 @@ func startPipeDoorWith(t *testing.T, o pipeOptions) *pipeDoor {
 	f, err := front.New(front.Config{
 		CPDomain: cpDomain, UserDomain: userDomain,
 		DialAPI: dialAPI, Endpoints: o.endpoints, Limits: o.limits,
-		CustomHost: o.customHost, BehindCloudflare: o.behindCloudflare,
+		CustomHost: o.customHost, BehindCloudflare: o.behindCloudflare, OriginPullFor: o.originPullFor,
 		Log: slog.New(slog.NewTextHandler(d.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	if err != nil {
@@ -218,6 +221,37 @@ func (l *pipeListener) dialFrom(ip net.IP) (net.Conn, error) {
 		return c, nil
 	case <-l.closed:
 		_ = c.Close()
+		return nil, errors.New("the front door stopped listening")
+	}
+}
+
+// dialBufferedFrom is dialFrom over loopback TCP rather than a pipe, for
+// what a pipe cannot carry: a resumed TLS 1.3 handshake, whose server
+// writes its session tickets before the client reads past its own Finished.
+func (l *pipeListener) dialBufferedFrom(ip net.IP) (net.Conn, error) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = ln.Close() }()
+	c, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		return nil, err
+	}
+	s, err := ln.Accept()
+	if err != nil {
+		_ = c.Close()
+		return nil, err
+	}
+	l.mu.Lock()
+	l.clients = append(l.clients, c)
+	l.mu.Unlock()
+	select {
+	case l.conns <- &fromClient{Conn: s, remote: &net.TCPAddr{IP: ip, Port: 40000 + int(l.port.Add(1))}}:
+		return c, nil
+	case <-l.closed:
+		_ = c.Close()
+		_ = s.Close()
 		return nil, errors.New("the front door stopped listening")
 	}
 }

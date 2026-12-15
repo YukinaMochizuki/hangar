@@ -12,8 +12,11 @@
 package front
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"log/slog"
 	"net"
@@ -21,6 +24,7 @@ import (
 	"net/http/httputil"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,8 +50,14 @@ type Config struct {
 	CustomHost func(host string) bool
 	// BehindCloudflare, if set, reports whether a custom hostname is under a
 	// domain whose traffic comes through Cloudflare's proxy, from which the
-	// front door then takes the visitor's address (fromCloudflare).
-	BehindCloudflare func(host string) bool
+	// front door then takes the visitor's address (fromCloudflare), and the
+	// roots of the client certificate the domain's own zone presents, nil
+	// when it names none.
+	BehindCloudflare func(host string) (*x509.CertPool, bool)
+	// OriginPullFor, if set, is the roots of the client certificate a
+	// handshake for a server name asks for, nil for none: those of the
+	// domain behind Cloudflare that serves the name.
+	OriginPullFor func(serverName string) *x509.CertPool
 	// ConsoleDir holds the console's files, index.html at its top; empty,
 	// or without index.html, the console is not installed.
 	ConsoleDir string
@@ -145,41 +155,183 @@ var spoofable = []string{auth.ClientIPHeader, "Forwarded", "X-Real-Ip", cloudfla
 const cloudflareClientHeader = "Cf-Connecting-Ip"
 
 // fromCloudflare makes the address cloudflareClientHeader names a request's
-// client, for the limits and the endpoint, when Cloudflare's proxy sent it
-// to a hostname of a domain behind Cloudflare; any other request it passes
-// on as it came, and ServeHTTP drops the header.
+// client, for the limits and the endpoint, when cloudflareVisitor believes
+// it; any other request it passes on as it came, and ServeHTTP drops the
+// header. Its answer carries originPullHeader where cloudflareVisitor says
+// what the connection presented, and never otherwise.
 func (f *Front) fromCloudflare(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if ap, err := netip.ParseAddrPort(r.RemoteAddr); err == nil {
-			if ip, ok := f.cloudflareVisitor(ap.Addr().Unmap(), r); ok {
+			ip, pulled, ok := f.cloudflareVisitor(ap.Addr().Unmap(), r)
+			if ok {
 				r.RemoteAddr = netip.AddrPortFrom(ip, ap.Port()).String()
 			}
+			set := &headerSetter{ResponseWriter: w, name: originPullHeader, value: pulled}
+			defer set.setHeader()
+			w = set
 		}
 		next.ServeHTTP(w, r)
 	})
 }
 
+// originPullHeader says, in an answer through Cloudflare to a hostname of a
+// domain that names its zone's client certificate roots, what the
+// connection presented: one of the originPull values. Only the front door
+// says it: no other answer carries it, whatever its endpoint sent.
+const originPullHeader = "Hangar-Origin-Pull"
+
+// What a connection presented of the client certificate a domain's own
+// Cloudflare zone presents with Authenticated Origin Pulls.
+const (
+	originPullVerified   = "verified"
+	originPullUnverified = "unverified"
+	originPullNone       = "none"
+)
+
 // cloudflareVisitor is the visitor r names, if r came from peer, one of
-// Cloudflare's addresses, for a custom hostname behind Cloudflare, and
-// names one address.
-func (f *Front) cloudflareVisitor(peer netip.Addr, r *http.Request) (netip.Addr, bool) {
+// Cloudflare's addresses, for a custom hostname behind Cloudflare, over a
+// connection that presented a client certificate the domain's roots issued
+// when it names any, and names one address. pulled is what the connection
+// presented, for a domain that names roots; "" for any other request.
+func (f *Front) cloudflareVisitor(peer netip.Addr, r *http.Request) (visitor netip.Addr, pulled string, ok bool) {
 	if f.cfg.BehindCloudflare == nil || !f.cfg.Limits.cloudflare(peer) {
-		return netip.Addr{}, false
+		return netip.Addr{}, "", false
 	}
 	host := edge.Hostname(r.Host)
-	if f.siteOf(host) != endpointSite || strings.HasSuffix(host, "."+f.cfg.UserDomain) || !f.cfg.BehindCloudflare(host) {
-		return netip.Addr{}, false
+	if f.siteOf(host) != endpointSite || strings.HasSuffix(host, "."+f.cfg.UserDomain) {
+		return netip.Addr{}, "", false
+	}
+	roots, behind := f.cfg.BehindCloudflare(host)
+	if !behind {
+		return netip.Addr{}, "", false
+	}
+	// The roots of the Host's own domain, as they are now: a connection
+	// carries the requests of any custom hostname, whatever its server name.
+	if roots != nil {
+		if pulled = originPull(r.TLS, roots); pulled != originPullVerified {
+			return netip.Addr{}, pulled, false
+		}
 	}
 	values := r.Header.Values(cloudflareClientHeader)
 	if len(values) != 1 {
-		return netip.Addr{}, false
+		return netip.Addr{}, pulled, false
 	}
 	ip, err := netip.ParseAddr(strings.TrimSpace(values[0]))
 	if err != nil || ip.Zone() != "" {
-		return netip.Addr{}, false
+		return netip.Addr{}, pulled, false
 	}
-	return ip.Unmap(), true
+	return ip.Unmap(), pulled, true
 }
+
+// originPull is what a connection presented of a client certificate roots
+// issue: none, one they issued, valid now and for client authentication,
+// or another.
+func originPull(cs *tls.ConnectionState, roots *x509.CertPool) string {
+	if cs == nil || len(cs.PeerCertificates) == 0 {
+		return originPullNone
+	}
+	intermediates := x509.NewCertPool()
+	for _, c := range cs.PeerCertificates[1:] {
+		intermediates.AddCert(c)
+	}
+	_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{
+		Roots: roots, Intermediates: intermediates, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth},
+	})
+	if err != nil {
+		return originPullUnverified
+	}
+	return originPullVerified
+}
+
+// originPullConfig is base for a handshake for a server name whose domain
+// names the roots of its zone's client certificate: it asks for one, naming
+// them, and leaves verifying it to each request (originPull), so a
+// connection without one, or with another, is still served. It resumes
+// only a session that presented a certificate: one without, such as one
+// made before the domain named roots, would otherwise be resumed and
+// renewed without ever being asked. Any other handshake is base's.
+func (f *Front) originPullConfig(base *tls.Config) func(*tls.ClientHelloInfo) (*tls.Config, error) {
+	// The tickets of these sessions are this config's alone to seal and
+	// open, so the mark below is one this door wrote.
+	tickets := base.Clone()
+	wrap := func(cs tls.ConnectionState, ss *tls.SessionState) ([]byte, error) {
+		if len(cs.PeerCertificates) > 0 {
+			ss.Extra = append(ss.Extra, presentedMark)
+		}
+		return tickets.EncryptTicket(cs, ss)
+	}
+	unwrap := func(identity []byte, cs tls.ConnectionState) (*tls.SessionState, error) {
+		ss, err := tickets.DecryptTicket(identity, cs)
+		if err != nil {
+			return nil, nil //nolint:nilerr // a ticket that does not open is resumed by none: a full handshake instead
+		}
+		if ss == nil || !slices.ContainsFunc(ss.Extra, func(e []byte) bool { return bytes.Equal(e, presentedMark) }) {
+			// A full handshake instead, which asks for the certificate.
+			return nil, nil
+		}
+		return ss, nil
+	}
+	return func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		roots := f.cfg.OriginPullFor(hello.ServerName)
+		if roots == nil {
+			return nil, nil
+		}
+		c := base.Clone()
+		c.ClientAuth, c.ClientCAs = tls.RequestClientCert, roots
+		c.WrapSession, c.UnwrapSession = wrap, unwrap
+		return c, nil
+	}
+}
+
+// presentedMark marks, in a session ticket originPullConfig sealed, a
+// session whose client presented a certificate.
+var presentedMark = []byte("hangar-edge: client certificate presented")
+
+// headerSetter sets a header of the response as it goes, over any value the
+// handler gave it; with no value, it takes the handler's away.
+type headerSetter struct {
+	http.ResponseWriter
+	name, value string
+	set         bool
+}
+
+func (h *headerSetter) setHeader() {
+	if h.set {
+		return
+	}
+	h.set = true
+	if h.value == "" {
+		h.ResponseWriter.Header().Del(h.name)
+	} else {
+		h.ResponseWriter.Header().Set(h.name, h.value)
+	}
+}
+
+// Flush is how a streamed answer's header goes before its body.
+func (h *headerSetter) Flush() {
+	h.setHeader()
+	_ = http.NewResponseController(h.ResponseWriter).Flush()
+}
+
+func (h *headerSetter) WriteHeader(code int) {
+	if code >= 200 {
+		h.setHeader()
+	}
+	h.ResponseWriter.WriteHeader(code)
+}
+
+func (h *headerSetter) Write(p []byte) (int, error) {
+	h.setHeader()
+	return h.ResponseWriter.Write(p)
+}
+
+// Hijack is how an upgrade's proxy takes the connection, writing the
+// switch on it itself.
+func (h *headerSetter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return http.NewResponseController(h.ResponseWriter).Hijack()
+}
+
+func (h *headerSetter) Unwrap() http.ResponseWriter { return h.ResponseWriter }
 
 // ServeHTTP routes a request that came in over TLS.
 func (f *Front) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -361,6 +513,9 @@ func (f *Front) Serve(ctx context.Context, ls Listeners, tlsConfig *tls.Config) 
 	tc := tlsConfig.Clone()
 	tc.MinVersion = tls.VersionTLS12
 	tc.NextProtos = []string{"h2", "http/1.1"}
+	if f.cfg.OriginPullFor != nil {
+		tc.GetConfigForClient = f.originPullConfig(tc.Clone())
+	}
 	https := &http.Server{
 		Handler:           f.measure(l.boundWrites(l.limitBodyRate(f.fromCloudflare(f.counts.limitRequests(f))))),
 		ConnState:         f.counts.connState,
