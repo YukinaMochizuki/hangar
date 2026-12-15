@@ -7,11 +7,14 @@ import (
 )
 
 // bucket is the network fair eviction weighs before its clients: the IPv4
-// /24 or the IPv6 /48; a host's own source is a bucket by itself, as it is
-// a client (docs/decisions/front-door.md).
+// /24 or the IPv6 /48; all of Cloudflare's addresses together; a host's own
+// source is a bucket by itself, as it is a client
+// (docs/decisions/front-door.md).
 func (l Limits) bucket(addr netip.Addr) netip.Prefix {
 	addr = addr.Unmap()
 	switch {
+	case l.cloudflare(addr):
+		return allCloudflare
 	case addr.Is4() && !hostTransit.Contains(addr):
 		p, _ := addr.Prefix(24)
 		return p
