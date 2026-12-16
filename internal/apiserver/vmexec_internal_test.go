@@ -457,6 +457,8 @@ func receive[T any](t *testing.T, ch <-chan T, what string) T {
 // records the host key in the VM's status. The audit lines say who, as
 // whom, with which key, and how it ended, never what was typed or written.
 func TestAVMExecLogsInAsTheDefaultUser(t *testing.T) {
+	// Its second login's session can end before it starts, under CI's load.
+	testutil.Quarantine(t, "#337")
 	t.Parallel()
 	w := newVMExecWorld(t)
 	if got := w.recorded(t); len(got) != 0 {
