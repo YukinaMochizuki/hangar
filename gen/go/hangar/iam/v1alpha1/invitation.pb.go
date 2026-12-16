@@ -704,6 +704,7 @@ func (x *DeleteInvitationRequest) GetExpectedResourceVersion() int64 {
 type DeleteInvitationResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Invitation    *Invitation            `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -741,6 +742,13 @@ func (*DeleteInvitationResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteInvitationResponse) GetInvitation() *Invitation {
 	if x != nil {
 		return x.Invitation
+	}
+	return nil
+}
+
+func (x *DeleteInvitationResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -912,11 +920,12 @@ const file_hangar_iam_v1alpha1_invitation_proto_rawDesc = "" +
 	"\x17DeleteInvitationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"[\n" +
+	"\x1a_expected_resource_version\"w\n" +
 	"\x18DeleteInvitationResponse\x12?\n" +
 	"\n" +
 	"invitation\x18\x01 \x01(\v2\x1f.hangar.iam.v1alpha1.InvitationR\n" +
-	"invitation\"\xd1\x01\n" +
+	"invitation\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd1\x01\n" +
 	"\x1dUpdateInvitationStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12=\n" +
 	"\x06status\x18\x02 \x01(\v2%.hangar.iam.v1alpha1.InvitationStatusR\x06status\x12?\n" +

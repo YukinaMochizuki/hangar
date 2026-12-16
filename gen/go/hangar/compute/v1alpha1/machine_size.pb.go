@@ -743,6 +743,7 @@ func (x *DeleteMachineSizeRequest) GetExpectedResourceVersion() int64 {
 type DeleteMachineSizeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MachineSize   *MachineSize           `protobuf:"bytes,1,opt,name=machine_size,json=machineSize,proto3" json:"machine_size,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -780,6 +781,13 @@ func (*DeleteMachineSizeResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteMachineSizeResponse) GetMachineSize() *MachineSize {
 	if x != nil {
 		return x.MachineSize
+	}
+	return nil
+}
+
+func (x *DeleteMachineSizeResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -944,9 +952,10 @@ const file_hangar_compute_v1alpha1_machine_size_proto_rawDesc = "" +
 	"\x18DeleteMachineSizeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"d\n" +
+	"\x1a_expected_resource_version\"\x80\x01\n" +
 	"\x19DeleteMachineSizeResponse\x12G\n" +
-	"\fmachine_size\x18\x01 \x01(\v2$.hangar.compute.v1alpha1.MachineSizeR\vmachineSize\"\xd7\x01\n" +
+	"\fmachine_size\x18\x01 \x01(\v2$.hangar.compute.v1alpha1.MachineSizeR\vmachineSize\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd7\x01\n" +
 	"\x1eUpdateMachineSizeStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12B\n" +
 	"\x06status\x18\x02 \x01(\v2*.hangar.compute.v1alpha1.MachineSizeStatusR\x06status\x12?\n" +

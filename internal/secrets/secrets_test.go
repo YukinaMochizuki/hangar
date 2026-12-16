@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -161,6 +163,47 @@ func TestValidateNeverQuotesAValue(t *testing.T) {
 	}
 	if err := secrets.Validate(secretsv1alpha1.SecretType_SECRET_TYPE_UNSPECIFIED, config("ghcr.io", "me", "p")); err == nil {
 		t.Error("an unspecified type validated")
+	}
+}
+
+// TestOpaqueKeysAreFileNames: an opaque secret holds at least one key, each
+// a file name of at most 253 bytes not starting with "..", within the size
+// every secret is held to; no error quotes a value.
+func TestOpaqueKeysAreFileNames(t *testing.T) {
+	opaque := secretsv1alpha1.SecretType_SECRET_TYPE_OPAQUE
+	for _, good := range []map[string][]byte{
+		{"password": []byte(canary)},
+		{"a": nil, "tls.crt": []byte(canary), "-_.x9": []byte(canary), ".env": []byte(canary), "a..b": []byte(canary)},
+		{strings.Repeat("k", secrets.MaxOpaqueKey): []byte(canary)},
+		{"big": bytes.Repeat([]byte{0}, secrets.MaxDataSize-len("big"))},
+	} {
+		if err := secrets.Validate(opaque, good); err != nil {
+			t.Errorf("%v refused: %v", slices.Sorted(maps.Keys(good)), err)
+		}
+	}
+	for _, bad := range []map[string][]byte{
+		nil,
+		{},
+		{".": []byte(canary)},
+		{"..": []byte(canary)},
+		{"...": []byte(canary)},
+		{"..data": []byte(canary)},
+		{"..2026_12_16": []byte(canary)},
+		{strings.Repeat("k", secrets.MaxOpaqueKey+1): []byte(canary)},
+		{"": []byte(canary)},
+		{"a/b": []byte(canary)},
+		{"ok": []byte(canary), "sp ace": []byte(canary)},
+		{"é": []byte(canary)},
+		{"big": bytes.Repeat([]byte(canary), secrets.MaxDataSize/len(canary)+1)},
+	} {
+		err := secrets.Validate(opaque, bad)
+		if err == nil {
+			t.Errorf("%q validated", slices.Sorted(maps.Keys(bad)))
+			continue
+		}
+		if strings.Contains(err.Error(), "canary") || strings.Contains(err.Error(), "Zq81") {
+			t.Errorf("the error quotes the value: %v", err)
+		}
 	}
 }
 

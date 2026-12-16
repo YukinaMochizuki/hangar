@@ -137,6 +137,7 @@ message DeleteIPv4PoolRequest {
 
 message DeleteIPv4PoolResponse {
   IPv4Pool ipv4_pool = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateIPv4PoolStatusRequest {

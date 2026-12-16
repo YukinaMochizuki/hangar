@@ -229,7 +229,7 @@ func validateVirtualMachine(ctx context.Context, s *Server, p auth.Principal, ol
 
 // warnVirtualMachine tells the caller what a VM gives up by having a serial
 // number of its own: the one cloud-init finds its seed by.
-func warnVirtualMachine(_ *Server, obj proto.Message) []string {
+func warnVirtualMachine(_ context.Context, _ *Server, obj proto.Message) []string {
 	if obj.(*computev1alpha1.VirtualMachine).GetSpec().GetPlatform().GetSerialNumber() == "" {
 		return nil
 	}

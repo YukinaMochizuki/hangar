@@ -835,6 +835,7 @@ func (x *DeleteNetworkRequest) GetExpectedResourceVersion() int64 {
 type DeleteNetworkResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Network       *Network               `protobuf:"bytes,1,opt,name=network,proto3" json:"network,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -872,6 +873,13 @@ func (*DeleteNetworkResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteNetworkResponse) GetNetwork() *Network {
 	if x != nil {
 		return x.Network
+	}
+	return nil
+}
+
+func (x *DeleteNetworkResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1048,9 +1056,10 @@ const file_hangar_network_v1alpha1_network_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"S\n" +
+	"\x1a_expected_resource_version\"o\n" +
 	"\x15DeleteNetworkResponse\x12:\n" +
-	"\anetwork\x18\x01 \x01(\v2 .hangar.network.v1alpha1.NetworkR\anetwork\"\xe9\x01\n" +
+	"\anetwork\x18\x01 \x01(\v2 .hangar.network.v1alpha1.NetworkR\anetwork\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xe9\x01\n" +
 	"\x1aUpdateNetworkStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12>\n" +

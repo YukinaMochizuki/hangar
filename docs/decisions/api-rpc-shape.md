@@ -42,7 +42,10 @@ exceptions:
   name has to be refused.
 - `Apply` accepts `create_only` (`docs/decisions/apply-semantics.md`), and
   returns `warnings` and whether it `created` the object. `Delete`
-  accepts an optional `expected_resource_version`.
+  accepts an optional `expected_resource_version`, and returns `warnings`
+  as `Apply` does: what the caller should know of a deletion it was
+  allowed, such as a Secret that containers still name
+  (`workload-secrets.md`). The CLI prints both the same way.
 
 Not AIP: returning the bare resource leaves no room for response metadata, and
 AIP resource-name strings would be a second identity scheme next to

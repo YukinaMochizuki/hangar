@@ -157,6 +157,27 @@ message ContainerBoot {
   // joined (TailscaleAuthKeyService). Changing it restarts nothing: the
   // node has the running guest join, leave or change as it says.
   ContainerTailscale tailscale = 7;
+  // The Secrets the guest writes under /run/secrets, as the container's
+  // spec.secrets has them, with target and mode set. The env vars of env
+  // that take their value from a Secret say where; neither holds a value.
+  // Only the machine's node gets the values, for each boot and each change
+  // of secret_contents (WorkloadSecretService).
+  repeated ContainerSecret secrets = 8;
+  // Each Secret that secrets or env names, with the HMAC of its data as
+  // its controller last read it. It tells the node when a running guest's
+  // values are out of date. Changing it restarts nothing.
+  repeated ContainerBootSecretContent secret_contents = 9;
+}
+
+// ContainerBootSecretContent is what a Secret a container machine names
+// held when its controller last read it.
+message ContainerBootSecretContent {
+  // Names a Secret in the machine's project.
+  string name = 1;
+  // The HMAC of the Secret's data, as its status.content_hmac says once
+  // its controller has seen it; empty when there is no Secret of the
+  // name, or one of another type than opaque.
+  string content_hmac = 2;
 }
 
 // ContainerBootVolume is one of the machine's disks or file shares,
@@ -286,6 +307,10 @@ message MachineStatus {
   // last written, once the machine is no longer burstable. Its node reads
   // them back once it restarts. See docs/decisions/cpu-credits.md.
   MachineCPUCredits cpu_credits = 10;
+  // What the running guest of a container machine holds of each Secret
+  // its spec.container names, as its node last handed them; empty while
+  // it runs none. See docs/decisions/workload-secrets.md.
+  repeated ContainerSecretStatus secrets = 11;
 }
 
 // MachineCPUCredits is a burstable machine's credit balance at a time.
@@ -392,6 +417,7 @@ message DeleteMachineRequest {
 
 message DeleteMachineResponse {
   Machine machine = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateMachineStatusRequest {

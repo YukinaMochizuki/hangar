@@ -60,6 +60,13 @@ type ApplyResult struct {
 	Created  bool
 }
 
+// DeleteResult is the object as it was when deletion was accepted, with
+// what the caller should know of it.
+type DeleteResult struct {
+	Object   proto.Message
+	Warnings []string
+}
+
 // Backend implements the operations of one resource kind. Objects passed in
 // and returned are always that kind's message type.
 type Backend interface {
@@ -71,6 +78,6 @@ type Backend interface {
 	// Create is Apply that refuses an existing object with AlreadyExists.
 	Create(ctx context.Context, obj proto.Message) (ApplyResult, error)
 	// Delete returns the object as it was when deletion was accepted.
-	Delete(ctx context.Context, key Key, expectedResourceVersion *int64) (proto.Message, error)
+	Delete(ctx context.Context, key Key, expectedResourceVersion *int64) (DeleteResult, error)
 	UpdateStatus(ctx context.Context, key Key, status proto.Message, expectedResourceVersion *int64) (proto.Message, error)
 }

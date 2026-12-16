@@ -144,6 +144,7 @@ message DeletePriceListRequest {
 
 message DeletePriceListResponse {
   PriceList price_list = 1;
+  repeated string warnings = 2;
 }
 
 message UpdatePriceListStatusRequest {

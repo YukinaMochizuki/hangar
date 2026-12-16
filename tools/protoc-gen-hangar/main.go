@@ -350,7 +350,15 @@ func genService(g *protogen.GeneratedFile, k *kind, ctx, backend string) {
 	g.P("}")
 	g.P()
 
-	single(k.del, "s.b.Delete(ctx, "+key+", req.Msg.ExpectedResourceVersion)")
+	g.P("func (s *", recv, ") ", k.del.GoName, "(ctx ", ctx, ", req ", req(k.del), ") (", resp(k.del), ", error) {")
+	g.P("res, err := s.b.Delete(ctx, ", key, ", req.Msg.ExpectedResourceVersion)")
+	g.P("if err != nil {")
+	g.P("return nil, err")
+	g.P("}")
+	g.P("return ", q(connectPath, "NewResponse"), "(&", g.QualifiedGoIdent(k.del.Output.GoIdent), "{",
+		k.objectField, ": res.Object.(*", obj, "), Warnings: res.Warnings}), nil")
+	g.P("}")
+	g.P()
 	single(k.status, "s.b.UpdateStatus(ctx, "+key+", req.Msg.GetStatus(), req.Msg.ExpectedResourceVersion)")
 }
 

@@ -558,7 +558,7 @@ func (b *backend) Apply(ctx context.Context, in proto.Message) (resource.ApplyRe
 func (b *backend) answered(ctx context.Context, in proto.Message, createOnly bool) (resource.ApplyResult, error) {
 	res, err := b.apply(ctx, in, createOnly)
 	if err == nil && b.hooks.warn != nil {
-		res.Warnings = append(res.Warnings, b.hooks.warn(b.s, res.Object)...)
+		res.Warnings = append(res.Warnings, b.hooks.warn(ctx, b.s, res.Object)...)
 	}
 	if p, ok := auth.FromContext(ctx); ok && err == nil {
 		b.answer(p, res.Object)
@@ -924,7 +924,21 @@ func keepReserved(user, stored map[string]string) map[string]string {
 	return out
 }
 
-func (b *backend) Delete(ctx context.Context, key resource.Key, expected *int64) (proto.Message, error) {
+func (b *backend) Delete(ctx context.Context, key resource.Key, expected *int64) (resource.DeleteResult, error) {
+	obj, err := b.remove(ctx, key, expected)
+	if err != nil {
+		return resource.DeleteResult{}, err
+	}
+	res := resource.DeleteResult{Object: obj}
+	if b.hooks.deleteWarn != nil {
+		res.Warnings = b.hooks.deleteWarn(ctx, b.s, obj)
+	}
+	return res, nil
+}
+
+// remove deletes the object of key, or marks it deleted while finalizers
+// hold it, and returns it as it was when deletion was accepted.
+func (b *backend) remove(ctx context.Context, key resource.Key, expected *int64) (proto.Message, error) {
 	p, err := b.begin(ctx)
 	if err != nil {
 		return nil, err

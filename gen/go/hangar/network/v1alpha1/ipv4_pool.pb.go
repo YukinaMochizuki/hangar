@@ -823,6 +823,7 @@ func (x *DeleteIPv4PoolRequest) GetExpectedResourceVersion() int64 {
 type DeleteIPv4PoolResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ipv4Pool      *IPv4Pool              `protobuf:"bytes,1,opt,name=ipv4_pool,json=ipv4Pool,proto3" json:"ipv4_pool,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -860,6 +861,13 @@ func (*DeleteIPv4PoolResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteIPv4PoolResponse) GetIpv4Pool() *IPv4Pool {
 	if x != nil {
 		return x.Ipv4Pool
+	}
+	return nil
+}
+
+func (x *DeleteIPv4PoolResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1027,9 +1035,10 @@ const file_hangar_network_v1alpha1_ipv4_pool_proto_rawDesc = "" +
 	"\x15DeleteIPv4PoolRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"X\n" +
+	"\x1a_expected_resource_version\"t\n" +
 	"\x16DeleteIPv4PoolResponse\x12>\n" +
-	"\tipv4_pool\x18\x01 \x01(\v2!.hangar.network.v1alpha1.IPv4PoolR\bipv4Pool\"\xd1\x01\n" +
+	"\tipv4_pool\x18\x01 \x01(\v2!.hangar.network.v1alpha1.IPv4PoolR\bipv4Pool\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd1\x01\n" +
 	"\x1bUpdateIPv4PoolStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x06status\x18\x02 \x01(\v2'.hangar.network.v1alpha1.IPv4PoolStatusR\x06status\x12?\n" +

@@ -1055,6 +1055,7 @@ func (x *DeleteSecurityGroupRequest) GetExpectedResourceVersion() int64 {
 type DeleteSecurityGroupResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SecurityGroup *SecurityGroup         `protobuf:"bytes,1,opt,name=security_group,json=securityGroup,proto3" json:"security_group,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1092,6 +1093,13 @@ func (*DeleteSecurityGroupResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteSecurityGroupResponse) GetSecurityGroup() *SecurityGroup {
 	if x != nil {
 		return x.SecurityGroup
+	}
+	return nil
+}
+
+func (x *DeleteSecurityGroupResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1281,9 +1289,10 @@ const file_hangar_network_v1alpha1_security_group_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"l\n" +
+	"\x1a_expected_resource_version\"\x88\x01\n" +
 	"\x1bDeleteSecurityGroupResponse\x12M\n" +
-	"\x0esecurity_group\x18\x01 \x01(\v2&.hangar.network.v1alpha1.SecurityGroupR\rsecurityGroup\"\xf5\x01\n" +
+	"\x0esecurity_group\x18\x01 \x01(\v2&.hangar.network.v1alpha1.SecurityGroupR\rsecurityGroup\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xf5\x01\n" +
 	" UpdateSecurityGroupStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12D\n" +

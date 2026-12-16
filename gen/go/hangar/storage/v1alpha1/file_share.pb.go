@@ -1093,6 +1093,7 @@ func (x *DeleteFileShareRequest) GetExpectedResourceVersion() int64 {
 type DeleteFileShareResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	FileShare     *FileShare             `protobuf:"bytes,1,opt,name=file_share,json=fileShare,proto3" json:"file_share,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1130,6 +1131,13 @@ func (*DeleteFileShareResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteFileShareResponse) GetFileShare() *FileShare {
 	if x != nil {
 		return x.FileShare
+	}
+	return nil
+}
+
+func (x *DeleteFileShareResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1329,10 +1337,11 @@ const file_hangar_storage_v1alpha1_file_share_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"\\\n" +
+	"\x1a_expected_resource_version\"x\n" +
 	"\x17DeleteFileShareResponse\x12A\n" +
 	"\n" +
-	"file_share\x18\x01 \x01(\v2\".hangar.storage.v1alpha1.FileShareR\tfileShare\"\xed\x01\n" +
+	"file_share\x18\x01 \x01(\v2\".hangar.storage.v1alpha1.FileShareR\tfileShare\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xed\x01\n" +
 	"\x1cUpdateFileShareStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12@\n" +

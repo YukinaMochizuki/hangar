@@ -845,6 +845,7 @@ func (x *DeleteNodeRequest) GetExpectedResourceVersion() int64 {
 type DeleteNodeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Node          *Node                  `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -882,6 +883,13 @@ func (*DeleteNodeResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteNodeResponse) GetNode() *Node {
 	if x != nil {
 		return x.Node
+	}
+	return nil
+}
+
+func (x *DeleteNodeResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1060,9 +1068,10 @@ const file_hangar_compute_v1alpha1_node_proto_rawDesc = "" +
 	"\x11DeleteNodeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"G\n" +
+	"\x1a_expected_resource_version\"c\n" +
 	"\x12DeleteNodeResponse\x121\n" +
-	"\x04node\x18\x01 \x01(\v2\x1d.hangar.compute.v1alpha1.NodeR\x04node\"\xc9\x01\n" +
+	"\x04node\x18\x01 \x01(\v2\x1d.hangar.compute.v1alpha1.NodeR\x04node\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xc9\x01\n" +
 	"\x17UpdateNodeStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12;\n" +
 	"\x06status\x18\x02 \x01(\v2#.hangar.compute.v1alpha1.NodeStatusR\x06status\x12?\n" +

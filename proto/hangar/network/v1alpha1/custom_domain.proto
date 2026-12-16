@@ -175,6 +175,7 @@ message DeleteCustomDomainRequest {
 
 message DeleteCustomDomainResponse {
   CustomDomain custom_domain = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateCustomDomainStatusRequest {

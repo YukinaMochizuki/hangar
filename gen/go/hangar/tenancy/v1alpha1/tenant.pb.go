@@ -792,6 +792,7 @@ func (x *DeleteTenantRequest) GetExpectedResourceVersion() int64 {
 type DeleteTenantResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tenant        *Tenant                `protobuf:"bytes,1,opt,name=tenant,proto3" json:"tenant,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -829,6 +830,13 @@ func (*DeleteTenantResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteTenantResponse) GetTenant() *Tenant {
 	if x != nil {
 		return x.Tenant
+	}
+	return nil
+}
+
+func (x *DeleteTenantResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -997,9 +1005,10 @@ const file_hangar_tenancy_v1alpha1_tenant_proto_rawDesc = "" +
 	"\x13DeleteTenantRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"O\n" +
+	"\x1a_expected_resource_version\"k\n" +
 	"\x14DeleteTenantResponse\x127\n" +
-	"\x06tenant\x18\x01 \x01(\v2\x1f.hangar.tenancy.v1alpha1.TenantR\x06tenant\"\xcd\x01\n" +
+	"\x06tenant\x18\x01 \x01(\v2\x1f.hangar.tenancy.v1alpha1.TenantR\x06tenant\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xcd\x01\n" +
 	"\x19UpdateTenantStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12=\n" +
 	"\x06status\x18\x02 \x01(\v2%.hangar.tenancy.v1alpha1.TenantStatusR\x06status\x12?\n" +

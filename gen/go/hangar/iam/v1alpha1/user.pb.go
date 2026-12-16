@@ -725,6 +725,7 @@ func (x *DeleteUserRequest) GetExpectedResourceVersion() int64 {
 type DeleteUserResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -762,6 +763,13 @@ func (*DeleteUserResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteUserResponse) GetUser() *User {
 	if x != nil {
 		return x.User
+	}
+	return nil
+}
+
+func (x *DeleteUserResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -926,9 +934,10 @@ const file_hangar_iam_v1alpha1_user_proto_rawDesc = "" +
 	"\x11DeleteUserRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"C\n" +
+	"\x1a_expected_resource_version\"_\n" +
 	"\x12DeleteUserResponse\x12-\n" +
-	"\x04user\x18\x01 \x01(\v2\x19.hangar.iam.v1alpha1.UserR\x04user\"\xc5\x01\n" +
+	"\x04user\x18\x01 \x01(\v2\x19.hangar.iam.v1alpha1.UserR\x04user\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xc5\x01\n" +
 	"\x17UpdateUserStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
 	"\x06status\x18\x02 \x01(\v2\x1f.hangar.iam.v1alpha1.UserStatusR\x06status\x12?\n" +

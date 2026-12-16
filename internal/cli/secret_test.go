@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,6 +81,43 @@ func TestCreateRegistrySecret(t *testing.T) {
 		if r.code == 0 || strings.Contains(r.out+r.err, cliCanary) {
 			t.Errorf("%s: exit %d, %q %q", c.what, r.code, r.out, r.err)
 		}
+	}
+}
+
+// TestDeletePrintsWarnings: delete prints what the apiserver warns of a
+// deletion on stderr, as apply prints its warnings, and says the object
+// was deleted on stdout as ever.
+func TestDeletePrintsWarnings(t *testing.T) {
+	w := newWorld(t)
+	w.as("alice@example.com")
+	w.must(stack, "apply", "-f", "-")
+	w.must(`apiVersion: secrets.hangarlab.cloud/v1alpha1
+kind: Secret
+metadata:
+  name: db
+spec:
+  type: SECRET_TYPE_OPAQUE
+  data:
+    password: `+base64.StdEncoding.EncodeToString([]byte(cliCanary))+`
+---
+apiVersion: compute.hangarlab.cloud/v1alpha1
+kind: Container
+metadata:
+  name: reader
+spec:
+  image: nginx:1
+  secrets:
+  - source: db
+`, "apply", "-f", "-")
+	r := w.run("", "delete", "secret", "db")
+	if r.code != 0 || r.out != "secret/db deleted\n" {
+		t.Errorf("delete: exit %d, printed %q", r.code, r.out)
+	}
+	if !strings.Contains(r.err, `warning: secret/db: containers reader still name secret "db"`) {
+		t.Errorf("delete did not print the warning on stderr: %q", r.err)
+	}
+	if strings.Contains(r.out+r.err, cliCanary) {
+		t.Errorf("delete showed the value: %q %q", r.out, r.err)
 	}
 }
 

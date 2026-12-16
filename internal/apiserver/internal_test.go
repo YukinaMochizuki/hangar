@@ -205,7 +205,7 @@ func TestFinalizers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.(*computev1alpha1.Container).GetMetadata().GetDeleteTime() == nil {
+	if got.Object.(*computev1alpha1.Container).GetMetadata().GetDeleteTime() == nil {
 		t.Fatal("deleting an object with a finalizer did not mark it")
 	}
 	if _, err := b.Get(user, key); err != nil {
