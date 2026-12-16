@@ -6,15 +6,17 @@
 // and ensureVM stops and starts the machine; a container's image of another
 // digest also rebuilds its root disk. The rest reach no VMSpec.
 
-import { clone, create, toJson, type JsonValue } from "@bufbuild/protobuf";
+import { clone, create, toJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import {
   ContainerSchema,
+  ContainerSecretSchema,
   ContainerSpecSchema,
   ContainerVolumeSchema,
   EnvVarSchema,
   ResourcesSchema,
   RestartPolicy,
   type Container,
+  type ContainerSecret,
   type ContainerVolume,
 } from "@hangar/api/hangar/compute/v1alpha1/container_pb";
 import { NetworkInterfaceSchema, type NetworkInterface } from "@hangar/api/hangar/compute/v1alpha1/interface_pb";
@@ -28,7 +30,7 @@ import {
   type VirtualMachine,
   type VirtualMachineFileShare,
 } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
-import type { Advanced, Restart } from "@/components/container-advanced";
+import { modeText, type Advanced, type Restart } from "@/components/container-advanced";
 import type { VolumeRow } from "@/components/volume-picker";
 import { formatNumber, parseQuantity, quantityCPU, quantityGiB } from "@/lib/quantity";
 import { joinWords } from "@/lib/shell-words";
@@ -83,7 +85,11 @@ export function advancedOf(c: Container): Advanced {
     entrypoint: joinWords(s?.command ?? []),
     command: joinWords(s?.args ?? []),
     restart: restartOf[s?.restartPolicy ?? RestartPolicy.UNSPECIFIED] ?? "always",
-    env: (s?.env ?? []).map((e) => ({ id: nextEnvId--, name: e.name, value: e.value })),
+    env: (s?.env ?? []).map((e) => {
+      const ref = e.valueFrom?.secretKeyRef;
+      return ref ? { id: nextEnvId--, name: e.name, value: "", from: { secret: ref.name, key: ref.key } } : { id: nextEnvId--, name: e.name, value: e.value };
+    }),
+    secrets: (s?.secrets ?? []).map((x) => ({ id: nextEnvId--, source: x.source, key: x.key, target: x.target, mode: modeText(x.mode), uid: x.uid, gid: x.gid })),
   };
 }
 
@@ -130,7 +136,9 @@ export type FormSpec = {
   image?: string;
   command?: string[];
   args?: string[];
-  env?: { name: string; value: string }[];
+  env?: MessageInitShape<typeof EnvVarSchema>[];
+  /** A container's secrets under /run/secrets. */
+  secrets?: ContainerSecret[];
   restartPolicy?: RestartPolicy;
   interfaces?: NetworkInterface[];
   volumes?: VolumeRow[];
@@ -166,6 +174,7 @@ export function editedObject(base: MachineObject, changed: FormSpec): MachineObj
     if (changed.command !== undefined) s.command = changed.command;
     if (changed.args !== undefined) s.args = changed.args;
     if (changed.env !== undefined) s.env = changed.env.map((e) => create(EnvVarSchema, e));
+    if (changed.secrets !== undefined) s.secrets = changed.secrets.map((x) => clone(ContainerSecretSchema, x));
     if (changed.restartPolicy !== undefined) s.restartPolicy = changed.restartPolicy;
     if (changed.interfaces !== undefined) s.interfaces = changed.interfaces;
     if (changed.volumes !== undefined) s.volumes = volumesOf(changed.volumes, (base as Container).spec?.volumes);
@@ -229,15 +238,26 @@ const same = (a: JsonValue | undefined, b: JsonValue | undefined) => JSON.string
 
 const words = (v: JsonValue | undefined) => ((v as string[] | undefined)?.length ? joinWords(v as string[]) : "the image's");
 
+type EnvJson = { name: string; value?: string; valueFrom?: { secretKeyRef?: { name?: string; key?: string } } };
+
+/** An env var's value as a change compares it: the value, or the Secret key it names, never that key's value. */
+const envValue = (e: EnvJson) => {
+  const ref = e.valueFrom?.secretKeyRef;
+  return ref ? `secret ${ref.name ?? ""}/${ref.key ?? ""}` : `=${e.value ?? ""}`;
+};
+
 function envDetail(a: JsonValue | undefined, b: JsonValue | undefined): string {
-  const before = new Map(((a ?? []) as { name: string; value?: string }[]).map((e) => [e.name, e.value ?? ""]));
-  const after = new Map(((b ?? []) as { name: string; value?: string }[]).map((e) => [e.name, e.value ?? ""]));
+  const before = new Map(((a ?? []) as EnvJson[]).map((e) => [e.name, envValue(e)]));
+  const after = new Map(((b ?? []) as EnvJson[]).map((e) => [e.name, envValue(e)]));
   const out: string[] = [];
   for (const [k, v] of after) if (!before.has(k)) out.push(`${k} added`);
   else if (before.get(k) !== v) out.push(`${k} changed`);
   for (const k of before.keys()) if (!after.has(k)) out.push(`${k} removed`);
   return out.join(", ") || "reordered";
 }
+
+/** A secret's place under /run/secrets, as a change names it. */
+const secretTarget = (x: Json) => `/run/secrets/${String(x.target || x.source || "")}`;
 
 function nicsText(v: JsonValue | undefined): string {
   const nics = (v ?? []) as { network: string; securityGroups?: string[]; aliases?: string[] }[];
@@ -314,8 +334,8 @@ function growText(g: Json | undefined): string {
 /**
  * What applying `next` over `base` changes, field by field, each with what
  * it does: a container's image rebuilds its root disk; its interfaces,
- * volumes, entrypoint, command, environment, restart policy, cpu, memory and
- * disk reach its VMSpec and restart it; image pull secrets are read only at
+ * volumes, entrypoint, command, environment, secrets, restart policy, cpu,
+ * memory and disk reach its VMSpec and restart it; image pull secrets are read only at
  * a pull and restart nothing. A VM's interfaces, cpu, memory and serial
  * number restart it; its file shares (its shares' exports) and user data
  * (the metadata service, cloud-init's first boot) restart nothing. Either
@@ -336,6 +356,8 @@ export function changesOf(base: MachineObject, next: MachineObject, opts: { outs
     add("command", "Entrypoint", "restart", `${words(a.command)} → ${words(b.command)}`);
     add("args", "Command", "restart", `${words(a.args)} → ${words(b.args)}`);
     add("env", "Environment", "restart", envDetail(a.env, b.env));
+    // Which Secrets a container names and where are on its boot disk; new data in them restarts nothing (docs/decisions/workload-secrets.md).
+    add("secrets", "Secrets", "restart", listDetail(a.secrets, b.secrets, secretTarget));
     add("restartPolicy", "Restart", "restart", `${restartText(a.restartPolicy)} → ${restartText(b.restartPolicy)}`);
     const ra = (a.resources ?? {}) as Json;
     const rb = (b.resources ?? {}) as Json;

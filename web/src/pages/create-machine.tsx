@@ -25,6 +25,7 @@ import { networksAfter, VolumePicker, volumeProblems, type ShareAdds, type Volum
 import { addNetworks, removeNetworks, sharePerms, shareName, shareUses, shareYaml, useFileShares, withNetworks } from "@/lib/file-shares";
 import { useDeclarations } from "@/components/file-shares";
 import { useCan } from "@/lib/permissions";
+import { perms as secretPerms } from "@/lib/credentials";
 import { useState, type ReactNode } from "react";
 import { Input, Select } from "@/components/form";
 import { advancedSpec, ContainerAdvanced, noAdvanced, type Advanced } from "@/components/container-advanced";
@@ -419,6 +420,8 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const fwdQuota = usePortForwardQuota(project);
   const sharePerm = useCan({ level: "project", name: project }, [sharePerms.apply]);
   const mayApplyShares = sharePerm.known ? sharePerm.can(sharePerms.apply) : undefined;
+  // Naming a Secret for the process needs use; without it no control names one.
+  const maySecrets = useCan({ level: "project", name: project }, [secretPerms.secretUse]).can(secretPerms.secretUse);
 
   const chosenImage = vmImage || images.data?.items[0]?.metadata?.name || "";
   const chosenCustom = !!vmImage && vmImageCustom;
@@ -608,13 +611,15 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
     // Each part of the spec the form shows is written only once it differs
     // from what the form opened with, so the rest stays as the API wrote it.
     const json = (v: unknown) => JSON.stringify(v);
-    const envOf = (a: Advanced) => a.env.filter((e) => e.name !== "" || e.value !== "").map((e) => [e.name, e.value]);
+    const envOf = (a: Advanced) => a.env.filter((e) => e.name !== "" || e.value !== "" || e.from).map((e) => [e.name, e.from ?? e.value]);
+    const secretsOf = (a: Advanced) => a.secrets.map(({ id: _, ...x }) => x);
     const changed: FormSpec = {};
     if (baseC) {
       if (image !== initial.image) changed.image = image;
       if (advanced.entrypoint !== initial.advanced.entrypoint) changed.command = proc.command;
       if (advanced.command !== initial.advanced.command) changed.args = proc.args;
-      if (json(envOf(advanced)) !== json(envOf(initial.advanced))) changed.env = proc.env.map((e) => ({ name: e.name, value: e.value }));
+      if (json(envOf(advanced)) !== json(envOf(initial.advanced))) changed.env = proc.env;
+      if (json(secretsOf(advanced)) !== json(secretsOf(initial.advanced))) changed.secrets = proc.secrets;
       if (advanced.restart !== initial.advanced.restart) changed.restartPolicy = proc.restartPolicy;
       if (json(volumes) !== json(initial.volumes)) changed.volumes = volumes;
       if (diskEdited) changed.disk = diskQuantity;
@@ -646,6 +651,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
               command: proc.command,
               args: proc.args,
               env: proc.env,
+              secrets: proc.secrets,
               restartPolicy: proc.restartPolicy,
               interfaces,
               volumes: volumesOf(volumes),
@@ -1339,7 +1345,14 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
 
       <Section n={8} title="Advanced" hint="Optional">
         {kind === "container" ? (
-          <ContainerAdvanced value={advanced} onChange={setAdvanced} open={advancedOpen} onToggle={() => setAdvancedOpen(!advancedOpen)} />
+          <ContainerAdvanced
+            value={advanced}
+            onChange={setAdvanced}
+            open={advancedOpen}
+            onToggle={() => setAdvancedOpen(!advancedOpen)}
+            project={project}
+            maySecrets={maySecrets}
+          />
         ) : (
           <VmAdvancedFields value={vmAdvanced} onChange={setVmAdvanced} open={vmAdvancedOpen} onToggle={() => setVmAdvancedOpen(!vmAdvancedOpen)} tpmLocked={!!baseV} />
         )}
