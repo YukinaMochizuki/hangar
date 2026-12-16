@@ -421,7 +421,8 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const sharePerm = useCan({ level: "project", name: project }, [sharePerms.apply]);
   const mayApplyShares = sharePerm.known ? sharePerm.can(sharePerms.apply) : undefined;
   // Naming a Secret for the process needs use; without it no control names one.
-  const maySecrets = useCan({ level: "project", name: project }, [secretPerms.secretUse]).can(secretPerms.secretUse);
+  const secretPerm = useCan({ level: "project", name: project }, [secretPerms.secretUse, secretPerms.secretApply]);
+  const maySecrets = secretPerm.can(secretPerms.secretUse);
 
   const chosenImage = vmImage || images.data?.items[0]?.metadata?.name || "";
   const chosenCustom = !!vmImage && vmImageCustom;
@@ -1352,6 +1353,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
             onToggle={() => setAdvancedOpen(!advancedOpen)}
             project={project}
             maySecrets={maySecrets}
+            mayCreateSecrets={secretPerm.can(secretPerms.secretApply)}
           />
         ) : (
           <VmAdvancedFields value={vmAdvanced} onChange={setVmAdvanced} open={vmAdvancedOpen} onToggle={() => setVmAdvancedOpen(!vmAdvancedOpen)} tpmLocked={!!baseV} />

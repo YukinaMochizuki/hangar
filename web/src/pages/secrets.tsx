@@ -5,7 +5,7 @@
 // answers.
 
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { Secret } from "@hangar/api/hangar/secrets/v1alpha1/secret_pb";
+import { SecretType, type Secret } from "@hangar/api/hangar/secrets/v1alpha1/secret_pb";
 import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { StaleBanner } from "@/components/credentials";
@@ -16,7 +16,7 @@ import { MachineLink } from "@/components/links";
 import { Notice, PageBanner } from "@/components/notice";
 import { HeadActions, ObjectRowMenu, type ActionSet, type Can, type ObjectAction } from "@/components/object-actions";
 import { StaleNotice } from "@/components/resource";
-import { SecretValuesFields, useSecretValuesForm } from "@/components/secret-values";
+import { OpaqueValuesFields, SecretValuesFields, useOpaqueValuesForm, useSecretValuesForm } from "@/components/secret-values";
 import { DetailHead, DetailSkeleton, ListFrame, PageHead } from "@/components/page";
 import { Topbar, useProjectName } from "@/components/shell";
 import { EmptyState, ErrorNotice, Skeleton } from "@/components/states";
@@ -126,7 +126,11 @@ function ReplaceValueDialog({ s, use, onClose }: { s: Secret; use: Use; onClose:
   const [base, setBase] = useState(s);
   const name = base.metadata?.name ?? "";
   const project = base.metadata?.project ?? "";
-  const form = useSecretValuesForm();
+  const isOpaque = base.spec?.type === SecretType.OPAQUE;
+  const login = useSecretValuesForm();
+  // An opaque secret's keys as it holds them now, each value to be entered again.
+  const opaque = useOpaqueValuesForm(base.status?.keys ?? []);
+  const form = isOpaque ? opaque : login;
   const valuesRef = useRef<SecretValues | null>(null);
   const apply = useReplaceSecret(valuesRef);
   const reload = useReadSecret(project, name);
@@ -154,9 +158,15 @@ function ReplaceValueDialog({ s, use, onClose }: { s: Secret; use: Use; onClose:
   const usedBy = use.names ?? [];
   return (
     <Dialog open onClose={onClose} title={`Replace the value of ${name}`} wide>
-      <p>
-        The old value{registries.length > 0 && <>, a login for {listed(registries)},</>} is gone once applied.
-      </p>
+      {isOpaque ? (
+        <Notice tone="info" title="Every value is entered again">
+          Its values are never read back, and applying replaces all of them: a key left out, or removed here, is gone once applied.
+        </Notice>
+      ) : (
+        <p>
+          The old value{registries.length > 0 && <>, a login for {listed(registries)},</>} is gone once applied.
+        </p>
+      )}
       <p className="mt-2">
         {use.loading
           ? "The project's containers are still loading, so which of them name it is not known yet."
@@ -164,7 +174,9 @@ function ReplaceValueDialog({ s, use, onClose }: { s: Secret; use: Use; onClose:
             ? "The project's containers did not load, so which of them name it is not known."
             : usedBy.length === 0
               ? "No container names it."
-              : `${listed(usedBy)} ${usedBy.length === 1 ? "names" : "name"} it; the new value counts from the next image pull.`}
+              : isOpaque
+                ? `${listed(usedBy)} ${usedBy.length === 1 ? "reads" : "read"} it; its files take the new values at once, its env at its next restart.`
+                : `${listed(usedBy)} ${usedBy.length === 1 ? "names" : "name"} it; the new value counts from the next image pull.`}
       </p>
       <form
         onSubmit={(e) => {
@@ -172,10 +184,8 @@ function ReplaceValueDialog({ s, use, onClose }: { s: Secret; use: Use; onClose:
           send();
         }}
       >
-        <div className="mt-4 text-foreground">
-          <SecretValuesFields form={form} />
-        </div>
-        <FormEquivalent cli={[commands.replaceSecret(project, name)]} />
+        <div className="mt-4 text-foreground">{isOpaque ? <OpaqueValuesFields form={opaque} /> : <SecretValuesFields form={login} />}</div>
+        <FormEquivalent cli={[isOpaque ? commands.replaceOpaqueSecret(project, name, opaque.keys) : commands.replaceSecret(project, name)]} />
         {/* The command builds the secret afresh (internal/cli/secret.go): no labels, no version to apply at. */}
         <p className="mt-1.5 text-[12px] text-subtle">
           The command sets no labels{Object.keys(base.metadata?.labels ?? {}).length > 0 ? `, dropping ${name}'s,` : ""} and overwrites any change since it was read.
@@ -250,7 +260,7 @@ export function SecretList() {
       {loaded && error ? <StaleBanner what="secrets" error={error} onRetry={refetch} /> : null}
       <PageHead
         title="Secrets"
-        description="Write-only registry logins"
+        description="Write-only registry logins and values containers read"
         action={canCreate && newButton}
       />
       <div className="px-4 pb-10 md:px-8">
@@ -412,9 +422,11 @@ function Loaded({ s, crumbs, use, stale, refetch, can }: { s: Secret; crumbs: Re
             <CardHeader title="Summary" />
             <dl className="divide-y px-4">
               <Field label="Type">{secretTypeLabel(s)}</Field>
-              <Field label="Registries">
-                <Registries s={s} />
-              </Field>
+              {s.spec?.type === SecretType.REGISTRY_AUTH && (
+                <Field label="Registries">
+                  <Registries s={s} />
+                </Field>
+              )}
               <Field label="Keys" mono>
                 {(s.status?.keys ?? []).join(", ")}
               </Field>
@@ -439,7 +451,9 @@ function Loaded({ s, crumbs, use, stale, refetch, can }: { s: Secret; crumbs: Re
           <EquivalentCard
             cli={[
               commands.getSecret(project, name),
-              ...(can(perms.secretApply) ? [commands.replaceSecret(project, name)] : []),
+              ...(can(perms.secretApply)
+                ? [s.spec?.type === SecretType.OPAQUE ? commands.replaceOpaqueSecret(project, name, s.status?.keys ?? []) : commands.replaceSecret(project, name)]
+                : []),
               ...(can(perms.secretDelete) ? [commands.deleteSecret(project, name)] : []),
             ]}
           />

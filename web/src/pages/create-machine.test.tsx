@@ -1225,6 +1225,7 @@ describe("CreateMachine's secrets", () => {
     await waitFor(() => expect(options("Variable 1 secret")).toEqual(["", "cf-tunnel", "db-creds"]));
     fireEvent.change(screen.getByLabelText("Variable 1 secret"), { target: { value: "db-creds" } });
     expect(options("Variable 1 key")).toEqual(["", "password", "url"]);
+    expect(screen.queryByText("New opaque secret")).toBeNull();
     fireEvent.change(screen.getByLabelText("Variable 1 key"), { target: { value: "url" } });
 
     fireEvent.click(screen.getByRole("button", { name: "Add secret" }));
@@ -1264,7 +1265,7 @@ describe("CreateMachine's secrets", () => {
   });
 
   it("says the project has no opaque secret, and sends nothing that names none", async () => {
-    const a = api({ containers: async () => ({ items: [] }), perms: [use], secrets: async () => ({ items: [login()] }) });
+    const a = api({ containers: async () => ({ items: [] }), perms: [use, "secrets.secrets.apply"], secrets: async () => ({ items: [login()] }) });
     render(<CreateMachine kind="container" size="s" />, { wrapper: withApi(a) });
     openFold();
     fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
@@ -1274,6 +1275,8 @@ describe("CreateMachine's secrets", () => {
     expect(screen.getByText(/This project has no opaque secret\. Its registry logins and Tailscale keys are not read by containers\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add secret" }));
     expect(within(screen.getByRole("listbox", { name: "Source" })).getByText(/This project has no opaque secret/)).toBeTruthy();
+    // Whoever may create a secret is offered New secret on an opaque one, by each empty list.
+    expect(screen.getAllByText("New opaque secret")).toHaveLength(2);
     fill("api");
     await screen.findByText(/The variable TOKEN has no secret and key chosen\./);
     expect(screen.getByText(/Secret 1 has no source\./)).toBeTruthy();
