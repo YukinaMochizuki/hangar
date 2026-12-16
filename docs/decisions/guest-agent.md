@@ -122,6 +122,30 @@ boot (`workload-secrets.md`).
   process, from a read-only disk of the platform's, and answer the DNS of
   its `/etc/resolv.conf` itself; the auth key comes through the agent,
   never the boot disk (`container-tailscale.md`).
+- **A container that reads Secrets waits for them** (`workload-secrets.md`).
+  Its boot disk names them (`secrets` and `secret_env`, names, keys,
+  targets, owners and modes, never a value), and is written with its own
+  magic, `HANGARBOOT2`: a hangar-init from before secrets, whose reader
+  takes `HANGARBOOT1` alone, refuses such a disk, exits 255 and powers off,
+  rather than run the process without its values. hangar-init serves the
+  agent, then holds the process, saying so on the console, until
+  `SetSecrets` has given every Secret and key the boot disk names; a stop
+  asked for meanwhile ends the boot with the process never run. It writes
+  the files onto a tmpfs of its own at `/run/secrets`, through a directory
+  it opened before mounting that tmpfs again over itself read-only, so the
+  container's processes that are not root read the files and cannot write
+  them (root in the guest can unmount the read-only mount, as it can
+  anything in its own guest), while hangar-init still can: each delivery,
+  in as many `SetSecrets` calls as it takes, a new directory, `..data`
+  swapped to it in one rename once its last call has come, the one before
+  removed by the name hangar-init gave it (`internal/guest/secretfs`).
+  The env values are
+  set over the process's env, and an exec gets each it does not set itself.
+  Later values rewrite the files and leave the env alone. `SecretsStatus`
+  says whether the process started and the content HMAC each Secret's
+  files and env hold. A guest answering neither, as an older hangar-init
+  that somehow read the disk would, is stopped by the node and reported
+  `GuestTooOld`; it boots again on the node's initramfs.
 - **Cgroups are laid out for Docker in the guest**: hangar-init in `/agent`,
   everything it starts in `/workload`, with every controller enabled, since
   the root cgroup has no limits to give.

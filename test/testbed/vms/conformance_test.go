@@ -92,9 +92,17 @@ func conformanceHost(t *testing.T, h *host) drivertest.Host {
 			}
 			return buf
 		},
-		Exit:             exit,
-		Run:              driver.RunSpec{Command: []string{"/bin/sh", "-c", guestScript}},
-		Exec:             &execPrograms,
+		Exit:    exit,
+		Run:     driver.RunSpec{Command: []string{"/bin/sh", "-c", guestScript}},
+		Exec:    &execPrograms,
+		Secrets: &secretPrograms,
+		BootDiskBytes: func(t *testing.T, uid string) []byte {
+			b, err := os.ReadFile(h.hv.BootDiskPath(uid))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		},
 		ReopenHypervisor: func(t *testing.T) driver.Hypervisor { return newHypervisor(t, testGrace) },
 		Firmware:         true,
 		HasTPMState: func(_ *testing.T, uid string) bool {
@@ -229,6 +237,18 @@ var execPrograms = drivertest.ExecPrograms{
 	Running: func(marker string) []string {
 		return []string{"/bin/sh", "-c", `kill -0 "$(cat "/tmp/hangar-wait-$1")" 2>/dev/null && echo 1 || echo 0`, "sh", marker}
 	},
+}
+
+// secretPrograms are the secrets part's programs in the guests' busybox.
+// The main process, guestScript, writes its pid as it starts.
+var secretPrograms = drivertest.SecretPrograms{
+	Read:  func(path string) []string { return []string{"/bin/cat", path} },
+	Stat:  func(path string) []string { return []string{"/bin/stat", "-L", "-c", "%a %u %g", path} },
+	Write: func(path string) []string { return []string{"/bin/sh", "-c", `echo x > "$1"`, "sh", path} },
+	MainEnv: func(name string) []string {
+		return []string{"/bin/sh", "-c", `p=$(cat /dev/shm/main.pid) || exit 1; tr '\0' '\n' < "/proc/$p/environ" | sed -n "s/^$1=//p"`, "sh", name}
+	},
+	Env: func(name string) []string { return []string{"/bin/sh", "-c", `printenv "$1"`, "sh", name} },
 }
 
 // converterOf is the hypervisor's Converter, when the converter initramfs

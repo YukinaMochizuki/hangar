@@ -48,6 +48,9 @@ type Host struct {
 	tailnetKeyRetry  time.Duration
 	noTailscaleDisk  bool
 	oldTailnetGuests map[string]bool
+	// secretGuests are, by machine uid, what the running container guests
+	// hold of their Secrets (secrets.go).
+	secretGuests map[string]*secretGuest
 
 	// memHeld, guestMemUsed and oldMemGuests are, by machine uid, what
 	// each VM's unit holds of memory, what each container's guest says it
@@ -1748,6 +1751,7 @@ func (h *Host) bootGuest(v *vm) {
 		h.bootRoot(v)
 		h.bootVolumes(v)
 		h.bootTailnet(v)
+		h.bootSecrets(v)
 	}
 }
 

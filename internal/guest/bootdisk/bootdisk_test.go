@@ -2,6 +2,10 @@ package bootdisk_test
 
 import (
 	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
 	"strings"
 	"testing"
 
@@ -23,6 +27,12 @@ func TestARoundTripOnAPaddedDisk(t *testing.T) {
 				{Device: "/dev/vdc", Target: "/data", Name: "data"},
 				{Name: "media", Target: "/srv/media", ReadOnly: true, Subpath: "public", FileShare: &guestv1.FileShareMount{Address: "10.0.0.9"}},
 			},
+		},
+		"a container reading secrets": {
+			Process:    &guestv1.Process{Args: []string{"app"}, Env: []string{"PATH=/usr/bin"}},
+			MachineUid: "5d0c3f4e-0000-4000-8000-000000000004",
+			Secrets:    []*guestv1.SecretFile{{Source: "db", Target: "db", Uid: 1000, Gid: 1000, Mode: 0o400}},
+			SecretEnv:  []*guestv1.SecretEnv{{Name: "TOKEN", Secret: "api", Key: "token"}},
 		},
 		"a Shared container of a memory pool": {
 			Process:       &guestv1.Process{Args: []string{"sh"}},
@@ -69,8 +79,78 @@ func TestWhatIsNotABootDisk(t *testing.T) {
 	if err := bootdisk.Write(&disk, &guestv1.BootConfig{Hostname: "api"}); err != nil {
 		t.Fatal(err)
 	}
-	other := bytes.Replace(disk.Bytes(), []byte("HANGARBOOT1"), []byte("HANGARBOOT2"), 1)
+	other := bytes.Replace(disk.Bytes(), []byte("HANGARBOOT1"), []byte("HANGARBOOT9"), 1)
 	if _, err := bootdisk.Read(bytes.NewReader(other)); err == nil {
 		t.Error("another magic: read as a boot disk")
 	}
+
+	// A disk whose magic says otherwise than its config of secrets, as a
+	// writer that would let an older guest run the process without them.
+	for name, cfg := range map[string]*guestv1.BootConfig{
+		"secret files": {Secrets: []*guestv1.SecretFile{{Source: "db", Target: "db", Mode: 0o400}}},
+		"secret env":   {SecretEnv: []*guestv1.SecretEnv{{Name: "TOKEN", Secret: "api", Key: "token"}}},
+	} {
+		var disk bytes.Buffer
+		if err := bootdisk.Write(&disk, cfg); err != nil {
+			t.Fatal(err)
+		}
+		v1 := bytes.Replace(disk.Bytes(), []byte("HANGARBOOT2"), []byte("HANGARBOOT1"), 1)
+		if _, err := bootdisk.Read(bytes.NewReader(v1)); err == nil {
+			t.Errorf("%s under the first magic: read as a boot disk", name)
+		}
+	}
+	none := bytes.Replace(disk.Bytes(), []byte("HANGARBOOT1"), []byte("HANGARBOOT2"), 1)
+	if _, err := bootdisk.Read(bytes.NewReader(none)); err == nil {
+		t.Error("no secrets under the secrets magic: read as a boot disk")
+	}
+}
+
+// TestAnOlderGuestRefusesADiskNamingSecrets: a hangar-init from before
+// Secrets, whose reader takes the first magic alone, refuses the boot disk
+// of a container that reads secrets, so it never runs the process without
+// them; a disk naming none it reads as ever.
+func TestAnOlderGuestRefusesADiskNamingSecrets(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cfg     *guestv1.BootConfig
+		refused bool
+	}{
+		"secret files": {&guestv1.BootConfig{Process: &guestv1.Process{Args: []string{"app"}}, Secrets: []*guestv1.SecretFile{{Source: "db", Target: "db", Mode: 0o400}}}, true},
+		"secret env":   {&guestv1.BootConfig{Process: &guestv1.Process{Args: []string{"app"}}, SecretEnv: []*guestv1.SecretEnv{{Name: "T", Secret: "api", Key: "t"}}}, true},
+		"no secrets":   {&guestv1.BootConfig{Process: &guestv1.Process{Args: []string{"app"}}}, false},
+	} {
+		var disk bytes.Buffer
+		if err := bootdisk.Write(&disk, tc.cfg); err != nil {
+			t.Fatal(err)
+		}
+		_, err := olderRead(bytes.NewReader(disk.Bytes()))
+		if refused := err != nil; refused != tc.refused {
+			t.Errorf("%s: an older hangar-init read it with %v; want refused %t", name, err, tc.refused)
+		}
+	}
+}
+
+// olderRead is Read as hangar-init had it before Secrets, verbatim but for
+// its name and the magic it inlines.
+func olderRead(r io.Reader) (*guestv1.BootConfig, error) {
+	magic := []byte("HANGARBOOT1\n")
+	head := make([]byte, len(magic)+4)
+	if _, err := io.ReadFull(r, head); err != nil {
+		return nil, fmt.Errorf("reading the boot disk's header: %w", err)
+	}
+	if !bytes.Equal(head[:len(magic)], magic) {
+		return nil, errors.New("not a boot disk: no magic")
+	}
+	n := binary.BigEndian.Uint32(head[len(magic):])
+	if n > bootdisk.MaxSize {
+		return nil, fmt.Errorf("boot config says it is %d bytes; at most %d fit", n, bootdisk.MaxSize)
+	}
+	data := make([]byte, n)
+	if _, err := io.ReadFull(r, data); err != nil {
+		return nil, fmt.Errorf("reading the boot config: %w", err)
+	}
+	cfg := &guestv1.BootConfig{}
+	if err := proto.Unmarshal(data, cfg); err != nil {
+		return nil, fmt.Errorf("decoding the boot config: %w", err)
+	}
+	return cfg, nil
 }

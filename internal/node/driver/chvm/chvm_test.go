@@ -233,6 +233,14 @@ func (g *fakeGuest) JoinTailnet(context.Context, string, string) error {
 	return errors.New("the hypervisor driver never joins a guest's tailnet")
 }
 
+func (g *fakeGuest) SetSecrets(context.Context, string, []driver.GuestSecret) (driver.GuestSecrets, error) {
+	return driver.GuestSecrets{}, errors.New("the hypervisor driver never gives a guest its secrets")
+}
+
+func (g *fakeGuest) SecretsStatus(context.Context, string) (driver.GuestSecrets, error) {
+	return driver.GuestSecrets{}, errors.New("the hypervisor driver never asks a guest's secrets")
+}
+
 func (g *fakeGuest) Stop(ctx context.Context, uid string, grace time.Duration) error {
 	g.mu.Lock()
 	g.asked = append(g.asked, uid)
@@ -971,6 +979,44 @@ func TestTheBootDiskCarriesVolumes(t *testing.T) {
 		if err := checkSpec(bad); err == nil {
 			t.Errorf("mount %+v accepted", m)
 		}
+	}
+}
+
+// TestTheBootDiskNamesItsSecrets: a container's boot disk names its
+// Secrets, files and env, with the magic an older hangar-init refuses; one
+// naming none keeps the first magic.
+func TestTheBootDiskNamesItsSecrets(t *testing.T) {
+	spec := testSpec("m1", driver.RestartAlways)
+	plain, err := (&Hypervisor{}).bootDisk(spec, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(plain, []byte("HANGARBOOT1\n")) {
+		t.Errorf("a disk naming no secrets opens %q", plain[:12])
+	}
+	spec.SecretFiles = []driver.SecretFile{{Source: "db", Target: "db", Key: "password", UID: 1000, GID: 1001, Mode: 0o440}, {Source: "tls", Target: "certs", Mode: 0o400}}
+	spec.SecretEnv = []driver.SecretEnv{{Name: "TOKEN", Secret: "api", Key: "token"}}
+	b, err := (&Hypervisor{}).bootDisk(spec, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(b, []byte("HANGARBOOT2\n")) {
+		t.Errorf("a disk naming secrets opens %q", b[:12])
+	}
+	cfg, err := bootdisk.Read(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &guestv1.BootConfig{
+		Secrets: []*guestv1.SecretFile{
+			{Source: "db", Target: "db", Key: "password", Uid: 1000, Gid: 1001, Mode: 0o440},
+			{Source: "tls", Target: "certs", Mode: 0o400},
+		},
+		SecretEnv: []*guestv1.SecretEnv{{Name: "TOKEN", Secret: "api", Key: "token"}},
+	}
+	got := &guestv1.BootConfig{Secrets: cfg.GetSecrets(), SecretEnv: cfg.GetSecretEnv()}
+	if !proto.Equal(got, want) {
+		t.Errorf("the disk's secrets: %v, want %v", got, want)
 	}
 }
 

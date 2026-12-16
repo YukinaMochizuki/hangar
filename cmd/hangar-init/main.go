@@ -25,6 +25,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/mdlayher/vsock"
 	"golang.org/x/sys/unix"
+	"google.golang.org/protobuf/proto"
 
 	guestv1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/guest/v1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/guest/v1/guestv1connect"
@@ -32,6 +33,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/guest/agent"
 	"github.com/YukinaMochizuki/hangar/internal/guest/boot"
 	"github.com/YukinaMochizuki/hangar/internal/guest/console"
+	"github.com/YukinaMochizuki/hangar/internal/guest/secretfs"
 	"github.com/YukinaMochizuki/hangar/internal/guest/supervise"
 	"github.com/YukinaMochizuki/hangar/internal/guest/tailnet"
 )
@@ -122,16 +124,23 @@ func run(con *console.Writer, logf func(string, ...any), started time.Time) (con
 	if err := boot.Identity("/", cfg); err != nil {
 		return failed, err
 	}
+	// After System: the secrets' tmpfs goes on the /run tmpfs it mounted,
+	// which hides the image's own /run/secrets.
+	secrets, err := mountSecrets(cfg)
+	if err != nil {
+		return failed, err
+	}
 	reaper := supervise.NewReaper()
 	// After Identity: the split rewrites the resolv.conf it provided.
 	return withTailnet(context.Background(), cfg, reaper, logf, func(cfg *guestv1.BootConfig, tn *tailnet.Tailnet) (console.ExitStatus, error) {
-		return runProcess(con, cfg, reaper, workload, mounted, tn, logf, started)
+		return runProcess(con, cfg, reaper, workload, mounted, tn, secrets, logf, started)
 	})
 }
 
 // runProcess serves the guest agent and runs the container's process, as
-// cfg says, until it ends, returning how it ended.
-func runProcess(con *console.Writer, cfg *guestv1.BootConfig, reaper *supervise.Reaper, workload *os.File, mounted boot.Mounted, tn *tailnet.Tailnet, logf func(string, ...any), started time.Time) (console.ExitStatus, error) {
+// cfg says, once secrets has every value it names, until it ends,
+// returning how it ended.
+func runProcess(con *console.Writer, cfg *guestv1.BootConfig, reaper *supervise.Reaper, workload *os.File, mounted boot.Mounted, tn *tailnet.Tailnet, secrets *secretfs.Store, logf func(string, ...any), started time.Time) (console.ExitStatus, error) {
 	failed := console.ExitStatus{Code: exitBootFailed}
 	stopper := &supervise.Stopper{}
 	v6 := boot.NewIPv6(cfg.GetInterfaces())
@@ -139,7 +148,14 @@ func runProcess(con *console.Writer, cfg *guestv1.BootConfig, reaper *supervise.
 		// The container runs all the same; the node sees it does not answer.
 		logf("hangar-init: guest agent: %v", err)
 	} else {
-		serveAgent(ln, reaper, stopper, workload, v6, mounted, tn, started, logf)
+		serveAgent(ln, reaper, stopper, workload, v6, mounted, tn, secrets, started, logf)
+	}
+	if !waitForSecrets(secrets, stopper, logf) {
+		return console.ExitStatus{Code: 128 + int32(unix.SIGTERM), Signal: int32(unix.SIGTERM)}, nil
+	}
+	if len(cfg.GetSecretEnv()) > 0 && cfg.GetProcess() != nil {
+		cfg = proto.Clone(cfg).(*guestv1.BootConfig)
+		cfg.Process.Env = secrets.Env(cfg.GetProcess().GetEnv())
 	}
 
 	devnull, err := os.Open(os.DevNull)
@@ -202,8 +218,9 @@ func runProcess(con *console.Writer, cfg *guestv1.BootConfig, reaper *supervise.
 
 // serveAgent serves the guest agent on the vsock listener ln to the host
 // alone, processes it starts going to the workload cgroup; a Stop goes to
-// stopper. It returns at once; serving ends when ln is closed.
-func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.Stopper, workload *os.File, v6 *boot.IPv6, mounted boot.Mounted, tn *tailnet.Tailnet, started time.Time, logf func(string, ...any)) {
+// stopper, and SetSecrets to secrets, if any. It returns at once; serving
+// ends when ln is closed.
+func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.Stopper, workload *os.File, v6 *boot.IPv6, mounted boot.Mounted, tn *tailnet.Tailnet, secrets *secretfs.Store, started time.Time, logf func(string, ...any)) {
 	ln = agent.HostOnly(ln, logf)
 	root := boot.NewPeak(boot.StatRoot)
 	peaks, vols := []*boot.Peak{root}, map[string]*boot.Peak{}
@@ -256,6 +273,9 @@ func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.St
 		},
 	}
 	tailnetAgent(srv, tn)
+	if secrets != nil {
+		secretsAgent(srv, secrets)
+	}
 	_, h := guestv1connect.NewGuestAgentServiceHandler(srv, connect.WithReadMaxBytes(agent.MaxMessage))
 	serveHTTP(ln, h)
 }

@@ -2,8 +2,8 @@
 
 Status: accepted, 2026-12, settled with the owner. Phase 1 (containers) is
 being built: its API, admission, the `use` permission and
-`WorkloadSecretService` first, then the node and hangar-init, then the
-console. Phase 2 (VMs) follows.
+`WorkloadSecretService`, and the node and hangar-init, then the console.
+Phase 2 (VMs) follows.
 
 ## Context
 
@@ -107,7 +107,14 @@ named as the API names fields.
 - **`/run/secrets` is a tmpfs of hangar-init's**, under the platform's
   `/run` that volumes may not target, mounted read-only for the process,
   never on any disk in the guest or on the host. The image's own
-  `/run/secrets`, if any, is hidden under it.
+  `/run/secrets`, if any, is hidden under it. hangar-init mounts the tmpfs
+  again over itself read-only, and writes through a directory it opened
+  before, which reaches the writable mount beneath: the container and its
+  execs see only the read-only one, so a process that is not root cannot
+  write the files, and hangar-init can still rotate them. Root in the
+  guest can unmount it and reach the files beneath, as it can do anything
+  in its own guest (`guest-agent.md`). Each target is a symlink into
+  `..data`.
 - **An env var may take its value from a Secret**: `EnvVar` gains
   `valueFrom.secretKeyRef {name, key}`, exclusive with `value`, as in
   Kubernetes. `envFrom` (every key as a variable) is not offered. An
@@ -145,12 +152,26 @@ named as the API names fields.
   its first sight of each boot, as it tells a boot its tailnet
   (`container-tailscale.md`). hangar-init holds the container's process
   until they have come: it writes the files onto its tmpfs and puts the
-  env values into the process's environment, then starts it.
+  env values into the process's environment, then starts it. An exec gets
+  each secret env var it does not set itself. A stop asked for while it
+  waits ends the boot with the process never run.
+- **An older guest never runs the process without its values.** A boot
+  disk naming Secrets is written with a magic of its own (`HANGARBOOT2`,
+  `internal/guest/bootdisk`): a hangar-init from before secrets, which
+  knows only the first, refuses the disk, says so on the console, exits 255
+  and powers off, rather than run the process without them. A disk naming
+  none keeps the first magic, so such a guest boots any other container as
+  before. As a backstop, a guest that answers `SetSecrets` as unknown is
+  stopped by the node as it first sees it, with `Ready=False`,
+  `GuestTooOld`; started again, it boots on the node's initramfs.
 - **So a container that uses Secrets needs its node agent and the
   apiserver to boot**, a restart of its restart policy included. While it
   waits it reads `Ready=False`, `WaitingForSecrets`, and says so on its
-  log. A container that names no Secret is as before: it boots, and boots
-  again, without the node (`guest-agent.md`). Keeping the values on the
+  log: the node reports its machine running, but not ready, where it would
+  report it ready once its agent answers, until the guest says it has
+  started the process (`SecretsStatus`). A container that names no Secret
+  is as before: it boots, and boots again, without the node
+  (`guest-agent.md`). Keeping the values on the
   boot disk sealed under a key of the launcher's was weighed and not
   taken: a second keyring, ciphertext at rest on the host, and a boot disk
   to rewrite at every rotation, for seconds of availability on one host.
@@ -183,10 +204,12 @@ named as the API names fields.
   it restarts nothing, though it is a new generation of the Machine, which
   the container reads as `Updating` until its node has seen it. The node
   sees the HMAC change, asks `WorkloadSecretService` again and hands the new
-  values over `SetSecrets`. hangar-init writes them into a new directory of
-  its tmpfs and swaps a `..data` symlink to it, as the kubelet does, so a
-  reader sees the old files or the new ones, never a mix, and then removes
-  the old directory. A program that reads its file again gets the new
+  values over `SetSecrets`, in several calls where they are too large for
+  one, each but the last saying more follow. hangar-init keeps them in
+  memory until the last, then writes them all into a new directory of its
+  tmpfs and swaps a `..data` symlink to it once, as the kubelet does, so a
+  reader sees every old file or every new one, never a mix, and then
+  removes the old directory. A program that reads its file again gets the new
   value; nothing is signalled.
 - **Env changes only at the next boot.** A process's environment cannot be
   changed from outside it. Nothing restarts by itself: restarting every
