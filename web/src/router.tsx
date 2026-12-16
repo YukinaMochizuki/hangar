@@ -255,7 +255,16 @@ const moveRoute = createRoute({
 const newNetworkRoute = createRoute({ getParentRoute: () => projectRoute, path: "/new/network", component: CreateNetwork });
 const newAddressRoute = createRoute({ getParentRoute: () => projectRoute, path: "/new/address", component: CreateAddress });
 const newEndpointRoute = createRoute({ getParentRoute: () => projectRoute, path: "/new/public-endpoint", component: CreatePublicEndpoint });
-const newSecretRoute = createRoute({ getParentRoute: () => projectRoute, path: "/new/secret", component: CreateSecret });
+// ?type=opaque opens it on an opaque secret, as a container form's empty secret list links to it.
+const newSecretRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "/new/secret",
+  validateSearch: (s: Record<string, unknown>): { type?: "opaque" } => (s.type === "opaque" ? { type: "opaque" } : {}),
+  component: function NewSecret() {
+    const { type } = newSecretRoute.useSearch();
+    return <CreateSecret key={type} type={type} />;
+  },
+});
 const newTokenRoute = createRoute({ getParentRoute: () => projectRoute, path: "/new/service-token", component: CreateServiceToken });
 
 const disksRoute = createRoute({

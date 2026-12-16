@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -16,9 +18,111 @@ import (
 
 // createSecretCmd is "create secret", under create.
 func (a *app) createSecretCmd() *cobra.Command {
-	secret := &cobra.Command{Use: "secret", Short: "Create or replace a secret; its values are read from a file, never from the command line"}
-	secret.AddCommand(a.createRegistrySecretCmd(), a.createTailscaleSecretCmd())
+	secret := &cobra.Command{Use: "secret", Short: "Create or replace a secret; its values are read from files, or for an opaque one also given as literals"}
+	secret.AddCommand(a.createRegistrySecretCmd(), a.createTailscaleSecretCmd(), a.createOpaqueSecretCmd())
 	return secret
+}
+
+func (a *app) createOpaqueSecretCmd() *cobra.Command {
+	var literals, files []string
+	var createOnly bool
+	cmd := &cobra.Command{
+		Use:   "opaque NAME [--from-file [KEY=]FILE|-]... [--from-literal KEY=VALUE]...",
+		Short: "Create or replace an opaque secret, whose keys a container reads as files or env",
+		Long: `Create or replace an opaque secret, holding keys of your own that a
+container reads as files under /run/secrets or as env vars (its spec.secrets
+and an env var's valueFrom.secretKeyRef name it). Each key is a file name:
+letters, digits, '-', '_' and '.', neither "." nor starting with ".."; at
+most 64 KiB in all. Its values are write-only: nothing shows them again,
+and every apply replaces all of them, so a key left out is removed.
+
+--from-file KEY=FILE reads a key's value from a file, or "-" for stdin;
+without KEY=, the file's base name is the key. --from-literal KEY=VALUE
+takes the value from the command line, where shell history and the process
+list keep it: a file is the safer way. Both repeat, as kubectl's do.
+
+With --create-only, a secret whose name exists is refused and left as it is.`,
+		Example: `  hangar create secret opaque db --from-literal username=app --from-file password=./db-password
+  hangar create secret opaque tls --from-file ./tls.crt --from-file ./tls.key`,
+		Args: args(1, 1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			data, err := opaqueData(literals, files, cmd.InOrStdin())
+			if err != nil {
+				return err
+			}
+			sec := &secretsv1alpha1.Secret{
+				Metadata: &metav1.ObjectMeta{Name: args[0]},
+				Spec:     &secretsv1alpha1.SecretSpec{Type: secretsv1alpha1.SecretType_SECRET_TYPE_OPAQUE, Data: data},
+			}
+			done, err := a.applySecret(cmd, sec, "the keys", createOnly)
+			if err != nil {
+				return err
+			}
+			keys := "keys"
+			if len(data) == 1 {
+				keys = "key"
+			}
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s, with %d %s\n", done, len(data), keys)
+			return nil
+		},
+	}
+	cmd.Flags().StringArrayVar(&files, "from-file", nil, "a key's value from a file, as [KEY=]FILE, or KEY=- for stdin; repeatable")
+	cmd.Flags().StringArrayVar(&literals, "from-literal", nil, "a key's value given here, as KEY=VALUE; repeatable")
+	cmd.Flags().BoolVar(&createOnly, "create-only", false, "refuse a secret that exists instead of replacing it")
+	return cmd
+}
+
+// opaqueData is the data --from-literal and --from-file give, each key
+// once and stdin read at most once. Its errors name keys and files, never
+// a value: a literal with no "=" is said by its place, not its text.
+func opaqueData(literals, files []string, stdin io.Reader) (map[string][]byte, error) {
+	if len(literals)+len(files) == 0 {
+		return nil, usageErr("--from-file or --from-literal is required")
+	}
+	data := map[string][]byte{}
+	add := func(key string, v []byte) error {
+		if _, ok := data[key]; ok {
+			return usageErr("key %q is given twice", key)
+		}
+		if err := secrets.ValidOpaqueKey(key); err != nil {
+			return usageErr("%v", err)
+		}
+		data[key] = v
+		return nil
+	}
+	stdinRead := false
+	for _, f := range files {
+		key, path, named := strings.Cut(f, "=")
+		if !named {
+			path, key = f, filepath.Base(f)
+		}
+		if path == "" || (path == "-" && !named) {
+			return nil, usageErr("--from-file %q names no file: KEY=FILE, FILE, or KEY=- for stdin", f)
+		}
+		if path == "-" {
+			if stdinRead {
+				return nil, usageErr("stdin is read once: only one --from-file KEY=- is taken")
+			}
+			stdinRead = true
+		}
+		v, err := readFileOrStdin(path, stdin)
+		if err != nil {
+			return nil, err
+		}
+		if err := add(key, v); err != nil {
+			return nil, err
+		}
+	}
+	for i, l := range literals {
+		key, v, ok := strings.Cut(l, "=")
+		if !ok {
+			return nil, usageErr("--from-literal number %d is not KEY=VALUE", i+1)
+		}
+		if err := add(key, []byte(v)); err != nil {
+			return nil, err
+		}
+	}
+	return data, nil
 }
 
 func (a *app) createRegistrySecretCmd() *cobra.Command {

@@ -14,6 +14,7 @@ import {
   type Change,
 } from "@/lib/machine-edit";
 import { splitWords } from "@/lib/shell-words";
+import { advancedSpec } from "@/components/container-advanced";
 
 const web = () =>
   create(ContainerSchema, {
@@ -237,5 +238,82 @@ describe("a reservation in a pool", () => {
     const next = editedObject(shared("2Gi"), { memory: "8Gi", memoryReserved: "3Gi" });
     expect(quotaDelta(shared("2Gi"), next, { pooled: true }).memoryGi).toBe(1);
     expect(quotaDelta(shared("2Gi"), next).memoryGi).toBe(4);
+  });
+});
+
+describe("a container's secrets", () => {
+  // DATABASE_URL takes a Secret's key; db-creds is a directory, the token a file owned by 1000:2000.
+  const api = () =>
+    create(ContainerSchema, {
+      metadata: { name: "api", project: "demo", resourceVersion: 7n },
+      spec: {
+        image: "nginx:1",
+        env: [
+          { name: "PORT", value: "8080" },
+          { name: "DATABASE_URL", valueFrom: { secretKeyRef: { name: "db-creds", key: "url" } } },
+        ],
+        secrets: [
+          { source: "db-creds", target: "db" },
+          { source: "cf-tunnel", target: "tunnel-token", key: "token", uid: 1000, gid: 2000, mode: 0o440 },
+        ],
+      },
+    });
+
+  it("reads an env var's Secret key, and each secret with its mode in octal and its owner", () => {
+    const a = advancedOf(api());
+    expect(a.env.map(({ name, value, from }) => ({ name, value, from }))).toEqual([
+      { name: "PORT", value: "8080", from: undefined },
+      { name: "DATABASE_URL", value: "", from: { secret: "db-creds", key: "url" } },
+    ]);
+    expect(a.secrets.map(({ id: _, ...s }) => s)).toEqual([
+      { source: "db-creds", key: "", target: "db", mode: "", uid: 0, gid: 0 },
+      { source: "cf-tunnel", key: "token", target: "tunnel-token", mode: "0440", uid: 1000, gid: 2000 },
+    ]);
+  });
+
+  it("writes back what the form reads unchanged: the round trip changes nothing", () => {
+    const a = advancedOf(api());
+    const p = advancedSpec(a);
+    expect(p.problems).toEqual([]);
+    const o = editedObject(api(), { env: p.env, secrets: p.secrets }) as Container;
+    expect(changesOf(api(), o)).toEqual([]);
+    expect(o.spec?.secrets[1]).toMatchObject({ uid: 1000, gid: 2000, mode: 0o440 });
+    expect(o.spec?.env[1]?.valueFrom?.secretKeyRef).toMatchObject({ name: "db-creds", key: "url" });
+    expect(o.spec?.env[1]?.value).toBe("");
+  });
+
+  it("changing which Secrets it reads, as files or env, restarts it, and says so by place and name, never by value", () => {
+    const a = advancedOf(api());
+    a.env[1]!.from = { secret: "db-creds", key: "password" };
+    a.secrets[1]!.mode = "0400";
+    a.secrets.push({ id: 99, source: "s3-backup", key: "", target: "", mode: "", uid: 0, gid: 0 });
+    const p = advancedSpec(a);
+    const cs = changesOf(api(), editedObject(api(), { env: p.env, secrets: p.secrets }));
+    expect(effects(cs)).toEqual({ env: "restart", secrets: "restart" });
+    expect(cs.find((c) => c.field === "env")!.detail).toBe("DATABASE_URL changed");
+    expect(cs.find((c) => c.field === "secrets")!.detail).toBe("/run/secrets/tunnel-token changed, /run/secrets/s3-backup added");
+    // The owner the form does not show is kept through a change of mode.
+    expect(p.secrets[1]).toMatchObject({ uid: 1000, gid: 2000, mode: 0o400 });
+  });
+
+  it("a value becoming a Secret's key is a change of that variable", () => {
+    const a = advancedOf(api());
+    a.env[0] = { ...a.env[0]!, from: { secret: "cfg", key: "port" } };
+    const p = advancedSpec(a);
+    expect(p.env[0]?.value).toBe("");
+    expect(changesOf(api(), editedObject(api(), { env: p.env })).find((c) => c.field === "env")!.detail).toBe("PORT changed");
+  });
+
+  it("refuses a variable with no Secret or key chosen, a target that is not a file name, two at one place and a mode past 0777", () => {
+    const a = advancedOf(api());
+    a.env[1]!.from = { secret: "db-creds", key: "" };
+    a.secrets.push({ id: 98, source: "db", key: "", target: "", mode: "", uid: 0, gid: 0 });
+    a.secrets.push({ id: 97, source: "x", key: "", target: "../etc", mode: "0800", uid: 0, gid: 0 });
+    expect(advancedSpec(a).problems).toEqual([
+      "The variable DATABASE_URL has no secret and key chosen.",
+      "Two secrets are at /run/secrets/db.",
+      "Secret 4's target is not a file name: letters, digits, - . and _, not starting with ..",
+      "Secret 4's mode is not an octal mode up to 0777.",
+    ]);
   });
 });

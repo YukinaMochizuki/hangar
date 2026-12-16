@@ -21,12 +21,13 @@ import { BillingAccountService, BillingType } from "@hangar/api/hangar/billing/v
 import { PriceListService } from "@hangar/api/hangar/billing/v1alpha1/price_list_pb";
 import { TenantService } from "@hangar/api/hangar/tenancy/v1alpha1/tenant_pb";
 import { AccountService } from "@hangar/api/hangar/iam/v1alpha1/account_pb";
+import { SecretSchema, SecretService, SecretType, type Secret } from "@hangar/api/hangar/secrets/v1alpha1/secret_pb";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createdKey, isJustCreated } from "@/lib/just-created";
 import { CreateMachine } from "@/pages/create-machine";
-import { deferred, fakeApi, withApi } from "@/test/harness";
+import { deferred, fakeApi, never, withApi } from "@/test/harness";
 
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", async (orig) => ({
@@ -84,6 +85,10 @@ type Fake = {
   forwards?: PortForward[];
   /** What a port forward's apply fails with, when set. */
   forwardFail?: ConnectError;
+  /** What TestPermissions answers held; unset, it is not served, so nothing is held. */
+  perms?: string[];
+  /** Answers ListSecrets; none unless set. */
+  secrets?: () => Promise<{ items: Secret[] }>;
 };
 
 const catalogImage = (name: string, os: string, minDiskSize = "") => create(ImageSchema, { metadata: { name }, spec: { os, version: "13", minDiskSize } });
@@ -127,7 +132,14 @@ function api(f: Fake) {
       listProjects: () => ({ items: [] }),
     });
     r.service(TenantService, { listTenants: () => ({ items: [{ metadata: { name: "acme" }, spec: { displayName: "Acme" } }] }) });
-    r.service(AccountService, { whoAmI: () => ({ type: "user", member: true, burstableMemoryReservedPercent: f.hostPool ?? 0 }) });
+    r.service(AccountService, {
+      whoAmI: () => ({ type: "user", member: true, burstableMemoryReservedPercent: f.hostPool ?? 0 }),
+      testPermissions: (req) => {
+        if (!f.perms) throw new ConnectError("not served", Code.Unimplemented);
+        return { permissions: req.permissions.filter((p) => f.perms!.includes(p)) };
+      },
+    });
+    r.service(SecretService, { listSecrets: () => (f.secrets ? f.secrets() : { items: [] }) });
     r.service(BillingAccountService, {
       getBillingAccount: () => {
         if (f.billing === undefined) throw new ConnectError("no billing account", Code.NotFound);
@@ -1172,5 +1184,132 @@ describe("CreateMachine's burstable sizes", () => {
     render(<CreateMachine kind="container" size="b2" />, { wrapper: withApi(a) });
     await waitFor(() => expect(card("B2")?.getAttribute("aria-checked")).toBe("true"));
     expect(card("M")).toBeNull();
+  });
+});
+
+describe("CreateMachine's secrets", () => {
+  const use = "secrets.secrets.use";
+  const opaque = (name: string, keys: string[]) =>
+    create(SecretSchema, { metadata: { name, project: "demo" }, spec: { type: SecretType.OPAQUE }, status: { keys, contentHmac: `hmac-${name}` } });
+  // A registry login, answered with a value as no API answers one: it must still never be shown.
+  const login = () =>
+    create(SecretSchema, {
+      metadata: { name: "ghcr", project: "demo" },
+      spec: { type: SecretType.REGISTRY_AUTH, data: { ".dockerconfigjson": new TextEncoder().encode("hunter2-login") } },
+      status: { keys: [".dockerconfigjson"] },
+    });
+  const leaky = () => {
+    const s = opaque("db-creds", ["password", "url"]);
+    s.spec!.data = { url: new TextEncoder().encode("hunter2-url") };
+    return s;
+  };
+  const all = async () => ({ items: [leaky(), opaque("cf-tunnel", ["token"]), login()] });
+  const sent = (a: ReturnType<typeof api>) =>
+    (a.requests.find((c) => c.method === "ApplyContainer")?.request as { container?: Container } | undefined)?.container?.spec;
+  const openFold = () => fireEvent.click(screen.getByRole("button", { name: /Entrypoint, command, restart, environment/ }));
+  /** Switches a variable to a Secret's key, once the permission's answer has drawn the switch. */
+  const fromSecret = async (i: number) =>
+    fireEvent.click(within(await screen.findByRole("radiogroup", { name: `Variable ${i} takes` })).getByRole("radio", { name: "secret" }));
+  const options = (label: string) => [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.value);
+  /** The calls to SecretService: listing alone, never one that could answer a value. */
+  const secretCalls = (a: ReturnType<typeof api>) => a.requests.filter((c) => /Secret/.test(c.method)).map((c) => c.method);
+
+  it("sends an env var from a Secret's key as valueFrom, and a secret as spec.secrets, showing names and keys alone", async () => {
+    const a = api({ containers: async () => ({ items: [] }), perms: [use], secrets: all });
+    render(<CreateMachine kind="container" size="s" />, { wrapper: withApi(a) });
+    openFold();
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
+    fireEvent.change(screen.getByLabelText("Variable 1 name"), { target: { value: "DATABASE_URL" } });
+    await fromSecret(1);
+    // Only opaque Secrets are offered.
+    await waitFor(() => expect(options("Variable 1 secret")).toEqual(["", "cf-tunnel", "db-creds"]));
+    fireEvent.change(screen.getByLabelText("Variable 1 secret"), { target: { value: "db-creds" } });
+    expect(options("Variable 1 key")).toEqual(["", "password", "url"]);
+    expect(screen.queryByText("New opaque secret")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Variable 1 key"), { target: { value: "url" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add secret" }));
+    const list = screen.getByRole("listbox", { name: "Source" });
+    expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["cf-tunneltoken", "db-credspassword, url"]);
+    fireEvent.click(within(list).getByRole("option", { name: /cf-tunnel/ }));
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "token" } });
+    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "tunnel-token" } });
+    fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "0440" } });
+    expect(screen.getByText("/run/secrets/tunnel-token")).toBeTruthy();
+
+    await createAllowed(a, "api");
+    const spec = sent(a);
+    expect(spec?.env.map((e) => ({ name: e.name, value: e.value, ref: e.valueFrom?.secretKeyRef && { ...e.valueFrom.secretKeyRef } }))).toEqual([
+      { name: "DATABASE_URL", value: "", ref: expect.objectContaining({ name: "db-creds", key: "url" }) },
+    ]);
+    expect(spec?.secrets.map((s) => ({ source: s.source, target: s.target, key: s.key, mode: s.mode, uid: s.uid, gid: s.gid }))).toEqual([
+      { source: "cf-tunnel", target: "tunnel-token", key: "token", mode: 0o440, uid: 0, gid: 0 },
+    ]);
+    expect(secretCalls(a).every((m) => m === "ListSecrets")).toBe(true);
+    expect(document.body.textContent).not.toMatch(/hunter2/);
+  });
+
+  it("without secrets.secrets.use offers no Secret, and asks for none", async () => {
+    const a = api({ containers: async () => ({ items: [] }), perms: [], secrets: all });
+    render(<CreateMachine kind="container" size="s" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(a.calls).toContain("TestPermissions"));
+    openFold();
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
+    expect(screen.getByLabelText("Variable 1 value")).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "Variable 1 takes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add secret" })).toBeNull();
+    expect(screen.queryByText("spec.secrets")).toBeNull();
+    expect(screen.queryByRole("button", { name: /environment, secrets/ })).toBeNull();
+    await createAllowed(a, "api");
+    expect(secretCalls(a)).toEqual([]);
+  });
+
+  it("says the project has no opaque secret, and sends nothing that names none", async () => {
+    const a = api({ containers: async () => ({ items: [] }), perms: [use, "secrets.secrets.apply"], secrets: async () => ({ items: [login()] }) });
+    render(<CreateMachine kind="container" size="s" />, { wrapper: withApi(a) });
+    openFold();
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
+    fireEvent.change(screen.getByLabelText("Variable 1 name"), { target: { value: "TOKEN" } });
+    await fromSecret(1);
+    await screen.findByText("No opaque secret");
+    expect(screen.getByText(/This project has no opaque secret\. Its registry logins and Tailscale keys are not read by containers\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add secret" }));
+    expect(within(screen.getByRole("listbox", { name: "Source" })).getByText(/This project has no opaque secret/)).toBeTruthy();
+    // Whoever may create a secret is offered New secret on an opaque one, by each empty list.
+    expect(screen.getAllByText("New opaque secret")).toHaveLength(2);
+    fill("api");
+    await screen.findByText(/The variable TOKEN has no secret and key chosen\./);
+    expect(screen.getByText(/Secret 1 has no source\./)).toBeTruthy();
+    expect(submitButton().disabled).toBe(true);
+    submit();
+    expect(writes(a)).toEqual([]);
+    expect(document.body.textContent).not.toMatch(/hunter2/);
+  });
+
+  it("says the secrets are loading, then did not load, and lists them once asked again", async () => {
+    let answer: () => Promise<{ items: Secret[] }> = () => never();
+    const a = api({ containers: async () => ({ items: [] }), perms: [use], secrets: () => answer() });
+    render(<CreateMachine kind="container" size="s" />, { wrapper: withApi(a) });
+    openFold();
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
+    await fromSecret(1);
+    await waitFor(() => expect(a.calls).toContain("ListSecrets"));
+    expect(screen.getByRole("option", { name: "loading…" })).toBeTruthy();
+    expect((screen.getByLabelText("Variable 1 secret") as HTMLSelectElement).disabled).toBe(true);
+    cleanup();
+
+    answer = async () => {
+      throw new ConnectError("the apiserver is unavailable", Code.Unavailable);
+    };
+    const b = api({ containers: async () => ({ items: [] }), perms: [use], secrets: () => answer() });
+    render(<CreateMachine kind="container" size="s" />, { wrapper: withApi(b) });
+    openFold();
+    fireEvent.click(screen.getByRole("button", { name: "Add variable" }));
+    await fromSecret(1);
+    await screen.findByText("The secrets did not load");
+    answer = all;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(options("Variable 1 secret")).toEqual(["", "cf-tunnel", "db-creds"]));
+    expect(screen.queryByText("The secrets did not load")).toBeNull();
   });
 });
