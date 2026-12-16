@@ -121,7 +121,19 @@ the front door (`front-door.md`) from the same release as the binaries.
   shell splits it (quotes and backslashes only, `web/src/lib/shell-words.ts`),
   with the words shown under it; an unclosed quote is refused. Restart is
   `always`, `on-failure` or `no`, `always` being the API's default and
-  left out of the manifest. Folded, it shows what was changed. Ports are
+  left out of the manifest. Folded, it shows what was changed. An env
+  var takes a value or, by a value | secret switch, a key of one of the
+  project's opaque secrets, picked from the secret's `status.keys`; a
+  Secrets block lists `spec.secrets` (source, key, target, mode) as the
+  volume picker lists volumes, each row saying where it is under
+  `/run/secrets`. Both are drawn only for `secrets.secrets.use`, show the
+  secrets' names and keys and never a value, and say when the project has
+  no opaque secret (linking New secret on one, in a new tab, for whoever
+  may create it) or none of the name given. Changing either restarts the
+  container, as the edit's changes say; a container's page lists its
+  secrets by reference and says which env vars hold an older value than
+  their secret's files, from `status.secrets`, until it restarts
+  (`workload-secrets.md`). Ports are
   not on it: a port that is not public opens nothing (who may reach a
   container is its security groups'), and a public one is a PRIVATE
   endpoint, which a form would have to say plainly before it offers them.
@@ -1317,7 +1329,8 @@ Settled with the owner on screenshots before the pages read the API.
   anyway is dropped in the list's query function, before the query cache
   keeps the answer. Its content HMAC is not shown. A secret's page shows
   which containers name it, from the project's containers'
-  `spec.imagePullSecrets`.
+  `spec.imagePullSecrets`, `spec.secrets` and env `secretKeyRef`s.
+  An opaque secret is labelled Opaque and shows no registries.
 - **New secret takes a registry login or a pasted Docker config**: a
   registry, username and password, which the console writes as the
   Docker config `docker login` writes, or the config as given. The
@@ -1333,6 +1346,16 @@ Settled with the owner on screenshots before the pages read the API.
   (`web/src/lib/create.ts`). Its command is
   `hangar create secret registry NAME --create-only --from-docker-config FILE`,
   which names a file and never a value.
+- **New secret also takes an opaque secret** (`workload-secrets.md`),
+  chosen beside a registry login, or opened on it by `?type=opaque`: a
+  row per key, its value typed in a masked field or read from a file in
+  the browser, the file's name its key when none is typed. A key that is
+  not a file name is marked on its row; a key given twice, one with no
+  value, and more than 64 KiB in all are refused. Its values go to the
+  call as a registry login's do. Its command is
+  `hangar create secret opaque NAME --create-only --from-file KEY=FILE ...`,
+  a file for every key, never `--from-literal`, which would put a value
+  on the command line. Settled with the owner on screenshots (2026-12).
 - **Replace value** takes a secret's whole value again, in New secret's
   fields (`web/src/components/secret-values.tsx`): its values are
   write-only, so nothing of the old one is shown or kept. The dialog says
@@ -1349,7 +1372,12 @@ Settled with the owner on screenshots before the pages read the API.
   builds the secret afresh: the dialog says beside it that the command sets
   no labels, so it drops the secret's, and replaces the secret whatever
   changed since it was read. No manifest is shown, which would hold the
-  value.
+  value. An opaque secret's dialog starts from its keys, each value empty,
+  and says every value is entered again: none is read back, and a key left
+  out or removed is gone once applied. It says which containers read the
+  secret, their files taking the new values at once and their env at their
+  next restart; its command is `hangar create secret opaque NAME
+  --from-file KEY=FILE ...` for the keys in the dialog.
 - **A secret's labels are shown and not edited**: every apply of a secret
   carries its value, which the console cannot read back, so its page says
   beside them that they change only with the value, by `hangar apply`, and

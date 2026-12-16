@@ -26,7 +26,7 @@ import {
   type EnvVar,
 } from "@hangar/api/hangar/compute/v1alpha1/container_pb";
 import { SecretType, type Secret } from "@hangar/api/hangar/secrets/v1alpha1/secret_pb";
-import { Check, ChevronDown, ChevronRight, FileKey, Info, KeyRound, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, FileKey, Info, KeyRound, Plus, Trash2, X } from "lucide-react";
 import { Input, Select } from "@/components/form";
 import { ErrorNotice, Skeleton } from "@/components/states";
 import { Button } from "@/components/ui";
@@ -34,6 +34,7 @@ import { cn } from "@/lib/cn";
 import { useSecrets } from "@/lib/credentials";
 import { splitWords } from "@/lib/shell-words";
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 
 export type Restart = "always" | "on-failure" | "no";
 /** An env var: a value, or with `from` a key of a Secret, `value` then unused. */
@@ -136,6 +137,7 @@ export function ContainerAdvanced({
   onToggle,
   project,
   maySecrets,
+  mayCreateSecrets = false,
 }: {
   value: Advanced;
   onChange: (a: Advanced) => void;
@@ -144,6 +146,8 @@ export function ContainerAdvanced({
   project: string;
   /** Whether the caller holds secrets.secrets.use: without it no control names a Secret. */
   maySecrets: boolean;
+  /** Whether the caller may create a secret, for the empty list's link to New secret. */
+  mayCreateSecrets?: boolean;
 }) {
   const set = (patch: Partial<Advanced>) => onChange({ ...a, ...patch });
   const [sourceOpen, setSourceOpen] = useState<number | null>(null);
@@ -235,6 +239,7 @@ export function ContainerAdvanced({
                     i={i}
                     project={project}
                     maySecrets={maySecrets}
+                    mayCreateSecrets={mayCreateSecrets}
                     onChange={(r) => set({ env: a.env.map((x, j) => (j === i ? r : x)) })}
                     onRemove={() => set({ env: a.env.filter((_, j) => j !== i) })}
                   />
@@ -259,6 +264,7 @@ export function ContainerAdvanced({
                 onChange={(secrets) => set({ secrets })}
                 project={project}
                 editable={maySecrets}
+                mayCreateSecrets={mayCreateSecrets}
                 open={sourceOpen}
                 onOpen={setSourceOpen}
               />
@@ -278,12 +284,32 @@ function useOpaqueSecrets(project: string, enabled: boolean) {
 
 const secretName = (s: Secret) => s.metadata?.name ?? "";
 
+/** New secret on an opaque secret, in a tab of its own: leaving this form would drop what it holds. */
+function NewOpaqueLink({ project }: { project: string }) {
+  return (
+    <>
+      {" "}
+      <Link
+        to="/projects/$project/new/secret"
+        params={{ project }}
+        search={{ type: "opaque" }}
+        target="_blank"
+        className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
+      >
+        New opaque secret
+        <ArrowUpRight className="size-3" />
+      </Link>
+    </>
+  );
+}
+
 /** One env var: its name, and a value or a Secret's key, chosen by a two-way switch. */
 function EnvField({
   row: e,
   i,
   project,
   maySecrets,
+  mayCreateSecrets,
   onChange,
   onRemove,
 }: {
@@ -291,6 +317,7 @@ function EnvField({
   i: number;
   project: string;
   maySecrets: boolean;
+  mayCreateSecrets: boolean;
   onChange: (r: EnvRow) => void;
   onRemove: () => void;
 }) {
@@ -400,6 +427,7 @@ function EnvField({
       {none && (
         <p className="mt-1.5 text-[11.5px] text-subtle sm:pl-[15.25rem]">
           This project has no opaque secret.{secrets.others.length > 0 && " Its registry logins and Tailscale keys are not read by containers."}
+          {mayCreateSecrets && <NewOpaqueLink project={project} />}
         </p>
       )}
       {missing && !none && (
@@ -425,6 +453,7 @@ function SecretFiles({
   onChange,
   project,
   editable,
+  mayCreateSecrets,
   open,
   onOpen,
 }: {
@@ -432,6 +461,7 @@ function SecretFiles({
   onChange: (rows: SecretRow[]) => void;
   project: string;
   editable: boolean;
+  mayCreateSecrets: boolean;
   open: number | null;
   onOpen: (i: number | null) => void;
 }) {
@@ -531,6 +561,7 @@ function SecretFiles({
                   <div className="px-3 py-2 text-[12px] text-subtle">
                     This project has no opaque secret.
                     {secrets.others.length > 0 && " Its registry logins and Tailscale keys are not read by containers."}
+                    {mayCreateSecrets && <NewOpaqueLink project={project} />}
                   </div>
                 ) : (
                   secrets.items.map((s) => {

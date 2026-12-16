@@ -121,6 +121,88 @@ spec:
 	}
 }
 
+// TestCreateOpaqueSecret: an opaque secret is made from --from-file and
+// --from-literal, repeated, a file's base name its key when none is given;
+// each apply replaces all its keys, and no output of the CLI, its errors
+// included, shows a value.
+func TestCreateOpaqueSecret(t *testing.T) {
+	w := newWorld(t)
+	w.as("alice@example.com")
+	w.must(stack, "apply", "-f", "-")
+
+	dir := t.TempDir()
+	password := filepath.Join(dir, "db-password")
+	cert := filepath.Join(dir, "tls.crt")
+	for path, v := range map[string]string{password: "pw-" + cliCanary, cert: "cert-" + cliCanary} {
+		if err := os.WriteFile(path, []byte(v), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := w.must("", "create", "secret", "opaque", "db", "--from-literal", "username=user-"+cliCanary, "--from-file", "password="+password, "--from-file", cert)
+	if out != "secret/db created, with 3 keys\n" {
+		t.Errorf("create printed %q", out)
+	}
+	var keys string
+	testutil.Eventually(t, "get secret listing its keys", func() (bool, string) {
+		keys = w.must("", "get", "secret", "db", "-o", "json")
+		return strings.Contains(keys, "tls.crt"), keys
+	})
+	for _, k := range []string{"username", "password", "tls.crt"} {
+		if !strings.Contains(keys, k) {
+			t.Errorf("the secret's keys %s lack %s", keys, k)
+		}
+	}
+
+	// A key from stdin; the apply replaces every key, so the others go.
+	if out := w.must("token-"+cliCanary, "create", "secret", "opaque", "db", "--from-file", "token=-"); out != "secret/db applied, with 1 key\n" {
+		t.Errorf("create again from stdin printed %q", out)
+	}
+	testutil.Eventually(t, "the secret holding the one key applied", func() (bool, string) {
+		keys = w.must("", "get", "secret", "db", "-o", "json")
+		return strings.Contains(keys, "token") && !strings.Contains(keys, "username"), keys
+	})
+
+	r := w.run("", "create", "secret", "opaque", "db", "--create-only", "--from-literal", "a="+cliCanary)
+	if r.code != cli.ExitConflict || !strings.Contains(r.err, "secret/db already exists") {
+		t.Errorf("create --create-only of an existing secret: exit %d, %q %q; want %d naming secret/db", r.code, r.out, r.err, cli.ExitConflict)
+	}
+
+	var all strings.Builder
+	all.WriteString(r.out + r.err)
+	for _, args := range [][]string{{"get", "secret"}, {"get", "secret", "db", "-o", "yaml"}, {"get", "secret", "db", "-o", "json"}} {
+		all.WriteString(w.must("", args...))
+	}
+
+	for _, c := range []struct {
+		what, stdin, want string
+		args              []string
+	}{
+		{"no key", "", "--from-file or --from-literal is required", []string{"x"}},
+		{"a literal with no =", "", "--from-literal number 1 is not KEY=VALUE", []string{"x", "--from-literal", cliCanary}},
+		{"a key starting with ..", "", `key "..x" must be a file name`, []string{"x", "--from-literal", "..x=" + cliCanary}},
+		{"a key with a slash", "", `key "a/b" must be a file name`, []string{"x", "--from-literal", "a/b=" + cliCanary}},
+		{"a key twice", "", `key "a" is given twice`, []string{"x", "--from-literal", "a=" + cliCanary, "--from-literal", "a=" + cliCanary}},
+		{"stdin twice", cliCanary, "stdin is read once", []string{"x", "--from-file", "a=-", "--from-file", "b=-"}},
+		{"stdin with no key", cliCanary, "names no file", []string{"x", "--from-file", "-"}},
+		// The OS words the error itself ("no such file" on Linux, "cannot
+		// find the file" on Windows), so only the path is looked for.
+		{"a file that is not there", "", filepath.Join(dir, "missing"), []string{"x", "--from-file", "a=" + filepath.Join(dir, "missing")}},
+		{"more than a secret holds", strings.Repeat("v", 64*1024+1), "larger than a secret may hold", []string{"x", "--from-file", "a=-"}},
+	} {
+		r := w.run(c.stdin, append([]string{"create", "secret", "opaque"}, c.args...)...)
+		if r.code == 0 || !strings.Contains(r.err, c.want) {
+			t.Errorf("%s: exit %d, %q %q; want an error saying %q", c.what, r.code, r.out, r.err, c.want)
+		}
+		all.WriteString(r.out + r.err)
+	}
+	if strings.Contains(all.String(), cliCanary) || strings.Contains(all.String(), "sealed") {
+		t.Errorf("the CLI showed a value or its sealed form:\n%s", all.String())
+	}
+	if help := w.must("", "create", "secret", "opaque", "--help"); !strings.Contains(help, "--from-literal") || !strings.Contains(help, "shell history") {
+		t.Errorf("create secret opaque --help does not show --from-literal and its warning:\n%s", help)
+	}
+}
+
 // TestCreateTailscaleSecret: a tailscale-auth secret is made from an auth
 // key in a file or on stdin, and no output shows the key again.
 func TestCreateTailscaleSecret(t *testing.T) {

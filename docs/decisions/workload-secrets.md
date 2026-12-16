@@ -51,6 +51,10 @@ Three things constrain how it can be done:
   Everything `secrets.md` says of a Secret holds: write-only, every apply
   carries the data, sealed with a data key of its own under the KEK, its
   status saying its keys and a keyed HMAC, never a value.
+  `hangar create secret opaque NAME` makes one from `--from-file
+  [KEY=]FILE` and `--from-literal KEY=VALUE`, each repeated as kubectl's
+  are (a literal stays in shell history, which its help says), and the
+  console's New secret from typed values or files; neither echoes a value.
 - **Only an `opaque` Secret reaches a workload.** A container or VM naming a
   `registry-auth` or `tailscale-auth` Secret as one of its secrets is
   refused at apply: those stay the platform's to use, so a pull login or an
