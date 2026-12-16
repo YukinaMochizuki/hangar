@@ -45,6 +45,8 @@ export const perms = {
   secretDelete: "secrets.secrets.delete",
   tokenApply: "iam.servicetokens.apply",
   tokenDelete: "iam.servicetokens.delete",
+  /** Naming a Secret for a container's process to read, as a file or an env var. */
+  secretUse: "secrets.secrets.use",
 } as const;
 
 /** The key a registry-auth secret holds its Docker config under. */
@@ -190,7 +192,7 @@ export function withoutValuesAll(res: ListSecretsResponse): ListSecretsResponse 
  * alone: value fields are dropped in the query function, so the query
  * cache never holds one.
  */
-export function useSecrets(project: string, opts: ListOpts = {}): Loaded<Secret> {
+export function useSecrets(project: string, opts: ListOpts & { enabled?: boolean } = {}): Loaded<Secret> {
   const transport = useTransport();
   const base = createQueryOptions(SecretService.method.listSecrets, { project, pageSize }, { transport });
   const q = useTanstackQuery({

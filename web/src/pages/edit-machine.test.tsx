@@ -18,6 +18,7 @@ import { PortForwardSchema, PortForwardService, Protocol, type PortForward } fro
 import { ImageSchema, ImageService } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
 import { ProjectService } from "@hangar/api/hangar/tenancy/v1alpha1/project_pb";
 import { TenantService } from "@hangar/api/hangar/tenancy/v1alpha1/tenant_pb";
+import { SecretSchema, SecretService, SecretType } from "@hangar/api/hangar/secrets/v1alpha1/secret_pb";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MachineActions, MachineRowMenu, useMachineActions } from "@/components/machine-actions";
@@ -148,6 +149,14 @@ function api(f: Fake = {}) {
     r.service(ImageService, { listImages: () => ({ items: [create(ImageSchema, { metadata: { name: "ubuntu-24.04" }, spec: { os: "ubuntu", version: "24.04" } })] }) });
     r.service(DiskService, { listDisks: () => ({ items: [create(DiskSchema, { metadata: { name: "pg-data", project: "demo" }, spec: { size: "5Gi" } })] }) });
     r.service(FileShareService, { listFileShares: () => ({ items: [] }) });
+    r.service(SecretService, {
+      listSecrets: () => ({
+        items: [
+          create(SecretSchema, { metadata: { name: "db-creds", project: "demo" }, spec: { type: SecretType.OPAQUE }, status: { keys: ["password", "url"] } }),
+          create(SecretSchema, { metadata: { name: "cf-tunnel", project: "demo" }, spec: { type: SecretType.OPAQUE }, status: { keys: ["token"] } }),
+        ],
+      }),
+    });
     r.service(PortForwardService, {
       listPortForwards: () => ({ items: f.forwards ?? [] }),
       applyPortForward: (req) => ({ portForward: req.portForward, created: true }),
@@ -692,5 +701,62 @@ describe("the edit page of a burstable machine", () => {
     await openEdit("Container", { container: burstable, prices: { cpu: "0.6", cpuBurstable20: "0.15", memory: "0.2" } });
     await waitFor(() => expect(within(sizeCard("B2")).getByText("TWD 511")).toBeTruthy());
     expect(screen.queryByText(/guaranteed/)).toBeNull();
+  });
+});
+
+describe("the edit page of a container that reads secrets", () => {
+  const use = "secrets.secrets.use";
+  // DATABASE_URL takes db-creds' url; cf-tunnel's token is a file owned by 1000:2000, which the form does not show.
+  const api_ = () =>
+    create(ContainerSchema, {
+      metadata: { name: "web", project: "demo", uid: "u-web", resourceVersion: 21n },
+      spec: {
+        image: "nginx:1",
+        env: [{ name: "DATABASE_URL", valueFrom: { secretKeyRef: { name: "db-creds", key: "url" } } }],
+        secrets: [{ source: "cf-tunnel", target: "tunnel-token", key: "token", uid: 1000, gid: 2000, mode: 0o440 }],
+        resources: { cpu: "1", memory: "512Mi" },
+      },
+    });
+  const openFold = () => fireEvent.click(screen.getByRole("button", { name: /Entrypoint, command, restart, environment/ }));
+
+  it("prefills env from a Secret and the secrets, says No change, and says changing them restarts the container", async () => {
+    const a = await openEdit("Container", { container: api_, perms: () => [...applyPerms, use] });
+    openFold();
+    // The key is shown as named, and the Secret's other keys once the list has come.
+    await waitFor(() => expect([...(screen.getByLabelText("Variable 1 key") as HTMLSelectElement).options].map((o) => o.value)).toEqual(["", "password", "url"]));
+    expect((screen.getByLabelText("Variable 1 key") as HTMLSelectElement).value).toBe("url");
+    expect((screen.getByLabelText("Variable 1 secret") as HTMLSelectElement).value).toBe("db-creds");
+    expect((screen.getByLabelText("Mode") as HTMLInputElement).value).toBe("0440");
+    expect(screen.getByText("No change.")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Variable 1 key"), { target: { value: "password" } });
+    fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "0400" } });
+    expect(screen.getByText("Restarts the container")).toBeTruthy();
+    expect(screen.getByText("DATABASE_URL changed")).toBeTruthy();
+    expect(screen.getByText("/run/secrets/tunnel-token changed")).toBeTruthy();
+    fireEvent.click(applyButton());
+    await waitFor(() => expect(applies(a)).toHaveLength(1));
+    const c = applies(a)[0]!.obj as Container;
+    expect(c.spec?.env[0]?.valueFrom?.secretKeyRef).toMatchObject({ name: "db-creds", key: "password" });
+    expect(c.spec?.secrets.map((s) => ({ source: s.source, target: s.target, key: s.key, uid: s.uid, gid: s.gid, mode: s.mode }))).toEqual([
+      { source: "cf-tunnel", target: "tunnel-token", key: "token", uid: 1000, gid: 2000, mode: 0o400 },
+    ]);
+  });
+
+  it("without secrets.secrets.use shows them unchangeable, and keeps them through another change", async () => {
+    const a = await openEdit("Container", { container: api_ });
+    openFold();
+    expect((screen.getByLabelText("Variable 1 secret") as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText("Mode") as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("radiogroup", { name: "Variable 1 takes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add secret" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove secret" })).toBeNull();
+    expect(a.calls).not.toContain("ListSecrets");
+    fireEvent.change(screen.getByLabelText("Image"), { target: { value: "nginx:2" } });
+    fireEvent.click(applyButton());
+    await waitFor(() => expect(applies(a)).toHaveLength(1));
+    const c = applies(a)[0]!.obj as Container;
+    expect(c.spec?.env).toEqual(api_().spec?.env);
+    expect(c.spec?.secrets).toEqual(api_().spec?.secrets);
   });
 });
