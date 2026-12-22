@@ -178,6 +178,12 @@ func validateVirtualMachine(ctx context.Context, s *Server, p auth.Principal, ol
 	if err := validateVMTPM(s, old, vm); err != nil {
 		return err
 	}
+	if err := validateVMSecrets("spec.secrets", spec.GetSecrets()); err != nil {
+		return err
+	}
+	if err := s.checkSecretsUsable(ctx, p, vm.GetMetadata().GetProject(), "virtual machine "+vm.GetMetadata().GetName(), spec.GetSecrets()); err != nil {
+		return err
+	}
 	if n := len(spec.GetSshAuthorizedKeys()); n > maxSSHKeys {
 		return invalid("spec.ssh_authorized_keys: %d keys, at most %d", n, maxSSHKeys)
 	}
@@ -228,13 +234,44 @@ func validateVirtualMachine(ctx context.Context, s *Server, p auth.Principal, ol
 }
 
 // warnVirtualMachine tells the caller what a VM gives up by having a serial
-// number of its own: the one cloud-init finds its seed by.
-func warnVirtualMachine(_ context.Context, _ *Server, obj proto.Message) []string {
-	if obj.(*computev1alpha1.VirtualMachine).GetSpec().GetPlatform().GetSerialNumber() == "" {
-		return nil
+// number of its own, the one cloud-init finds its seed by, and which of the
+// Secrets it names do not exist.
+func warnVirtualMachine(ctx context.Context, s *Server, obj proto.Message) []string {
+	vm := obj.(*computev1alpha1.VirtualMachine)
+	var out []string
+	if vm.GetSpec().GetPlatform().GetSerialNumber() != "" {
+		out = append(out, "spec.platform.serial_number replaces the serial number the guest's cloud-init finds the platform's seed by: "+
+			"unless the image provides its own, the VM gets no user_data, ssh_authorized_keys or trust in the platform's SSH CA, and hangar ssh cannot log in to it")
 	}
-	return []string{"spec.platform.serial_number replaces the serial number the guest's cloud-init finds the platform's seed by: " +
-		"unless the image provides its own, the VM gets no user_data, ssh_authorized_keys or trust in the platform's SSH CA, and hangar ssh cannot log in to it"}
+	project := vm.GetMetadata().GetProject()
+	for _, n := range vm.GetSpec().GetSecrets() {
+		sec, err := s.liveSecret(ctx, project, n)
+		if err != nil {
+			s.log.Error("reading a secret a virtual machine names", "project", project, "secret", n, "error", err)
+			continue
+		}
+		if sec == nil {
+			out = append(out, fmt.Sprintf("secret %q does not exist in project %q: the VM's metadata service answers it as not found until it does", n, project))
+		}
+	}
+	return out
+}
+
+// validateVMSecrets checks the Secret names a VM's spec.secrets, or its
+// machine's spec.firmware.secrets, holds; field is its path, for errors.
+func validateVMSecrets(field string, names []string) error {
+	if len(names) > MaxVMSecrets {
+		return invalid("%s: %d, at most %d", field, len(names), MaxVMSecrets)
+	}
+	for i, n := range names {
+		if err := ValidName(n); err != nil {
+			return invalid("%s[%d]: %v", field, i, err)
+		}
+		if slices.Contains(names[:i], n) {
+			return invalid("%s[%d]: secret %q is named twice", field, i, n)
+		}
+	}
+	return nil
 }
 
 // validateRootDisk checks a VM's root disk: one it names, or one made from
@@ -638,6 +675,7 @@ func vmMachineSpec(vm *computev1alpha1.VirtualMachine, caKey string) (*computev1
 			},
 			SystemSerialNumber: spec.GetPlatform().GetSerialNumber(),
 			Tpm:                vmHasTPM(vm),
+			Secrets:            slices.Clone(spec.GetSecrets()),
 		}},
 		// Only a guest that powers itself off, which ends its boot well,
 		// stays off, as a VM's on a cloud does; a crash, or its host

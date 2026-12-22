@@ -248,7 +248,15 @@ type VirtualMachineSpec struct {
 	Platform *VirtualMachinePlatform `protobuf:"bytes,9,opt,name=platform,proto3" json:"platform,omitempty"`
 	// A TPM 2.0 for the guest. Set it when the VM is created: it cannot
 	// change afterwards. See docs/decisions/vm-tpm.md.
-	Tpm           *VirtualMachineTPM `protobuf:"bytes,10,opt,name=tpm,proto3" json:"tpm,omitempty"`
+	Tpm *VirtualMachineTPM `protobuf:"bytes,10,opt,name=tpm,proto3" json:"tpm,omitempty"`
+	// The opaque Secrets of the VM's project its guest may read, at most 16,
+	// each once: from the metadata service, at
+	// http://169.254.169.254/hangar/v1/secrets/<name>/<key>, with the header
+	// Metadata-Flavor: Hangar. Naming one needs secrets.secrets.use in the
+	// project. One that does not exist is admitted, and read as not found
+	// until it does. Changing them restarts nothing. See
+	// docs/decisions/workload-secrets.md.
+	Secrets       []string `protobuf:"bytes,11,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -349,6 +357,13 @@ func (x *VirtualMachineSpec) GetPlatform() *VirtualMachinePlatform {
 func (x *VirtualMachineSpec) GetTpm() *VirtualMachineTPM {
 	if x != nil {
 		return x.Tpm
+	}
+	return nil
+}
+
+func (x *VirtualMachineSpec) GetSecrets() []string {
+	if x != nil {
+		return x.Secrets
 	}
 	return nil
 }
@@ -1777,7 +1792,7 @@ const file_hangar_compute_v1alpha1_virtual_machine_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1a.hangar.meta.v1.ObjectMetaR\bmetadata\x12?\n" +
 	"\x04spec\x18\x04 \x01(\v2+.hangar.compute.v1alpha1.VirtualMachineSpecR\x04spec\x12E\n" +
 	"\x06status\x18\x05 \x01(\v2-.hangar.compute.v1alpha1.VirtualMachineStatusR\x06status:+\x8a\xb5\x18'\n" +
-	"\x0eVirtualMachine\x12\x0fvirtualmachines\x1a\x02vm \x01\"\xb9\x05\n" +
+	"\x0eVirtualMachine\x12\x0fvirtualmachines\x1a\x02vm \x01\"\xd3\x05\n" +
 	"\x12VirtualMachineSpec\x12N\n" +
 	"\tresources\x18\x01 \x01(\v20.hangar.compute.v1alpha1.VirtualMachineResourcesR\tresources\x12L\n" +
 	"\troot_disk\x18\x02 \x01(\v2/.hangar.compute.v1alpha1.VirtualMachineRootDiskR\brootDisk\x12A\n" +
@@ -1792,7 +1807,8 @@ const file_hangar_compute_v1alpha1_virtual_machine_proto_rawDesc = "" +
 	"fileShares\x12K\n" +
 	"\bplatform\x18\t \x01(\v2/.hangar.compute.v1alpha1.VirtualMachinePlatformR\bplatform\x12<\n" +
 	"\x03tpm\x18\n" +
-	" \x01(\v2*.hangar.compute.v1alpha1.VirtualMachineTPMR\x03tpm\"\xcb\x01\n" +
+	" \x01(\v2*.hangar.compute.v1alpha1.VirtualMachineTPMR\x03tpm\x12\x18\n" +
+	"\asecrets\x18\v \x03(\tR\asecrets\"\xcb\x01\n" +
 	"\x11VirtualMachineTPM\x12 \n" +
 	"\aenabled\x18\x01 \x01(\bB\x06\x8a\xb5\x18\x02\b\x01R\aenabled\x12P\n" +
 	"\x06source\x18\x02 \x01(\v20.hangar.compute.v1alpha1.VirtualMachineTPMSourceB\x06\x8a\xb5\x18\x02\b\x01R\x06source\x12B\n" +

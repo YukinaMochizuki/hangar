@@ -213,6 +213,11 @@ message FirmwareBoot {
   // machine only once it holds the key the state is encrypted with.
   // Changing it restarts the machine.
   bool tpm = 4;
+  // The Secrets, in the machine's project, the guest may read from the
+  // metadata service, as the VirtualMachine's spec.secrets names them.
+  // Only the machine's node gets their values, one Secret per request of
+  // the guest (WorkloadSecretService). Changing them restarts nothing.
+  repeated string secrets = 5;
 }
 
 // FileShareServerBoot boots the platform's NFS server of a FileShare: the

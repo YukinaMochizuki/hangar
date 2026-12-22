@@ -350,7 +350,10 @@ type ResolveWorkloadSecretsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Project string                 `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
 	// Names the Machine.
-	Machine       string `protobuf:"bytes,2,opt,name=machine,proto3" json:"machine,omitempty"`
+	Machine string `protobuf:"bytes,2,opt,name=machine,proto3" json:"machine,omitempty"`
+	// Asks for this Secret alone, when set: the answer lists it if the
+	// machine names it, and nothing if not.
+	Secret        string `protobuf:"bytes,3,opt,name=secret,proto3" json:"secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -399,9 +402,17 @@ func (x *ResolveWorkloadSecretsRequest) GetMachine() string {
 	return ""
 }
 
+func (x *ResolveWorkloadSecretsRequest) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
 type ResolveWorkloadSecretsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One per Secret the machine names, in the order first named.
+	// One per Secret the machine names, in the order first named; only the
+	// one asked for when the request names a secret.
 	Secrets       []*WorkloadSecret `protobuf:"bytes,1,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -539,10 +550,11 @@ const file_hangar_node_v1_credentials_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x18\n" +
 	"\amachine\x18\x02 \x01(\tR\amachine\"<\n" +
 	"\x1fResolveTailscaleAuthKeyResponse\x12\x19\n" +
-	"\bauth_key\x18\x01 \x01(\tR\aauthKey\"S\n" +
+	"\bauth_key\x18\x01 \x01(\tR\aauthKey\"k\n" +
 	"\x1dResolveWorkloadSecretsRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x18\n" +
-	"\amachine\x18\x02 \x01(\tR\amachine\"Z\n" +
+	"\amachine\x18\x02 \x01(\tR\amachine\x12\x16\n" +
+	"\x06secret\x18\x03 \x01(\tR\x06secret\"Z\n" +
 	"\x1eResolveWorkloadSecretsResponse\x128\n" +
 	"\asecrets\x18\x01 \x03(\v2\x1e.hangar.node.v1.WorkloadSecretR\asecrets\"\xd8\x01\n" +
 	"\x0eWorkloadSecret\x12\x12\n" +

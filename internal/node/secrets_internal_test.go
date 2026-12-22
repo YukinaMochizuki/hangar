@@ -82,10 +82,12 @@ type secretSource struct {
 	secrets []*nodev1.WorkloadSecret
 	err     error
 	asks    int
+	last    *nodev1.ResolveWorkloadSecretsRequest
 }
 
-func (s *secretSource) ResolveWorkloadSecrets(context.Context, *connect.Request[nodev1.ResolveWorkloadSecretsRequest]) (*connect.Response[nodev1.ResolveWorkloadSecretsResponse], error) {
+func (s *secretSource) ResolveWorkloadSecrets(_ context.Context, req *connect.Request[nodev1.ResolveWorkloadSecretsRequest]) (*connect.Response[nodev1.ResolveWorkloadSecretsResponse], error) {
 	s.asks++
+	s.last = req.Msg
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -460,5 +462,39 @@ func TestAGuestRefusingItsSecretsIsHeld(t *testing.T) {
 	obs, _ = w.ensure(t)
 	if c := ready(obs); c.GetReason() != computeapi.ReasonWaitingForSecrets || strings.Contains(c.GetMessage(), secretCanary) {
 		t.Errorf("a guest refusing: %v", c)
+	}
+}
+
+// TestAVMsSecretIsAskedForAlone: the metadata service's source asks the
+// apiserver for the one Secret a VM's guest reads, of its machine, and
+// gives its data; a Secret answered missing, or a refusal, is none to give,
+// and any other error is an error.
+func TestAVMsSecretIsAskedForAlone(t *testing.T) {
+	src := &secretSource{secrets: []*nodev1.WorkloadSecret{given("db", "h-db", map[string]string{"password": "db-1"})}}
+	a := &Agent{workloadSecrets: src}
+	data, ok, err := a.metadataSecret(t.Context(), "web", "vm-app", "db")
+	if err != nil || !ok || string(data["password"]) != secretCanary+"-db-1" {
+		t.Errorf("a secret given: %t, %v", ok, err)
+	}
+	if want := (&nodev1.ResolveWorkloadSecretsRequest{Project: "web", Machine: "vm-app", Secret: "db"}); src.last.GetProject() != want.Project ||
+		src.last.GetMachine() != want.Machine || src.last.GetSecret() != want.Secret {
+		t.Errorf("asked %v, want %v", src.last, want)
+	}
+	for what, c := range map[string]struct {
+		secrets []*nodev1.WorkloadSecret
+		err     error
+		failed  bool
+	}{
+		"missing":            {[]*nodev1.WorkloadSecret{{Name: "db", Missing: "does not exist"}}, nil, false},
+		"another secret":     {[]*nodev1.WorkloadSecret{given("api", "h-api", map[string]string{"token": "t"})}, nil, false},
+		"none":               {nil, nil, false},
+		"refused":            {nil, connect.NewError(connect.CodePermissionDenied, errors.New("denied")), false},
+		"the apiserver away": {nil, connect.NewError(connect.CodeUnavailable, errors.New("away")), true},
+	} {
+		src.secrets, src.err = c.secrets, c.err
+		data, ok, err := a.metadataSecret(t.Context(), "web", "vm-app", "db")
+		if ok || data != nil || (err != nil) != c.failed {
+			t.Errorf("%s: %d keys, %t, %v", what, len(data), ok, err)
+		}
 	}
 }

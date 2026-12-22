@@ -65,6 +65,14 @@ message VirtualMachineSpec {
   // A TPM 2.0 for the guest. Set it when the VM is created: it cannot
   // change afterwards. See docs/decisions/vm-tpm.md.
   VirtualMachineTPM tpm = 10;
+  // The opaque Secrets of the VM's project its guest may read, at most 16,
+  // each once: from the metadata service, at
+  // http://169.254.169.254/hangar/v1/secrets/<name>/<key>, with the header
+  // Metadata-Flavor: Hangar. Naming one needs secrets.secrets.use in the
+  // project. One that does not exist is admitted, and read as not found
+  // until it does. Changing them restarts nothing. See
+  // docs/decisions/workload-secrets.md.
+  repeated string secrets = 11;
 }
 
 // VirtualMachineTPM is a VM's TPM. Its state is the VM's alone: kept, encrypted,

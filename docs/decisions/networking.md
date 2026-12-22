@@ -482,6 +482,10 @@ address.
   data. It takes GET only, with bounded headers and timeouts, at most 16
   connections a network and 4 a machine, so no machine keeps the others'
   cloud-init waiting, and stops with a deadline, as the resolver does.
+  Under `/hangar/v1/secrets/` it serves a VM of its node the opaque
+  Secrets the VM names, asked of the apiserver at each request, only with
+  the header `Metadata-Flavor: Hangar` and no `X-Forwarded-For`, and at
+  most 10 requests a second from one address (`workload-secrets.md`).
 - **`SecurityGroup`** works as in AWS (`internal/secgroup`): a group belongs
   to one network; an interface names up to 5 of its network's groups in
   `spec.interfaces[].securityGroups`; rules are allow-only, stateful, by

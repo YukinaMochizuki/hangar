@@ -300,12 +300,13 @@ func (UnimplementedTailscaleAuthKeyServiceHandler) ResolveTailscaleAuthKey(conte
 // WorkloadSecretServiceClient is a client for the hangar.node.v1.WorkloadSecretService service.
 type WorkloadSecretServiceClient interface {
 	// ResolveWorkloadSecrets returns the data of each Secret the machine's
-	// spec.container names, in its secrets or an env var's secret_key_ref.
-	// Only the node the machine is placed on may ask, while the machine is
-	// not being deleted. A Secret that does not exist, is not of type
-	// opaque, or does not open is listed with the reason, and no data. The
-	// node hands the values to the guest agent, and never writes or logs
-	// them.
+	// spec.container names, in its secrets or an env var's secret_key_ref,
+	// or its spec.firmware.secrets names, whole. Only the node the machine
+	// is placed on may ask, while the machine is not being deleted. A
+	// Secret that does not exist, is not of type opaque, or does not open is
+	// listed with the reason, and no data. The node hands the values to the
+	// guest agent, or answers the guest's request with them, and never
+	// writes or logs them.
 	ResolveWorkloadSecrets(context.Context, *connect.Request[v1.ResolveWorkloadSecretsRequest]) (*connect.Response[v1.ResolveWorkloadSecretsResponse], error)
 }
 
@@ -343,12 +344,13 @@ func (c *workloadSecretServiceClient) ResolveWorkloadSecrets(ctx context.Context
 // service.
 type WorkloadSecretServiceHandler interface {
 	// ResolveWorkloadSecrets returns the data of each Secret the machine's
-	// spec.container names, in its secrets or an env var's secret_key_ref.
-	// Only the node the machine is placed on may ask, while the machine is
-	// not being deleted. A Secret that does not exist, is not of type
-	// opaque, or does not open is listed with the reason, and no data. The
-	// node hands the values to the guest agent, and never writes or logs
-	// them.
+	// spec.container names, in its secrets or an env var's secret_key_ref,
+	// or its spec.firmware.secrets names, whole. Only the node the machine
+	// is placed on may ask, while the machine is not being deleted. A
+	// Secret that does not exist, is not of type opaque, or does not open is
+	// listed with the reason, and no data. The node hands the values to the
+	// guest agent, or answers the guest's request with them, and never
+	// writes or logs them.
 	ResolveWorkloadSecrets(context.Context, *connect.Request[v1.ResolveWorkloadSecretsRequest]) (*connect.Response[v1.ResolveWorkloadSecretsResponse], error)
 }
 

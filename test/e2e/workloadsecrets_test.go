@@ -17,6 +17,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/conditions"
 	"github.com/YukinaMochizuki/hangar/internal/apiserver"
 	"github.com/YukinaMochizuki/hangar/internal/computeapi"
+	"github.com/YukinaMochizuki/hangar/internal/node/metadata"
 	"github.com/YukinaMochizuki/hangar/internal/secrets"
 	"github.com/YukinaMochizuki/hangar/internal/testutil"
 )
@@ -46,7 +47,8 @@ func (b *lockedBuffer) String() string {
 }
 
 // newWorkloadSecretsWorld is a world whose apiserver holds a keyring, and
-// whose apiserver and agent log, at debug, to the buffer returned.
+// whose apiserver, agent and metadata service log, at debug, to the buffer
+// returned.
 func newWorkloadSecretsWorld(t *testing.T) (*world, *lockedBuffer) {
 	t.Helper()
 	keys, err := secrets.NewKeyring(secrets.NewKEK("test"))
@@ -57,6 +59,7 @@ func newWorkloadSecretsWorld(t *testing.T) (*world, *lockedBuffer) {
 	log := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	w := newIdleWorldWith(t, func(c *apiserver.Config) { c.Secrets, c.Logger = keys, log })
 	w.agentLog = log
+	w.metadata = metadata.New(metadata.Config{Log: log})
 	w.startAgent()
 	t.Cleanup(func() {
 		if strings.Contains(logs.String(), workloadCanary) {
