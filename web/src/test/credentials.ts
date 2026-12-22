@@ -1,6 +1,6 @@
 // What the Secrets and Service tokens pages' tests share: an in-memory API
 // holding secrets, service tokens, the role bindings naming them and the
-// containers naming secrets, issuing obviously fake token secrets, and
+// containers and VMs naming secrets, issuing obviously fake token secrets, and
 // answering which permissions the caller holds. Also a reader of
 // everything the query client keeps, to assert that no value or secret
 // survives a dialog.
@@ -10,6 +10,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { QueryClient } from "@tanstack/react-query";
 import { ContainerSchema, ContainerService, type Container } from "@hangar/api/hangar/compute/v1alpha1/container_pb";
+import { VirtualMachineSchema, VirtualMachineService, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { AccountService } from "@hangar/api/hangar/iam/v1alpha1/account_pb";
 import { RoleBindingSchema, RoleBindingService, type RoleBinding } from "@hangar/api/hangar/iam/v1alpha1/role_binding_pb";
 import {
@@ -75,6 +76,11 @@ export function container(name: string, pullSecrets: string[]): Container {
   return create(ContainerSchema, { metadata: { name, project }, spec: { image: `registry.example.com/${name}:1`, imagePullSecrets: pullSecrets } });
 }
 
+/** vm is a VirtualMachine of the project naming Secrets its guest reads. */
+export function vm(name: string, secrets: string[]): VirtualMachine {
+  return create(VirtualMachineSchema, { metadata: { name, project }, spec: { secrets } });
+}
+
 /** The fake secrets the issuer answers: hgr_ and 43 more characters, obviously not real. */
 export const issued = ["hgr_EXAMPLEfirstEXAMPLEfirstEXAMPLEfirst00000", "hgr_EXAMPLEsecondEXAMPLEsecondEXAMPLEsecond0"];
 
@@ -85,6 +91,8 @@ export type Fake = {
   tokens?: () => Promise<{ items: ServiceToken[] }>;
   bindings?: () => Promise<{ items: RoleBinding[] }>;
   containers?: () => Promise<{ items: Container[] }>;
+  /** The project's VMs; none unless set. */
+  vms?: () => Promise<{ items: VirtualMachine[] }>;
   /** What TestPermissions answers the caller holds; unset, every permission asked. */
   perms?: () => Promise<string[]>;
   /** Sees each ApplySecret; what it throws is the API's answer. */
@@ -145,6 +153,7 @@ export function credentialsApi(f: Fake) {
     });
     r.service(RoleBindingService, { listRoleBindings: () => (f.bindings ? f.bindings() : { items: [] }) });
     r.service(ContainerService, { listContainers: () => (f.containers ? f.containers() : { items: [] }) });
+    r.service(VirtualMachineService, { listVirtualMachines: () => (f.vms ? f.vms() : { items: [] }) });
     r.service(AccountService, {
       testPermissions: async (req) => {
         const held = f.perms ? await f.perms() : req.permissions;

@@ -85,13 +85,21 @@ describe("SecretList", () => {
     expect(a.calls).toContain("ListContainers");
   });
 
-  it("says which containers name a secret is not known when they did not load", async () => {
+  it("says which containers and VMs name a secret is not known when either did not load", async () => {
     const a = credentialsApi({
       secrets: async () => ({ items: [secret("login")] }),
       containers: () => Promise.reject(new ConnectError("no", Code.Unavailable)),
     });
     render(<SecretList />, { wrapper: withApi(a) });
-    await within(await screen.findByRole("table")).findByText("not known: the containers did not load");
+    await within(await screen.findByRole("table")).findByText("not known: the containers and VMs did not load");
+    cleanup();
+    const b = credentialsApi({
+      secrets: async () => ({ items: [secret("login")] }),
+      containers: async () => ({ items: [container("api", ["login"])] }),
+      vms: () => Promise.reject(new ConnectError("no", Code.Unavailable)),
+    });
+    render(<SecretList />, { wrapper: withApi(b) });
+    await within(await screen.findByRole("table")).findByText("not known: the containers and VMs did not load");
   });
 
   it("shows a secret the apiserver cannot open, and one not checked yet", async () => {

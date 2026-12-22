@@ -3,7 +3,7 @@
 // An opaque secret in the console: New secret takes its keys, each typed or
 // read from a file, and sends them in one create-only ApplySecret; Replace
 // value starts from its keys, every value entered again; the list and page
-// label it and count the containers reading it. No value is shown, kept
+// label it and count the containers and VMs reading it. No value is shown, kept
 // by the query client, or put in a command line.
 
 import { create } from "@bufbuild/protobuf";
@@ -11,10 +11,10 @@ import { ContainerSchema } from "@hangar/api/hangar/compute/v1alpha1/container_p
 import { SecretType, type ApplySecretRequest, type Secret } from "@hangar/api/hangar/secrets/v1alpha1/secret_pb";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { secretUse } from "@/lib/credentials";
+import { secretUse, vmSecretUse } from "@/lib/credentials";
 import { CreateSecret } from "@/pages/create-secret";
 import { SecretDetail, SecretList } from "@/pages/secrets";
-import { cacheText, credentialsApi, secret } from "@/test/credentials";
+import { cacheText, credentialsApi, secret, vm } from "@/test/credentials";
 import { polyfillDialog, withApi } from "@/test/harness";
 
 const navigate = vi.fn();
@@ -197,5 +197,42 @@ describe("opaque secrets on the list and page", () => {
     const c = reader("api", "db", "db");
     c.spec!.imagePullSecrets = ["ghcr"];
     expect(secretUse([c, reader("worker", "cfg", "db")])).toEqual({ ghcr: ["api"], db: ["api", "worker"], cfg: ["worker"] });
+  });
+
+  it("vmSecretUse counts a VM once by its spec.secrets, its names sorted", () => {
+    expect(vmSecretUse([vm("web", ["db", "db", "tls"]), vm("cron", ["db"]), vm("idle", [])])).toEqual({ db: ["cron", "web"], tls: ["web"] });
+  });
+});
+
+describe("a secret VMs read", () => {
+  const api = () =>
+    credentialsApi({
+      secrets: async () => ({ items: [opaque("db", ["password"], 9n), opaque("tls", ["cert.pem"])] }),
+      containers: async () => ({ items: [reader("api", "db")] }),
+      vms: async () => ({ items: [vm("web", ["db", "tls"]), vm("cron", ["tls"])] }),
+    });
+
+  it("counts the VMs naming it on the list, linking each to its page, beside the containers", async () => {
+    const a = api();
+    render(<SecretList />, { wrapper: withApi(a) });
+    const t = await screen.findByRole("table");
+    const row = (n: string) => within(t).getAllByRole("row").find((r) => r.querySelector("td")?.textContent?.startsWith(n))!;
+    await waitFor(() => expect(within(row("db")).getAllByRole("link").map((l) => l.textContent)).toEqual(["db", "api", "web"]));
+    expect(within(row("db")).getByRole("link", { name: "web" }).getAttribute("href")).toBe("/projects/demo/vms/web");
+    expect(within(row("db")).getByText("(VM)")).toBeTruthy();
+    expect(within(row("tls")).getAllByRole("link").map((l) => l.textContent)).toEqual(["tls", "cron", "web"]);
+    expect(a.calls).toContain("ListVirtualMachines");
+  });
+
+  it("says on its page, in Delete and in Replace value what the VMs naming it get", async () => {
+    render(<SecretDetail name="db" />, { wrapper: withApi(api()) });
+    await screen.findByText("Named by 1 container and 1 VM");
+    fireEvent.click(await screen.findByRole("button", { name: /Delete/ }));
+    expect(within(screen.getByRole("dialog")).getByText(/1 container names it: api\. Their next image pull fails\. 1 VM names it: web\. Its guest reads not found from then on\./)).toBeTruthy();
+    cleanup();
+    render(<SecretDetail name="tls" />, { wrapper: withApi(api()) });
+    await screen.findByText("Named by 2 VMs");
+    fireEvent.click(await screen.findByRole("button", { name: /Replace value/ }));
+    expect(within(screen.getByRole("dialog")).getByText("VMs cron and web read it; the next read takes the new values.")).toBeTruthy();
   });
 });

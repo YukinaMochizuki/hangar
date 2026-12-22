@@ -1,16 +1,21 @@
 // A VM's rarely set fields, folded: the SSH keys cloud-init gives its
-// default user and the user data it runs on the first boot, and the
-// hardware it is given, its SMBIOS serial number and a TPM. None is needed
-// to reach the VM: `hangar ssh` signs in without a key of its own.
+// default user and the user data it runs on the first boot, the hardware
+// it is given, its SMBIOS serial number and a TPM, and the opaque Secrets
+// its guest may read from the metadata service. None is needed to reach
+// the VM: `hangar ssh` signs in without a key of its own. Naming a Secret
+// needs secrets.secrets.use, so without it the Secrets are shown as they
+// are and not changed.
 
 import { ChevronDown, ChevronRight, Lock } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Input, Textarea } from "@/components/form";
+import { VmSecretsField, vmSecretsProblems } from "@/components/vm-secrets";
 import { cn } from "@/lib/cn";
 
-export type VmAdvanced = { sshKeys: string; userData: string; serial: string; tpm: boolean };
+/** `secrets` names the project's opaque Secrets, "" a row not chosen yet. */
+export type VmAdvanced = { sshKeys: string; userData: string; serial: string; tpm: boolean; secrets: string[] };
 
-export const noVmAdvanced: VmAdvanced = { sshKeys: "", userData: "", serial: "", tpm: false };
+export const noVmAdvanced: VmAdvanced = { sshKeys: "", userData: "", serial: "", tpm: false, secrets: [] };
 
 // The apiserver's limits on user data (internal/apiserver/virtualmachines.go)
 // and the serial number (computeapi.CheckSystemSerialNumber).
@@ -38,14 +43,15 @@ function serialProblem(s: string): string | undefined {
 export function vmAdvancedProblems(a: VmAdvanced): string[] {
   const n = bytes(a.userData);
   const serial = serialProblem(a.serial);
-  return [...(n > maxUserData ? [`User data is ${n} bytes, at most ${maxUserData}.`] : []), ...(serial ? [serial] : [])];
+  return [...(n > maxUserData ? [`User data is ${n} bytes, at most ${maxUserData}.`] : []), ...(serial ? [serial] : []), ...vmSecretsProblems(a.secrets)];
 }
 
-function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+function Group({ title, note, api, children }: { title: string; note?: string; api?: string; children: ReactNode }) {
   return (
     <div className="space-y-4">
       <div className="flex items-baseline gap-2">
         <span className="text-[11px] font-medium uppercase tracking-wide text-subtle">{title}</span>
+        {api && <span className="font-mono text-[11px] text-subtle">{api}</span>}
         {note && <span className="text-[11.5px] text-subtle">{note}</span>}
       </div>
       {children}
@@ -63,24 +69,41 @@ export function VmAdvancedFields({
   open,
   onToggle,
   tpmLocked = false,
+  project,
+  maySecrets,
+  mayCreateSecrets = false,
 }: {
   value: VmAdvanced;
   onChange: (a: VmAdvanced) => void;
   open: boolean;
   onToggle: () => void;
   tpmLocked?: boolean;
+  project: string;
+  /** Whether the caller holds secrets.secrets.use: without it no control names a Secret. */
+  maySecrets: boolean;
+  /** Whether the caller may create a secret, for the empty list's link to New secret. */
+  mayCreateSecrets?: boolean;
 }) {
+  const [secretOpen, setSecretOpen] = useState<number | null>(null);
+  const showSecrets = maySecrets || a.secrets.length > 0;
+  const secrets = a.secrets.filter(Boolean).length;
   const keys = sshKeysOf(a).length;
   const ud = bytes(a.userData);
   // A serial number of its own hides the platform's seed from cloud-init.
   const noSeed = a.serial !== "";
   const serial = serialProblem(a.serial);
-  const tags = [keys && `${keys} SSH key${keys === 1 ? "" : "s"}`, ud && "user data", noSeed && "serial", a.tpm && "TPM"].filter(Boolean) as string[];
+  const tags = [
+    keys && `${keys} SSH key${keys === 1 ? "" : "s"}`,
+    ud && "user data",
+    noSeed && "serial",
+    a.tpm && "TPM",
+    secrets && `${secrets} ${secrets === 1 ? "secret" : "secrets"}`,
+  ].filter(Boolean) as string[];
   return (
     <div className="max-w-xl rounded-lg border bg-surface">
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2/60">
         {open ? <ChevronDown className="size-4 shrink-0 text-muted" /> : <ChevronRight className="size-4 shrink-0 text-muted" />}
-        <span className="text-[13px] font-medium">cloud-init, hardware</span>
+        <span className="text-[13px] font-medium">cloud-init, hardware{showSecrets ? ", secrets" : ""}</span>
         <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-1.5">
           {tags.map((s) => (
             <span key={s} className="rounded border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted">
@@ -156,6 +179,19 @@ export function VmAdvancedFields({
               )}
             </label>
           </Group>
+          {showSecrets && (
+            <Group title="Secrets" api="spec.secrets" note="Read from the metadata service; changing them restarts nothing">
+              <VmSecretsField
+                names={a.secrets}
+                onChange={(names) => onChange({ ...a, secrets: names })}
+                project={project}
+                editable={maySecrets}
+                mayCreateSecrets={mayCreateSecrets}
+                open={secretOpen}
+                onOpen={setSecretOpen}
+              />
+            </Group>
+          )}
         </div>
       )}
     </div>

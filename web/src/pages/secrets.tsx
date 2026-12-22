@@ -59,19 +59,30 @@ function Registries({ s }: { s: Secret }) {
   return <span className="font-mono text-[12px]">{r.join(", ")}</span>;
 }
 
-/** What the page knows of the containers naming a secret: they may still load, or have failed to. */
-type Use = { names: string[] | undefined; loading: boolean; error: unknown };
+/** What the page knows of the containers (`names`) and VMs (`vms`) naming a secret: they may still load, or have failed to. */
+type Use = { names: string[] | undefined; vms: string[] | undefined; loading: boolean; error: unknown };
 
-function UsedBy({ use: { names, loading, error } }: { use: Use }) {
+/** How many containers and VMs name a secret, in words: "1 container and 2 VMs". */
+function usersText(containers: number, vms: number): string {
+  const parts = [containers > 0 && `${containers} ${containers === 1 ? "container" : "containers"}`, vms > 0 && `${vms} ${vms === 1 ? "VM" : "VMs"}`].filter(Boolean);
+  return parts.join(" and ");
+}
+
+const notLoaded = "The project's containers and VMs did not load, so which of them name it is not known.";
+const stillLoading = "The project's containers and VMs are still loading, so which of them name it is not known yet.";
+
+function UsedBy({ use: { names, vms, loading, error } }: { use: Use }) {
   if (loading) return <Skeleton className="h-3 w-16" />;
-  if (error) return <span className="text-subtle">not known: the containers did not load</span>;
-  if (!names?.length) return <span className="text-subtle">none</span>;
+  if (error) return <span className="text-subtle">not known: the containers and VMs did not load</span>;
+  const all = [...(names ?? []).map((n) => ({ kind: "Container" as const, name: n })), ...(vms ?? []).map((n) => ({ kind: "VirtualMachine" as const, name: n }))];
+  if (all.length === 0) return <span className="text-subtle">none</span>;
   return (
     <span>
-      {names.map((n, i) => (
-        <span key={n}>
+      {all.map((m, i) => (
+        <span key={`${m.kind}/${m.name}`}>
           {i > 0 && <span className="text-muted">, </span>}
-          <MachineLink kind="Container" name={n} />
+          <MachineLink kind={m.kind} name={m.name} />
+          {m.kind === "VirtualMachine" && <span className="text-[11.5px] text-subtle"> (VM)</span>}
         </span>
       ))}
     </span>
@@ -83,6 +94,7 @@ function DeleteSecretDialog({ s, use, open, onClose, after }: { s: Secret; use: 
   const project = s.metadata?.project ?? "";
   const del = useDeleteSecret(project, name);
   const usedBy = use.names ?? [];
+  const vms = use.vms ?? [];
   return (
     <ConfirmDeleteDialog
       open={open}
@@ -91,15 +103,24 @@ function DeleteSecretDialog({ s, use, open, onClose, after }: { s: Secret; use: 
       name={name}
       consequence={
         use.loading ? (
-          "The project's containers are still loading, so which of them name it is not known yet."
+          stillLoading
         ) : use.error ? (
-          "The project's containers did not load, so which of them name it is not known."
-        ) : usedBy.length > 0 ? (
+          notLoaded
+        ) : usedBy.length + vms.length > 0 ? (
           <>
-            {usedBy.length === 1 ? "1 container names it" : `${usedBy.length} containers name it`}: {usedBy.join(", ")}. Their next image pull fails.
+            {usedBy.length > 0 && (
+              <>
+                {usedBy.length === 1 ? "1 container names it" : `${usedBy.length} containers name it`}: {usedBy.join(", ")}. Their next image pull fails.{" "}
+              </>
+            )}
+            {vms.length > 0 && (
+              <>
+                {vms.length === 1 ? "1 VM names it" : `${vms.length} VMs name it`}: {vms.join(", ")}. {vms.length === 1 ? "Its guest reads" : "Their guests read"} not found from then on.
+              </>
+            )}
           </>
         ) : (
-          "No container names it."
+          "No container or VM names it."
         )
       }
       cli={commands.deleteSecret(project, name)}
@@ -156,6 +177,7 @@ function ReplaceValueDialog({ s, use, onClose }: { s: Secret; use: Use; onClose:
     });
   const registries = base.status?.registries ?? [];
   const usedBy = use.names ?? [];
+  const vms = use.vms ?? [];
   return (
     <Dialog open onClose={onClose} title={`Replace the value of ${name}`} wide>
       {isOpaque ? (
@@ -169,14 +191,21 @@ function ReplaceValueDialog({ s, use, onClose }: { s: Secret; use: Use; onClose:
       )}
       <p className="mt-2">
         {use.loading
-          ? "The project's containers are still loading, so which of them name it is not known yet."
+          ? stillLoading
           : use.error
-            ? "The project's containers did not load, so which of them name it is not known."
-            : usedBy.length === 0
-              ? "No container names it."
-              : isOpaque
-                ? `${listed(usedBy)} ${usedBy.length === 1 ? "reads" : "read"} it; its files take the new values at once, its env at its next restart.`
-                : `${listed(usedBy)} ${usedBy.length === 1 ? "names" : "name"} it; the new value counts from the next image pull.`}
+            ? notLoaded
+            : usedBy.length + vms.length === 0
+              ? "No container or VM names it."
+              : [
+                  usedBy.length === 0
+                    ? ""
+                    : isOpaque
+                      ? `${listed(usedBy)} ${usedBy.length === 1 ? "reads" : "read"} it; its files take the new values at once, its env at its next restart.`
+                      : `${listed(usedBy)} ${usedBy.length === 1 ? "names" : "name"} it; the new value counts from the next image pull.`,
+                  vms.length === 0 ? "" : `${vms.length === 1 ? "VM" : "VMs"} ${listed(vms)} ${vms.length === 1 ? "reads" : "read"} it; the next read takes the new values.`,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
       </p>
       <form
         onSubmit={(e) => {
@@ -260,14 +289,14 @@ export function SecretList() {
       {loaded && error ? <StaleBanner what="secrets" error={error} onRetry={refetch} /> : null}
       <PageHead
         title="Secrets"
-        description="Write-only registry logins and values containers read"
+        description="Write-only registry logins and values containers and VMs read"
         action={canCreate && newButton}
       />
       <div className="px-4 pb-10 md:px-8">
         <ListFrame
           state={{ loading, error: loaded ? undefined : error, refetch, count: items.length }}
           noun="secrets"
-          empty={{ title: "No secrets", text: "A secret holds values the project's containers use, such as a registry login, out of their spec.", action: canCreate ? newButton : undefined }}
+          empty={{ title: "No secrets", text: "A secret holds values the project's containers and VMs use, such as a registry login, out of their spec.", action: canCreate ? newButton : undefined }}
         >
           <Card className="md:hidden">
             <ul className="divide-y">
@@ -282,7 +311,7 @@ export function SecretList() {
                     <span className="shrink-0 text-right">
                       <SecretState s={s} />
                     </span>
-                    <SecretRowMenu s={s} use={{ ...use, names: use.use[name] }} can={createPerm.can} />
+                    <SecretRowMenu s={s} use={{ ...use, names: use.use[name], vms: use.vms[name] }} can={createPerm.can} />
                   </li>
                 );
               })}
@@ -320,11 +349,11 @@ export function SecretList() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-muted">{(s.status?.keys ?? []).join(", ")}</td>
                       <td className="px-4 py-2.5">
-                        <UsedBy use={{ ...use, names: use.use[name] }} />
+                        <UsedBy use={{ ...use, names: use.use[name], vms: use.vms[name] }} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-2.5 text-muted">{day(s.metadata?.createTime)}</td>
                       <td className="px-2 py-2.5">
-                        <SecretRowMenu s={s} use={{ ...use, names: use.use[name] }} can={createPerm.can} />
+                        <SecretRowMenu s={s} use={{ ...use, names: use.use[name], vms: use.vms[name] }} can={createPerm.can} />
                       </td>
                     </tr>
                   );
@@ -378,7 +407,7 @@ export function SecretDetail({ name }: { name: string }) {
       </>
     );
   }
-  return <Loaded s={s} crumbs={crumbs} use={{ names: secretUse.use[name], loading: secretUse.loading, error: secretUse.error }} stale={loaded ? error : null} refetch={refetch} can={can} />;
+  return <Loaded s={s} crumbs={crumbs} use={{ names: secretUse.use[name], vms: secretUse.vms[name], loading: secretUse.loading, error: secretUse.error }} stale={loaded ? error : null} refetch={refetch} can={can} />;
 }
 
 /** The page of a secret that has loaded, its actions made once for its head. */
@@ -388,7 +417,7 @@ function Loaded({ s, crumbs, use, stale, refetch, can }: { s: Secret; crumbs: Re
   const navigate = useNavigate();
   const set = useSecretActions(s, use, can, () => void navigate({ to: "/projects/$project/secrets", params: { project } }));
   const fault = secretFault(s);
-  const usedBy = use.names ?? [];
+  const users = usersText(use.names?.length ?? 0, use.vms?.length ?? 0);
   return (
     <>
       <Topbar crumbs={crumbs} />
@@ -408,9 +437,7 @@ function Loaded({ s, crumbs, use, stale, refetch, can }: { s: Secret; crumbs: Re
             </span>
             <span>{secretTypeLabel(s)}</span>
             {!use.loading && !use.error && (
-              <span>
-                {usedBy.length === 0 ? "Named by no container" : usedBy.length === 1 ? "Named by 1 container" : `Named by ${usedBy.length} containers`}
-              </span>
+              <span>{users ? `Named by ${users}` : "Named by no container or VM"}</span>
             )}
           </>
         }
