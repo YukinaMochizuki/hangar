@@ -991,8 +991,10 @@ never reaches a header-trusting apiserver; local administration goes
 through the admin socket throughout. Everything in this section stays on
 the host only.
 
-1. In the Google Cloud console, make an OAuth client of type "Web
-   application" with the authorized redirect URI
+1. In the Google Cloud console (or another provider's, see
+   `HANGAR_OIDC_ISSUER` below), make
+   an OAuth client of type "Web application" with the authorized redirect
+   URI
    `<public URL>/auth/callback`, such as
    `https://console.hangarlab.cloud/auth/callback`. The CLI and the
    console share it; the device login needs no client of its own.
@@ -1022,7 +1024,13 @@ the host only.
    HANGAR_PUBLIC_URL=https://console.hangarlab.cloud
    ```
 
-   `HANGAR_OIDC_ISSUER` names another provider; Google is the default.
+   `HANGAR_OIDC_ISSUER` names another OpenID Connect provider by its
+   issuer URL, the one its `/.well-known/openid-configuration` is under;
+   Google is the default. Any provider will do that runs the
+   authorization-code flow with S256 PKCE for a confidential client with
+   the redirect URI above, and answers the `email` scope with a verified
+   email (`email_verified` true): in the ID token, or from the userinfo
+   endpoint its discovery document names (`docs/decisions/authentication.md`).
    Then `sudo deploy/host/bootstrap.sh --only services`. It refuses, before
    changing anything, when the mode is neither `dev` nor `oidc`, a value is
    missing, or the secret file is; a secret file anyone else could read is
