@@ -157,6 +157,32 @@ func TestTheEdgeStepHasTheEdgeCheckItsFlags(t *testing.T) {
 	}
 }
 
+// TestTheEdgeRunsWithoutIPv6: on a host with no routed IPv6 (no
+// HANGAR_IPV6_ADDR) the edge's unit gets no --own-prefix, and the edge
+// takes its flags; with one it gets the host's /64.
+func TestTheEdgeRunsWithoutIPv6(t *testing.T) {
+	b, err := os.ReadFile(buildEdge(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := releaseOf(t, b)
+	env := frontDoorEnv("hangarlab.cloud", "hangarlab.dev")
+
+	out, _ := edgeStep(t, dir, env, "unset HANGAR_IPV6_ADDR; edge_problem; echo ---; edge_flags")
+	problem, flags, _ := strings.Cut(out, "---\n")
+	if problem != "" {
+		t.Errorf("without IPv6: problem %q", problem)
+	}
+	if strings.Contains(flags, "--own-prefix") || !strings.Contains(flags, " --cp-domain hangarlab.cloud ") {
+		t.Errorf("without IPv6: flags %q, want the front door's without --own-prefix", flags)
+	}
+
+	out, _ = edgeStep(t, dir, env, "edge_flags")
+	if !strings.Contains(out, " --own-prefix 2001:db8:0:1::/64") {
+		t.Errorf("with IPv6: flags %q, want --own-prefix 2001:db8:0:1::/64", out)
+	}
+}
+
 // TestAnEdgeFromBeforeMetricsRunsWithout: a release whose hangar-edge has
 // no --metrics-listen gets none in its unit, which it would refuse, and the
 // step warns that Prometheus does not scrape it.

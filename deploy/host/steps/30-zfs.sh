@@ -125,7 +125,7 @@ zfs_dataset_apply() {
 zfs_apply() {
 	local entry ds mp props mode
 	zpool list -H -o name "$HANGAR_ZPOOL" >/dev/null 2>&1 ||
-		die "pool $HANGAR_ZPOOL does not exist; the OS installer is expected to create it"
+		die "pool $HANGAR_ZPOOL does not exist; the OS installer is expected to create it, or on one disk the operator by hand (docs/runbook/host-bootstrap.md)"
 
 	[ "$(zfs_prop compression "$HANGAR_ZPOOL")" = lz4 ] ||
 		run "set compression=lz4 on $HANGAR_ZPOOL" zfs set compression=lz4 "$HANGAR_ZPOOL"
