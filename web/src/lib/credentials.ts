@@ -45,6 +45,8 @@ export const perms = {
   secretDelete: "secrets.secrets.delete",
   tokenApply: "iam.servicetokens.apply",
   tokenDelete: "iam.servicetokens.delete",
+  /** Naming a Secret for a container's process to read, as a file or an env var. */
+  secretUse: "secrets.secrets.use",
 } as const;
 
 /** The key a registry-auth secret holds its Docker config under. */
@@ -53,6 +55,7 @@ export const dockerConfigKey = ".dockerconfigjson";
 export const secretTypes: Record<number, { label: string }> = {
   [SecretType.REGISTRY_AUTH]: { label: "Registry login" },
   [SecretType.TAILSCALE_AUTH]: { label: "Tailscale auth key" },
+  [SecretType.OPAQUE]: { label: "Opaque" },
 };
 
 export function secretTypeLabel(s: Secret): string {
@@ -136,6 +139,10 @@ export const commands = {
   createSecret: (project: string, name: string) =>
     `hangar create secret registry ${name || "NAME"} --create-only --from-docker-config FILE -p ${project}`,
   replaceSecret: (project: string, name: string) => `hangar create secret registry ${name} --from-docker-config FILE -p ${project}`,
+  // Each key from a file: a literal would put its value on the command line.
+  createOpaqueSecret: (project: string, name: string, keys: string[]) =>
+    `hangar create secret opaque ${name || "NAME"} --create-only ${fromFiles(keys)} -p ${project}`,
+  replaceOpaqueSecret: (project: string, name: string, keys: string[]) => `hangar create secret opaque ${name} ${fromFiles(keys)} -p ${project}`,
   getSecret: (project: string, name: string) => `hangar get secret ${name} -p ${project}`,
   deleteSecret: (project: string, name: string) => `hangar delete secret ${name} -p ${project}`,
   createToken: (project: string, name: string, o: { role?: string; duration?: string; description?: string }) =>
@@ -152,15 +159,24 @@ export const commands = {
   deleteToken: (project: string, name: string) => `hangar token delete ${name} -p ${project}`,
 };
 
+/** --from-file for each key, of a file the reader supplies; KEY=FILE where no key is typed yet. */
+function fromFiles(keys: string[]): string {
+  const named = keys.filter(Boolean);
+  return (named.length ? named : ["KEY"]).map((k) => `--from-file ${shellQuote(k)}=FILE`).join(" ");
+}
+
 function shellQuote(s: string): string {
   return /^[A-Za-z0-9_./:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
 /** What the New secret form holds: a registry login, or a Docker config as docker login writes it. */
-export type SecretValues = { mode: "login"; registry: string; username: string; password: string } | { mode: "config"; config: string };
+export type SecretValues =
+  | { mode: "login"; registry: string; username: string; password: string }
+  | { mode: "config"; config: string }
+  | { mode: "opaque"; data: Record<string, Uint8Array> };
 
 /** dockerConfig is the .dockerconfigjson the values make. A pasted config is sent as given. */
-export function dockerConfig(v: SecretValues): Uint8Array {
+export function dockerConfig(v: Exclude<SecretValues, { mode: "opaque" }>): Uint8Array {
   const text =
     v.mode === "config" ? v.config : JSON.stringify({ auths: { [v.registry.trim()]: { username: v.username, password: v.password } } });
   return new TextEncoder().encode(text);
@@ -190,7 +206,7 @@ export function withoutValuesAll(res: ListSecretsResponse): ListSecretsResponse 
  * alone: value fields are dropped in the query function, so the query
  * cache never holds one.
  */
-export function useSecrets(project: string, opts: ListOpts = {}): Loaded<Secret> {
+export function useSecrets(project: string, opts: ListOpts & { enabled?: boolean } = {}): Loaded<Secret> {
   const transport = useTransport();
   const base = createQueryOptions(SecretService.method.listSecrets, { project, pageSize }, { transport });
   const q = useTanstackQuery({
@@ -208,7 +224,7 @@ export function useSecrets(project: string, opts: ListOpts = {}): Loaded<Secret>
   };
 }
 
-/** Which containers name each secret in spec.imagePullSecrets, by secret. */
+/** Which containers name each secret, to pull their image or for their process to read, by secret. */
 export type SecretUse = Record<string, string[]>;
 
 /** useSecretUse finds, from the project's containers, which of them name each secret. */
@@ -217,11 +233,16 @@ export function useSecretUse(project: string): { use: SecretUse; loading: boolea
   return { use: secretUse(q.data?.items ?? []), loading: q.isPending, error: q.error };
 }
 
-/** secretUse is, by secret, the containers whose spec.imagePullSecrets name it. */
+/** secretUse is, by secret, the containers whose spec.imagePullSecrets, spec.secrets or env name it, each once. */
 export function secretUse(containers: Container[]): SecretUse {
   const use: SecretUse = {};
   for (const c of containers) {
-    for (const s of c.spec?.imagePullSecrets ?? []) (use[s] ??= []).push(c.metadata?.name ?? "");
+    const named = new Set([
+      ...(c.spec?.imagePullSecrets ?? []),
+      ...(c.spec?.secrets ?? []).map((s) => s.source),
+      ...(c.spec?.env ?? []).flatMap((e) => (e.valueFrom?.secretKeyRef ? [e.valueFrom.secretKeyRef.name] : [])),
+    ]);
+    for (const s of named) (use[s] ??= []).push(c.metadata?.name ?? "");
   }
   for (const names of Object.values(use)) names.sort();
   return use;
@@ -289,10 +310,8 @@ export function useCreateSecret(project: string, valuesRef: ValuesRef) {
       const v = valuesRef.current;
       valuesRef.current = null;
       if (!v) throw new Error(errNoValues);
-      const secret = create(SecretSchema, {
-        metadata: { project, name },
-        spec: { type: SecretType.REGISTRY_AUTH, data: { [dockerConfigKey]: dockerConfig(v) } },
-      });
+      const type = v.mode === "opaque" ? SecretType.OPAQUE : SecretType.REGISTRY_AUTH;
+      const secret = create(SecretSchema, { metadata: { project, name }, spec: { type, data: secretData(type, v) } });
       try {
         await createClient(SecretService, transport).applySecret({ secret, createOnly: true });
       } catch (err) {
@@ -308,8 +327,9 @@ export function useCreateSecret(project: string, valuesRef: ValuesRef) {
  * Apply replaces spec.data whole, so every write carries all of them.
  */
 export function secretData(type: SecretType, v: SecretValues): Record<string, Uint8Array> {
-  if (type !== SecretType.REGISTRY_AUTH) throw new Error("The console writes registry logins alone.");
-  return { [dockerConfigKey]: dockerConfig(v) };
+  if (type === SecretType.OPAQUE && v.mode === "opaque") return { ...v.data };
+  if (type === SecretType.REGISTRY_AUTH && v.mode !== "opaque") return { [dockerConfigKey]: dockerConfig(v) };
+  throw new Error("The console writes registry logins and opaque secrets alone.");
 }
 
 /**
