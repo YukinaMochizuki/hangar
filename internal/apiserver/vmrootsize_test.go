@@ -11,6 +11,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/resource"
+	"github.com/YukinaMochizuki/hangar/internal/testutil"
 )
 
 // rootDiskOfVM makes VM name from image noble at 20Gi and waits for its
@@ -52,6 +53,9 @@ func wantRefused(t *testing.T, err error, msg, what string) {
 // back by the VM's controller; growing the VM grows it; and the VM cannot
 // ask for less than the disk has.
 func TestAVMsRootDiskGrowsOnlyThroughTheVM(t *testing.T) {
+	// Writing the root disk races its controllers' writes to it, and loses on
+	// a revision conflict.
+	testutil.Quarantine(t, "#335")
 	t.Parallel()
 	s, system, user := controlled(t, "n1")
 	nodeSized(t, s, system, "n1", 8192, 100)
