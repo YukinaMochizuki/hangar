@@ -1,6 +1,7 @@
 # Mirrors swap across both disks with md RAID1, so losing a disk cannot take
 # swapped-out pages with it. Swap stays off ZFS: swapping to a zvol can deadlock
-# under the memory pressure that makes swap necessary.
+# under the memory pressure that makes swap necessary. A host on one disk sets
+# no HANGAR_SWAP_PARTS, and the step keeps the OS's swap as it is.
 
 SWAP_WIPE_MARKER=$STATE_DIR/swap-wipe-started
 RESUME_CONF=/etc/initramfs-tools/conf.d/resume
@@ -98,6 +99,7 @@ swap_cmdline_resume() {
 
 swap_raid_apply() {
 	local before content
+	swap_raid_on || return 0
 	pkg_installed initramfs-tools ||
 		die "this step only knows initramfs-tools; inspect the initramfs generator by hand"
 	[ -z "$(swap_cmdline_resume)" ] ||
@@ -158,6 +160,10 @@ swap_no_resume_device() {
 }
 
 swap_raid_verify() {
+	if ! swap_raid_on; then
+		skip "swap mirrored on md RAID1" "no HANGAR_SWAP_PARTS: one disk, the OS's swap stays"
+		return 0
+	fi
 	check "swap array $(swap_md) is a RAID1 of $HANGAR_SWAP_PARTS" swap_md_mirrored
 	check "swap is active only on $(swap_md)" swap_only_md_active
 	check "fstab has one swap entry, the array" swap_fstab_single_entry

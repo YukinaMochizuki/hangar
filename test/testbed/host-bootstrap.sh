@@ -212,6 +212,77 @@ test_refuses_non_swap_partition() {
 	losetup -d "$bad"
 }
 
+# single_disk_env writes $work/single.env: the host env file without IPv6,
+# swap to mirror or a shared IPv4, as on a host with one disk and no routed
+# IPv6.
+single_disk_env() {
+	grep -Ev '^HANGAR_(IPV6_ADDR|IPV6_GATEWAY|SWAP_PARTS|SWAP_MD_NAME|SHARED_IPV4)=' "$env_file" >"$work/single.env"
+}
+
+test_single_disk_no_ipv6() {
+	step "a host env file with half of the IPv6 or the swap pair, or a shared IPv4 without IPv6, is refused"
+	local half before out
+	single_disk_env
+	for half in HANGAR_IPV6_ADDR=2001:db8:0:1::1/64 HANGAR_IPV6_GATEWAY=2001:db8:0:ff::ffff \
+		"HANGAR_SWAP_PARTS=$swap0" HANGAR_SWAP_MD_NAME=swap; do
+		{ cat "$work/single.env"; echo "$half"; } >"$work/half.env"
+		if "$host_dir/bootstrap.sh" --env "$work/half.env" --only network --dry-run >/dev/null 2>"$work/half.log"; then
+			fail "bootstrap accepted $half alone"
+		fi
+		grep -q 'are set together or not at all' "$work/half.log" || fail "unexpected refusal of $half alone: $(cat "$work/half.log")"
+	done
+	{ cat "$work/single.env"; echo HANGAR_SHARED_IPV4=192.0.2.20; } >"$work/half.env"
+	if "$host_dir/bootstrap.sh" --env "$work/half.env" --only network --dry-run >/dev/null 2>"$work/half.log"; then
+		fail "bootstrap accepted a shared IPv4 without IPv6"
+	fi
+	grep -q 'a shared IPv4 needs the routed IPv6 for now' "$work/half.log" ||
+		fail "unexpected refusal of a shared IPv4 without IPv6: $(cat "$work/half.log")"
+
+	step "without IPv6 and swap partitions, the network and swap-raid steps change nothing, and verify skips them"
+	before=$(state_digest)
+	out=$("$host_dir/bootstrap.sh" --env "$work/single.env" --only network 2>"$work/single.log") ||
+		fail "the network step failed without IPv6: $(cat "$work/single.log")"
+	[ "$out" = "changes: 0" ] || fail "the network step without IPv6 reported $out: $(cat "$work/single.log")"
+	out=$("$host_dir/bootstrap.sh" --env "$work/single.env" --only swap-raid 2>"$work/single.log") ||
+		fail "the swap-raid step failed without swap partitions: $(cat "$work/single.log")"
+	[ "$out" = "changes: 0" ] || fail "the swap-raid step without swap partitions reported $out: $(cat "$work/single.log")"
+	[ "$(state_digest)" = "$before" ] || fail "the steps changed the host"
+	[ ! -e /etc/netplan/10-hangar-uplink.yaml ] || fail "the network step wrote a netplan file"
+	[ "$(awk 'NR > 1' /proc/swaps | wc -l)" = 2 ] || fail "the swap-raid step touched swap"
+
+	# The other steps' checks fail on a host not yet bootstrapped, and some
+	# may stop verify; the network and swap-raid steps' lines come first.
+	"$host_dir/verify.sh" --env "$work/single.env" >"$work/single-verify.log" 2>&1 || true
+	local line
+	for line in \
+		"SKIP swap mirrored on md RAID1 (no HANGAR_SWAP_PARTS: one disk, the OS's swap stays)" \
+		"SKIP netplan config for tb-uplink is ours alone (no HANGAR_IPV6_ADDR: the OS's netplan config stays, docs/runbook/host-bootstrap.md)" \
+		"SKIP cloud-init network config disabled, last word in cloud.cfg.d (no HANGAR_IPV6_ADDR: the OS's netplan config stays, docs/runbook/host-bootstrap.md)" \
+		"SKIP uplink IPv6 and the gateway answers (no HANGAR_IPV6_ADDR: the OS's netplan config stays, docs/runbook/host-bootstrap.md)" \
+		"SKIP no other global IPv6 address on tb-uplink (no HANGAR_IPV6_ADDR: the OS's netplan config stays, docs/runbook/host-bootstrap.md)" \
+		"SKIP proxy NDP on tb-uplink, live and owned by networkd (no HANGAR_IPV6_ADDR: the OS's netplan config stays, docs/runbook/host-bootstrap.md)" \
+		"PASS IPv4 address on tb-uplink and a default route" \
+		"PASS no netplan rollback pending"; do
+		grep -qxF "$line" "$work/single-verify.log" || fail "verify without IPv6 does not say: $line"
+	done
+	grep -E '^(PASS|FAIL) (swap|fstab|mdadm|uplink IPv6|proxy NDP)' "$work/single-verify.log" &&
+		fail "verify without IPv6 and swap partitions checked them"
+	return 0
+}
+
+# test_node_without_ipv6 runs after the first converge: the agent's unit
+# for a host without IPv6 is the installed one without the IPv6 flags.
+test_node_without_ipv6() {
+	step "without IPv6, the agent gets no --public-ipv6 nor --public-ipv6-prefix"
+	local want got
+	single_disk_env
+	want=$(sed -n 's|^ExecStart=||p' /etc/systemd/system/hangar-node.service |
+		sed 's| --shared-ipv4 192\.0\.2\.20 --public-ipv6 2001:db8:0:1::1 --public-ipv6-prefix 2001:db8:0:1::/64 | |')
+	got=$(bash -c 'set -euo pipefail; . "$1/lib.sh"; load_env "$2"; . "$1/steps/80-services.sh"; services_unit hangar-node' \
+		bash "$host_dir" "$work/single.env" | sed -n 's|^ExecStart=||p')
+	[ -n "$got" ] && [ "$got" = "$want" ] || fail "the agent's command line without IPv6 is $got, want $want"
+}
+
 test_dry_run_changes_nothing() {
 	step "dry run reports changes and makes none"
 	local before out
@@ -1424,9 +1495,11 @@ prepare
 test_failed_generator_writes_nothing
 test_refuses_non_swap_partition
 test_refuses_unknown_installer_keys
+test_single_disk_no_ipv6
 test_refuses_vm_id_clash
 test_dry_run_changes_nothing
 test_converges_and_is_idempotent
+test_node_without_ipv6
 test_sshd
 test_host_env_and_fetch
 test_fetched_release_checks_placement

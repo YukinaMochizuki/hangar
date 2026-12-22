@@ -3,7 +3,9 @@
 # HANGAR_SHARED_IPV4 if set, a /32 with a preferred lifetime of 0, so the
 # host takes it in and never picks it to send from; the step refuses
 # when the installer configured anything it would not carry over. A timer rolls
-# netplan back unless the new config proves itself.
+# netplan back unless the new config proves itself. A host without
+# HANGAR_IPV6_ADDR keeps the OS's netplan config: the step only checks its
+# uplink and IPv4.
 
 NETPLAN_FILE=/etc/netplan/10-hangar-uplink.yaml
 CLOUD_INIT_NET_CFG=/etc/cloud/cloud.cfg.d/99-zz-hangar-network.cfg
@@ -235,6 +237,13 @@ network_apply() {
 	[ -d "/sys/class/net/$HANGAR_UPLINK" ] || die "uplink $HANGAR_UPLINK does not exist"
 	[ "$(cat "/sys/class/net/$HANGAR_UPLINK/address")" = "$HANGAR_UPLINK_MAC" ] ||
 		die "uplink $HANGAR_UPLINK does not have MAC $HANGAR_UPLINK_MAC"
+	if ! ipv6_on; then
+		network_ipv4_ok || refuse "$HANGAR_UPLINK has no IPv4 address or the host no default route"
+		for f in $(network_stale_shared); do
+			run "remove stale shared address $f from $HANGAR_UPLINK" ip -4 addr del "$f" dev "$HANGAR_UPLINK"
+		done
+		return 0
+	fi
 
 	if [ -d /etc/cloud/cloud.cfg.d ]; then
 		put_file "$CLOUD_INIT_NET_CFG" 644 'network: {config: disabled}'
@@ -299,10 +308,18 @@ network_cloud_init_off() {
 }
 
 network_verify() {
-	check "netplan config for $HANGAR_UPLINK is ours alone" network_owned
-	check "cloud-init network config disabled, last word in cloud.cfg.d" network_cloud_init_off
-	check "uplink IPv6 is $HANGAR_IPV6_ADDR and the gateway answers" network_ipv6_ok
-	check "no other global IPv6 address on $HANGAR_UPLINK" test -z "$(network_stale_ipv6)"
+	local why="no HANGAR_IPV6_ADDR: the OS's netplan config stays, docs/runbook/host-bootstrap.md"
+	if ipv6_on; then
+		check "netplan config for $HANGAR_UPLINK is ours alone" network_owned
+		check "cloud-init network config disabled, last word in cloud.cfg.d" network_cloud_init_off
+		check "uplink IPv6 is $HANGAR_IPV6_ADDR and the gateway answers" network_ipv6_ok
+		check "no other global IPv6 address on $HANGAR_UPLINK" test -z "$(network_stale_ipv6)"
+	else
+		skip "netplan config for $HANGAR_UPLINK is ours alone" "$why"
+		skip "cloud-init network config disabled, last word in cloud.cfg.d" "$why"
+		skip "uplink IPv6 and the gateway answers" "$why"
+		skip "no other global IPv6 address on $HANGAR_UPLINK" "$why"
+	fi
 	check "IPv4 address on $HANGAR_UPLINK and a default route" network_ipv4_ok
 	if [ -n "${HANGAR_SHARED_IPV4:-}" ]; then
 		check "shared IPv4 $HANGAR_SHARED_IPV4 on $HANGAR_UPLINK, never sent from" network_shared_ok
@@ -310,6 +327,10 @@ network_verify() {
 		skip "shared IPv4 on $HANGAR_UPLINK" "no HANGAR_SHARED_IPV4: no port forward opens, docs/runbook/host-bootstrap.md"
 	fi
 	check "no other shared IPv4 left on $HANGAR_UPLINK" test -z "$(network_stale_shared)"
-	check "proxy NDP on $HANGAR_UPLINK, live and owned by networkd" network_proxy_ndp_ok
+	if ipv6_on; then
+		check "proxy NDP on $HANGAR_UPLINK, live and owned by networkd" network_proxy_ndp_ok
+	else
+		skip "proxy NDP on $HANGAR_UPLINK, live and owned by networkd" "$why"
+	fi
 	check "no netplan rollback pending" network_no_rollback_pending
 }

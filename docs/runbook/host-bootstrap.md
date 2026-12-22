@@ -1,9 +1,10 @@
 # Host bootstrap
 
 `deploy/host/` brings a freshly installed host to the state hangar expects:
-packages and a pinned Cloud Hypervisor, swap mirrored on md RAID1, the `hangar`
-pool's properties and datasets, netplan owned by us with IPv6 off the
-prefix's `::` address, the host's firewall, sshd for keys only, proxy NDP,
+packages and a pinned Cloud Hypervisor, swap mirrored on md RAID1 (on two
+disks), the `hangar` pool's properties and datasets, netplan owned by us
+with IPv6 off the prefix's `::` address (with a routed IPv6 /64), the
+host's firewall, sshd for keys only, proxy NDP (with a routed IPv6 /64),
 forwarding, and vsock, unattended security
 upgrades in a fixed window, a hangar release (the binaries, the guest kernel
 and the initramfs), `hangar-apiserver` and `hangar-node` as systemd
@@ -73,12 +74,66 @@ What the installer makes of it, and what the bootstrap expects:
   otherwise, so a Debian host's env file sets `HANGAR_SSH_USERS=debian`;
   without it the run refuses, as no listed user has a key.
 
+### A host on one disk, without routed IPv6
+
+A host that is not an OVH server, such as one on an office LAN, may have
+one disk and no routed IPv6 /64. `deploy/host` runs there too, with less:
+
+- **Its env file sets neither `HANGAR_IPV6_ADDR` nor
+  `HANGAR_IPV6_GATEWAY`**, and neither `HANGAR_SWAP_PARTS` nor
+  `HANGAR_SWAP_MD_NAME`. Each pair is set together or not at all;
+  `bootstrap.sh` and `verify.sh` refuse a file that sets only one of a
+  pair.
+- **The `swap-raid` step does nothing**: the OS's swap, a partition or a
+  swap file, stays as it is. `verify.sh` says SKIP for it.
+- **The `network` step leaves the OS's netplan config alone**: no netplan
+  file, no cloud-init or proxy NDP setting, no `netplan apply`. It still
+  checks that the uplink has `HANGAR_UPLINK_MAC`, an IPv4 address and a
+  default route; the IPv4 may be static. `verify.sh` says SKIP for the
+  netplan, IPv6 and proxy NDP checks.
+- **The `sysctl` step still sets `net.ipv6.conf.all.forwarding=1` and
+  `accept_ra=0` on the uplink**, so on a LAN that sends router
+  advertisements the host drops the addresses SLAAC gave it and its IPv6
+  default route.
+- **The agent and the edge get no IPv6**: `hangar-node` runs without
+  `--public-ipv6` and `--public-ipv6-prefix`, and `hangar-edge` without
+  `--own-prefix`.
+- **The pool is made by hand**, before the first run, since the `zfs`
+  step never creates one. On the disk's partition for it, by its
+  `/dev/disk/by-id` path, with the `compatibility` of the installed ZFS
+  (`openzfs-2.3` on Debian 13, `openzfs-2.4` on Ubuntu 26.04), and
+  `/var/lib/hangar` empty:
+
+  ```sh
+  sudo zpool create -o ashift=12 -o compatibility=openzfs-2.4 \
+      -O xattr=sa -O acltype=posixacl -O mountpoint=/var/lib/hangar \
+      hangar /dev/disk/by-id/<disk>-part<N>
+  ```
+
+  The `zfs` step then sets compression, `atime` and `autotrim`, as on any
+  host.
+
+What such a host goes without:
+
+- **No redundancy.** Losing the disk loses the OS, the pool and
+  `/var/lib/hangar/state` with it; copy what lives only there (the SSH CA,
+  the KEK) off the host as soon as it is made. `zpool status` reports
+  checksum errors but cannot repair them.
+- **No public IPv6.** Machines get no IPv6 address in their networks, and
+  reach the host's front door over IPv4 alone.
+- **No port forwards.** A shared IPv4 needs the routed IPv6 for now:
+  `bootstrap.sh` and `verify.sh` refuse `HANGAR_SHARED_IPV4` without
+  `HANGAR_IPV6_ADDR`. Every `PortForward` stays `NoSharedIPv4` ("Giving
+  the guests an IPv4 of their own" below); the LAN reaches machines
+  through routed networks instead.
+
 ### The host's settings
 
 Write the host env file, `/etc/hangar/host.env`, root's, mode 0600.
 `deploy/host/host.env.example` lists every variable it takes, with example
 values only. Every value in it is explicit (uplink name, public IPv4, IPv6
-address and gateway, the two swap partitions, the dataset quotas, the
+address and gateway and the two swap partitions where the host has them,
+the dataset quotas, the
 memory kept from VMs, the Node's name, how many tenants one person may own
 unless their User says otherwise); the scripts never guess a disk or an
 interface. The real file is the operator's and is kept with them, never in
@@ -331,12 +386,12 @@ with `--release DIR`. `--only <step>` runs a single step
     Access objects" in `docs/runbook/cloudflare.md`);
   - the agent as root: `--drivers=host --name HANGAR_NODE_NAME --uplink
     HANGAR_UPLINK --public-ipv4 HANGAR_PUBLIC_IPV4 --public-ipv6` the
-    address of `HANGAR_IPV6_ADDR` (the host's two public addresses, where
+    address of `HANGAR_IPV6_ADDR`, when it is set (the host's two public addresses, where
     machines may reach the front door's :80 and :443 and nothing else of
     the host; `docs/decisions/networking.md`), `--shared-ipv4
     HANGAR_SHARED_IPV4` when it is set ("Giving the guests an IPv4 of
     their own" below), `--public-ipv6-prefix` its
-    /64, from which every machine interface gets its public IPv6 address,
+    /64, when it is set, from which every machine interface gets its public IPv6 address,
     `--image-cache-high 20Gi` (what the container images no machine uses
     may keep, `docs/decisions/node-agent.md`), `--reserved-disk` the sum
     of both quotas, Prometheus's and Loki's datasets' quotas (`MON_TSDB_QUOTA`
@@ -1281,6 +1336,10 @@ anything the new config would not carry over (only the IPv6 address and route
 are replaced; IPv4 must be plain `dhcp4: true`). The new config matches the
 uplink by MAC and names it, so the name survives a reboot.
 
+A host without `HANGAR_IPV6_ADDR` has no netplan config of ours: the step
+fails only when the uplink is missing, has another MAC, or has no IPv4
+address or default route.
+
 It validates the netplan config in a scratch root, refuses to start if the IPv6
 gateway does not answer under the current config, and arms a timer
 (`hangar-netplan-rollback.timer`, 180 s) before applying. If IPv6 or IPv4 is not
@@ -1430,11 +1489,13 @@ takes port forwards needs one. To move them:
    it, nothing is bridged). It counts as in use once routed, so OVH does
    not take it back.
 2. Add `HANGAR_SHARED_IPV4=<address>` to `/etc/hangar/host.env` and run
-   `bootstrap.sh`. The network step changes the netplan config under its
-   rollback timer (the address as a /32 with `lifetime: 0`, so the host
-   never sends from it), the firewall step drops all input to it, and the
-   services step restarts the agent with `--shared-ipv4`, which rewrites
-   table `ip hangar` and writes the forwards into table `ip hangar_forward`.
+   `bootstrap.sh`. It needs `HANGAR_IPV6_ADDR` too: the run refuses a
+   shared IPv4 on a host without the routed IPv6. The network step
+   changes the netplan config under its rollback timer (the address as a
+   /32 with `lifetime: 0`, so the host never sends from it), the firewall
+   step drops all input to it, and the services step restarts the agent
+   with `--shared-ipv4`, which rewrites table `ip hangar` and writes the
+   forwards into table `ip hangar_forward`.
 3. The machines' connections open at that moment were NATed to the old
    address and break; new ones leave as the shared one. Anyone who allowed
    a machine's traffic in by the host's address must allow the new one.
@@ -1561,7 +1622,11 @@ upstream router in a network namespace): dry run changes nothing, first run
 converges and counts its changes correctly, second run changes nothing, verify
 passes, verify catches drift and a re-run repairs it, a pending rollback blocks
 a run, unknown installer netplan keys are refused, a failing generator writes
-nothing, and a dead IPv6 config is rolled back. Its settings are in
+nothing, and a dead IPv6 config is rolled back. Without the IPv6 and swap
+settings, as on a host with one disk and no routed IPv6, a file with half
+of either pair, or with a shared IPv4, is refused, the network and
+swap-raid steps change nothing and verify says SKIP for their checks, and
+the agent's command line is the installed one without its IPv6 flags. Its settings are in
 `/etc/hangar/host.env`, which the scripts read by default: verify fails it
 at mode 644, a run refuses without it, `--env FILE` reads another, a file
 another user can write or own is refused before it is read, an unknown

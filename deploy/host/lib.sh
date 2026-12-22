@@ -230,8 +230,7 @@ load_env() {
 	. "$here/versions.env"
 	# shellcheck disable=SC1090
 	. "$env_file"
-	require_vars HANGAR_UPLINK HANGAR_UPLINK_MAC HANGAR_IPV6_ADDR HANGAR_IPV6_GATEWAY \
-		HANGAR_SWAP_PARTS HANGAR_SWAP_MD_NAME HANGAR_ZPOOL HANGAR_ARC_MAX_BYTES \
+	require_vars HANGAR_UPLINK HANGAR_UPLINK_MAC HANGAR_ZPOOL HANGAR_ARC_MAX_BYTES \
 		HANGAR_NODE_NAME HANGAR_PUBLIC_IPV4 HANGAR_IMAGES_QUOTA HANGAR_VMS_QUOTA \
 		HANGAR_RESERVED_MEMORY HANGAR_DEFAULT_MAX_OWNED_TENANTS
 	local v
@@ -288,14 +287,44 @@ load_env() {
 		[ "$HANGAR_SHARED_IPV4" != "$HANGAR_PUBLIC_IPV4" ] ||
 			die "HANGAR_SHARED_IPV4 must be another address than HANGAR_PUBLIC_IPV4"
 	fi
+	# Optional, both or neither: the host's IPv6 address in its routed /64
+	# and the gateway. Without them the host and its machines have no public
+	# IPv6, and the network step leaves the OS's netplan config alone (the
+	# sysctl step still turns router advertisements off on the uplink).
+	both_or_neither HANGAR_IPV6_ADDR HANGAR_IPV6_GATEWAY "the host has no routed IPv6"
+	# The shared IPv4 goes on the uplink in the netplan config the network
+	# step writes, which it writes only for the routed IPv6.
+	[ -z "${HANGAR_SHARED_IPV4:-}" ] || ipv6_on ||
+		die "HANGAR_SHARED_IPV4 needs HANGAR_IPV6_ADDR and HANGAR_IPV6_GATEWAY: a shared IPv4 needs the routed IPv6 for now"
+	# Optional, both or neither: the two swap partitions the swap-raid step
+	# mirrors, and the array's name. Without them, on one disk, the step
+	# keeps the OS's swap.
+	both_or_neither HANGAR_SWAP_PARTS HANGAR_SWAP_MD_NAME "the host has one disk"
 	# Overrides the sshd step's lockout guard for one run; kept in the file
 	# it would override it on every run.
 	! grep -Eq '^[[:space:]]*(export[[:space:]]+)?HANGAR_SSH_DROP_USERS=' "$env_file" ||
 		die "HANGAR_SSH_DROP_USERS belongs in one run's environment, not in $env_file"
 	# ip prints addresses in canonical form; compare against the same form.
-	HANGAR_IPV6_ADDR=$(ipv6_canon "$HANGAR_IPV6_ADDR")
+	if ipv6_on; then
+		HANGAR_IPV6_ADDR=$(ipv6_canon "$HANGAR_IPV6_ADDR")
+	fi
 	HANGAR_UPLINK_MAC=${HANGAR_UPLINK_MAC,,}
 }
+
+# both_or_neither A B WHEN dies unless the host env file sets both A and B or
+# neither; WHEN says what leaving both out means.
+both_or_neither() {
+	[ -n "${!1:-}" ] && [ -n "${!2:-}" ] && return 0
+	[ -z "${!1:-}" ] && [ -z "${!2:-}" ] && return 0
+	die "$1 and $2 are set together or not at all (neither when $3), but the host env file sets only one"
+}
+
+# ipv6_on holds when the host has a routed IPv6 /64: the host env file sets
+# HANGAR_IPV6_ADDR, and with it HANGAR_IPV6_GATEWAY.
+ipv6_on() { [ -n "${HANGAR_IPV6_ADDR:-}" ]; }
+
+# swap_raid_on holds when the host env file names swap partitions to mirror.
+swap_raid_on() { [ -n "${HANGAR_SWAP_PARTS:-}" ]; }
 
 # ipv6_canon ADDR/LEN prints ADDR/LEN in canonical (RFC 5952) form.
 ipv6_canon() {
