@@ -89,12 +89,36 @@ function UsedBy({ use: { names, vms, loading, error } }: { use: Use }) {
   );
 }
 
+/**
+ * What deleting a secret does to the containers and VMs naming it
+ * (docs/decisions/workload-secrets.md, "A Secret missing, or deleted"): a
+ * registry login fails their next image pull; an opaque secret's values
+ * stay with a running container until its next boot, which waits for the
+ * secret, while a VM's guest, which asks for them at each read, is
+ * answered 404 at once.
+ */
+function deleteConsequence(opaque: boolean, containers: string[], vms: string[]): string {
+  const out: string[] = [];
+  if (containers.length > 0) {
+    const one = containers.length === 1;
+    const named = `${one ? "1 container names it" : `${containers.length} containers name it`}: ${containers.join(", ")}.`;
+    out.push(
+      opaque
+        ? `${named} ${one ? "It keeps the values it holds" : "They keep the values they hold"} until ${one ? "its" : "their"} next boot, which waits for the secret (SecretNotFound).`
+        : `${named} Their next image pull fails.`,
+    );
+  }
+  if (vms.length > 0) {
+    const one = vms.length === 1;
+    out.push(`${one ? "1 VM names it" : `${vms.length} VMs name it`}: ${vms.join(", ")}. ${one ? "Its guest reads" : "Their guests read"} 404 from the metadata service at once.`);
+  }
+  return out.join(" ") || "No container or VM names it.";
+}
+
 function DeleteSecretDialog({ s, use, open, onClose, after }: { s: Secret; use: Use; open: boolean; onClose: () => void; after?: () => void }) {
   const name = s.metadata?.name ?? "";
   const project = s.metadata?.project ?? "";
   const del = useDeleteSecret(project, name);
-  const usedBy = use.names ?? [];
-  const vms = use.vms ?? [];
   return (
     <ConfirmDeleteDialog
       open={open}
@@ -102,26 +126,11 @@ function DeleteSecretDialog({ s, use, open, onClose, after }: { s: Secret; use: 
       title={`Delete secret ${name}`}
       name={name}
       consequence={
-        use.loading ? (
-          stillLoading
-        ) : use.error ? (
-          notLoaded
-        ) : usedBy.length + vms.length > 0 ? (
-          <>
-            {usedBy.length > 0 && (
-              <>
-                {usedBy.length === 1 ? "1 container names it" : `${usedBy.length} containers name it`}: {usedBy.join(", ")}. Their next image pull fails.{" "}
-              </>
-            )}
-            {vms.length > 0 && (
-              <>
-                {vms.length === 1 ? "1 VM names it" : `${vms.length} VMs name it`}: {vms.join(", ")}. {vms.length === 1 ? "Its guest reads" : "Their guests read"} not found from then on.
-              </>
-            )}
-          </>
-        ) : (
-          "No container or VM names it."
-        )
+        use.loading
+          ? stillLoading
+          : use.error
+            ? notLoaded
+            : deleteConsequence(s.spec?.type === SecretType.OPAQUE, use.names ?? [], use.vms ?? [])
       }
       cli={commands.deleteSecret(project, name)}
       del={del}

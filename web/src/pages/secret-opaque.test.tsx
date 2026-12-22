@@ -212,6 +212,21 @@ describe("a secret VMs read", () => {
       vms: async () => ({ items: [vm("web", ["db", "tls"]), vm("cron", ["tls"])] }),
     });
 
+  it("says in Delete that containers reading it keep their values until their next boot, which waits", async () => {
+    const a = credentialsApi({
+      secrets: async () => ({ items: [opaque("db", ["password"])] }),
+      containers: async () => ({ items: [reader("api", "db"), reader("worker", "db")] }),
+    });
+    render(<SecretDetail name="db" />, { wrapper: withApi(a) });
+    await screen.findByText("Named by 2 containers");
+    fireEvent.click(await screen.findByRole("button", { name: /Delete/ }));
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        "2 containers name it: api, worker. They keep the values they hold until their next boot, which waits for the secret (SecretNotFound).",
+      ),
+    ).toBeTruthy();
+  });
+
   it("counts the VMs naming it on the list, linking each to its page, beside the containers", async () => {
     const a = api();
     render(<SecretList />, { wrapper: withApi(a) });
@@ -228,7 +243,19 @@ describe("a secret VMs read", () => {
     render(<SecretDetail name="db" />, { wrapper: withApi(api()) });
     await screen.findByText("Named by 1 container and 1 VM");
     fireEvent.click(await screen.findByRole("button", { name: /Delete/ }));
-    expect(within(screen.getByRole("dialog")).getByText(/1 container names it: api\. Their next image pull fails\. 1 VM names it: web\. Its guest reads not found from then on\./)).toBeTruthy();
+    // An opaque secret is no image pull's: a running container keeps its values, a VM's guest asks at each read.
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        "1 container names it: api. It keeps the values it holds until its next boot, which waits for the secret (SecretNotFound). 1 VM names it: web. Its guest reads 404 from the metadata service at once.",
+      ),
+    ).toBeTruthy();
+    expect(within(screen.getByRole("dialog")).queryByText(/image pull/)).toBeNull();
+    cleanup();
+    render(<SecretDetail name="tls" />, { wrapper: withApi(api()) });
+    fireEvent.click(await screen.findByRole("button", { name: /Delete/ }));
+    expect(
+      await within(screen.getByRole("dialog")).findByText("2 VMs name it: cron, web. Their guests read 404 from the metadata service at once."),
+    ).toBeTruthy();
     cleanup();
     render(<SecretDetail name="tls" />, { wrapper: withApi(api()) });
     await screen.findByText("Named by 2 VMs");

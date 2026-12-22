@@ -393,7 +393,8 @@ describe("SecretDetail", () => {
     render(<SecretDetail name="login" />, { wrapper: withApi(a) });
     await screen.findByText("Named by 2 containers");
     fireEvent.click(await screen.findByRole("button", { name: /Delete/ }));
-    expect(within(dialog()).getByText(/2 containers name it: api, worker/)).toBeTruthy();
+    // A registry login is read at an image pull, which then fails.
+    expect(within(dialog()).getByText("2 containers name it: api, worker. Their next image pull fails.")).toBeTruthy();
     expect(within(dialog()).getByText("hangar delete secret login -p demo", { exact: false })).toBeTruthy();
     const del = within(dialog()).getByRole("button", { name: /^Delete$/ }) as HTMLButtonElement;
     expect(del.disabled).toBe(true);
