@@ -22,6 +22,7 @@ import { createQueryOptions, useQuery, useTransport } from "@connectrpc/connect-
 import { useMutation, useQuery as useTanstackQuery, useQueryClient, type QueryFunctionContext } from "@tanstack/react-query";
 import type { RefObject } from "react";
 import { ContainerService, type Container } from "@hangar/api/hangar/compute/v1alpha1/container_pb";
+import { VirtualMachineService, type VirtualMachine } from "@hangar/api/hangar/compute/v1alpha1/virtual_machine_pb";
 import { ServiceTokenIssuerService } from "@hangar/api/hangar/iam/v1alpha1/service_token_issuer_pb";
 import { ServiceTokenService, type ServiceToken } from "@hangar/api/hangar/iam/v1alpha1/service_token_pb";
 import { RoleBindingService, type RoleBinding } from "@hangar/api/hangar/iam/v1alpha1/role_binding_pb";
@@ -45,7 +46,7 @@ export const perms = {
   secretDelete: "secrets.secrets.delete",
   tokenApply: "iam.servicetokens.apply",
   tokenDelete: "iam.servicetokens.delete",
-  /** Naming a Secret for a container's process to read, as a file or an env var. */
+  /** Naming a Secret for a container's process to read, as a file or an env var, or a VM's guest from the metadata service. */
   secretUse: "secrets.secrets.use",
 } as const;
 
@@ -224,13 +225,26 @@ export function useSecrets(project: string, opts: ListOpts & { enabled?: boolean
   };
 }
 
-/** Which containers name each secret, to pull their image or for their process to read, by secret. */
+/** Which containers (or VMs) name each secret, to pull their image or for their process or guest to read, by secret. */
 export type SecretUse = Record<string, string[]>;
 
-/** useSecretUse finds, from the project's containers, which of them name each secret. */
-export function useSecretUse(project: string): { use: SecretUse; loading: boolean; error: unknown } {
+/**
+ * useSecretUse finds, from the project's containers and VMs, which of them
+ * name each secret: `use` the containers, `vms` the VMs. It is loading
+ * until both lists are known, and failed when either failed.
+ */
+export function useSecretUse(project: string): { use: SecretUse; vms: SecretUse; loading: boolean; error: unknown } {
   const q = useQuery(ContainerService.method.listContainers, { project, pageSize }, { refetchInterval });
-  return { use: secretUse(q.data?.items ?? []), loading: q.isPending, error: q.error };
+  const v = useQuery(VirtualMachineService.method.listVirtualMachines, { project, pageSize }, { refetchInterval });
+  return { use: secretUse(q.data?.items ?? []), vms: vmSecretUse(v.data?.items ?? []), loading: q.isPending || v.isPending, error: q.error ?? v.error };
+}
+
+/** vmSecretUse is, by secret, the VMs whose spec.secrets name it. */
+export function vmSecretUse(vms: VirtualMachine[]): SecretUse {
+  const use: SecretUse = {};
+  for (const v of vms) for (const s of new Set(v.spec?.secrets ?? [])) (use[s] ??= []).push(v.metadata?.name ?? "");
+  for (const names of Object.values(use)) names.sort();
+  return use;
 }
 
 /** secretUse is, by secret, the containers whose spec.imagePullSecrets, spec.secrets or env name it, each once. */

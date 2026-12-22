@@ -195,6 +195,17 @@ describe("changesOf: what applying does, per field", () => {
     expect(cleared.spec?.platform).toBeUndefined();
     expect(changesOf(set, cleared)[0]!.detail).toBe("ARX-0042 → the platform's");
   });
+
+  it("a VM's secrets restart nothing, said by name, and are written only when asked", () => {
+    const base = db();
+    base.spec!.secrets = ["db-creds", "api-token"];
+    const next = editedObject(base, { vmSecrets: ["api-token", "tls"] }) as VirtualMachine;
+    expect(next.spec?.secrets).toEqual(["api-token", "tls"]);
+    expect(changesOf(base, next)).toEqual([{ field: "secrets", label: "Secrets", effect: "nothing", detail: "tls added, db-creds removed" }]);
+    // Another change keeps them as they were.
+    expect((editedObject(base, { cpu: "4" }) as VirtualMachine).spec?.secrets).toEqual(["db-creds", "api-token"]);
+    expect(changesOf(base, editedObject(base, { vmSecrets: ["api-token", "db-creds"] }))[0]!.detail).toBe("reordered");
+  });
 });
 
 describe("quotaDelta", () => {

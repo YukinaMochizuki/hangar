@@ -277,15 +277,15 @@ export function ContainerAdvanced({
 }
 
 /** The project's opaque Secrets, listed only for a caller who may name one. */
-function useOpaqueSecrets(project: string, enabled: boolean) {
+export function useOpaqueSecrets(project: string, enabled: boolean) {
   const all = useSecrets(project, { enabled });
   return { ...all, items: all.items.filter(isOpaque), others: all.items.filter((s) => !isOpaque(s)) };
 }
 
-const secretName = (s: Secret) => s.metadata?.name ?? "";
+export const secretName = (s: Secret) => s.metadata?.name ?? "";
 
 /** New secret on an opaque secret, in a tab of its own: leaving this form would drop what it holds. */
-function NewOpaqueLink({ project }: { project: string }) {
+export function NewOpaqueLink({ project }: { project: string }) {
   return (
     <>
       {" "}

@@ -760,3 +760,47 @@ describe("the edit page of a container that reads secrets", () => {
     expect(c.spec?.secrets).toEqual(api_().spec?.secrets);
   });
 });
+
+describe("the edit page of a VM that reads secrets", () => {
+  const use = "secrets.secrets.use";
+  const reader = () => {
+    const v = db();
+    v.spec!.secrets = ["db-creds", "cf-tunnel"];
+    return v;
+  };
+  const openFold = () => fireEvent.click(screen.getByRole("button", { name: /cloud-init, hardware, secrets/ }));
+
+  it("prefills the Secrets it names, says No change, and says changing them restarts nothing", async () => {
+    const a = await openEdit("VirtualMachine", { vm: reader, perms: () => [...applyPerms, use] });
+    openFold();
+    expect(screen.getByRole("button", { name: "Secret 1" }).textContent).toMatch(/db-creds/);
+    expect(screen.getByRole("button", { name: "Secret 2" }).textContent).toMatch(/cf-tunnel/);
+    await screen.findByText("http://169.254.169.254/hangar/v1/secrets/cf-tunnel/token");
+    expect(screen.getByText("No change.")).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove secret" })[0]!);
+    expect(await screen.findByText("Restarts nothing")).toBeTruthy();
+    expect(screen.queryByText("Restarts the VM")).toBeNull();
+    expect(screen.getByText("db-creds removed")).toBeTruthy();
+    fireEvent.click(applyButton());
+    await waitFor(() => expect(applies(a)).toHaveLength(1));
+    const v = applies(a)[0]!.obj as VirtualMachine;
+    expect(v.spec?.secrets).toEqual(["cf-tunnel"]);
+    expect(v.metadata?.resourceVersion).toBe(42n);
+    expect(v.spec?.sshAuthorizedKeys).toEqual(["ssh-ed25519 AAAA me"]);
+  });
+
+  it("without secrets.secrets.use shows them unchangeable, asks for no Secret, and keeps them through another change", async () => {
+    const a = await openEdit("VirtualMachine", { vm: reader });
+    openFold();
+    expect((screen.getByRole("button", { name: "Secret 1" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Secret 2" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Add secret" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove secret" })).toBeNull();
+    expect(a.calls).not.toContain("ListSecrets");
+    fireEvent.change(screen.getByLabelText("SSH keys"), { target: { value: "ssh-ed25519 BBBB you" } });
+    fireEvent.click(applyButton());
+    await waitFor(() => expect(applies(a)).toHaveLength(1));
+    expect((applies(a)[0]!.obj as VirtualMachine).spec?.secrets).toEqual(["db-creds", "cf-tunnel"]);
+  });
+});

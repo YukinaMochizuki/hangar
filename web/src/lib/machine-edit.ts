@@ -159,6 +159,8 @@ export type FormSpec = {
   userData?: string;
   /** A VM's SMBIOS serial number; empty is the platform's. */
   serialNumber?: string;
+  /** The opaque Secrets a VM's guest may read from the metadata service, by name. */
+  vmSecrets?: string[];
 };
 
 /**
@@ -205,6 +207,7 @@ export function editedObject(base: MachineObject, changed: FormSpec): MachineObj
   if (changed.sshAuthorizedKeys !== undefined) s.sshAuthorizedKeys = changed.sshAuthorizedKeys;
   if (changed.userData !== undefined) s.userData = changed.userData;
   if (changed.serialNumber !== undefined) s.platform = changed.serialNumber ? create(VirtualMachinePlatformSchema, { serialNumber: changed.serialNumber }) : undefined;
+  if (changed.vmSecrets !== undefined) s.secrets = changed.vmSecrets;
   if (changed.cpu !== undefined || changed.memory !== undefined || changed.memoryReserved !== undefined || changed.cpuBaseline !== undefined) {
     s.resources = create(VirtualMachineResourcesSchema, {
       cpu: changed.cpu ?? s.resources?.cpu ?? "",
@@ -287,6 +290,14 @@ function listDetail(a: JsonValue | undefined, b: JsonValue | undefined, key: (x:
   return out.join(", ") || "reordered";
 }
 
+/** A list of names as a change shows it: those added and those removed. */
+function namesDetail(a: JsonValue | undefined, b: JsonValue | undefined): string {
+  const before = (a ?? []) as string[];
+  const after = (b ?? []) as string[];
+  const out = [...after.filter((n) => !before.includes(n)).map((n) => `${n} added`), ...before.filter((n) => !after.includes(n)).map((n) => `${n} removed`)];
+  return out.join(", ") || "reordered";
+}
+
 /** A reservation as a change shows it: Dedicated, all of memory reserved, or Shared with what it keeps. */
 function reservedText(reserved: JsonValue | undefined, memory: string): string {
   const r = String(reserved ?? "");
@@ -337,8 +348,9 @@ function growText(g: Json | undefined): string {
  * volumes, entrypoint, command, environment, secrets, restart policy, cpu,
  * memory and disk reach its VMSpec and restart it; image pull secrets are read only at
  * a pull and restart nothing. A VM's interfaces, cpu, memory and serial
- * number restart it; its file shares (its shares' exports) and user data
- * (the metadata service, cloud-init's first boot) restart nothing. Either
+ * number restart it; its file shares (its shares' exports), user data
+ * (the metadata service, cloud-init's first boot) and secrets (the
+ * metadata service, read afresh each time) restart nothing. Either
  * kind's interfaces whose aliases alone changed restart nothing.
  */
 export function changesOf(base: MachineObject, next: MachineObject, opts: { outsidePool?: boolean } = {}): Change[] {
@@ -389,6 +401,8 @@ export function changesOf(base: MachineObject, next: MachineObject, opts: { outs
     add("userData", "User data", "nothing", "changed; cloud-init runs it on the first boot only");
     const serial = (v: JsonValue | undefined) => String((v as Json | undefined)?.serialNumber ?? "") || "the platform's";
     add("platform", "Serial number", "restart", `${serial(a.platform)} → ${serial(b.platform)}`);
+    // The guest reads its Secrets from the metadata service, which asks the apiserver at each read (docs/decisions/workload-secrets.md).
+    add("secrets", "Secrets", "nothing", namesDetail(a.secrets, b.secrets));
   }
   return out;
 }

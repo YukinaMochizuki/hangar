@@ -1313,3 +1313,87 @@ describe("CreateMachine's secrets", () => {
     expect(screen.queryByText("The secrets did not load")).toBeNull();
   });
 });
+
+describe("CreateMachine's VM secrets", () => {
+  const use = "secrets.secrets.use";
+  const opaque = (name: string, keys: string[]) =>
+    create(SecretSchema, { metadata: { name, project: "demo" }, spec: { type: SecretType.OPAQUE }, status: { keys, contentHmac: `hmac-${name}` } });
+  // Answered with values as no API answers one: they must still never be shown.
+  const login = () =>
+    create(SecretSchema, {
+      metadata: { name: "ghcr", project: "demo" },
+      spec: { type: SecretType.REGISTRY_AUTH, data: { ".dockerconfigjson": new TextEncoder().encode("hunter2-login") } },
+      status: { keys: [".dockerconfigjson"] },
+    });
+  const leaky = () => {
+    const s = opaque("db-creds", ["password", "username"]);
+    s.spec!.data = { password: new TextEncoder().encode("hunter2-password") };
+    return s;
+  };
+  const all = async () => ({ items: [leaky(), opaque("api-token", ["token"]), login()] });
+  const lastVM = (a: ReturnType<typeof api>) =>
+    (a.requests.find((c) => c.method === "ApplyVirtualMachine")?.request as { virtualMachine?: VirtualMachine } | undefined)?.virtualMachine;
+  const secretCalls = (a: ReturnType<typeof api>) => a.requests.filter((c) => /Secret/.test(c.method)).map((c) => c.method);
+  const pick = async (row: number, name: RegExp) => {
+    fireEvent.click(await within(await screen.findByRole("listbox", { name: "Secret" })).findByRole("option", { name }));
+    expect(screen.getByRole("button", { name: `Secret ${row}` }).textContent).toMatch(name);
+  };
+
+  it("sends the opaque Secrets picked as spec.secrets, by name, showing names, keys and where the guest reads them", async () => {
+    const a = api({ containers: async () => ({ items: [] }), perms: [use], secrets: all });
+    render(<CreateMachine kind="vm" size="s" />, { wrapper: withApi(a) });
+    fireEvent.click(await screen.findByRole("button", { name: /cloud-init, hardware, secrets/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add secret" }));
+    const list = await screen.findByRole("listbox", { name: "Secret" });
+    // Only opaque Secrets are offered, with their keys.
+    await waitFor(() => expect(within(list).getAllByRole("option").map((o) => o.textContent)).toEqual(["api-tokentoken", "db-credspassword, username"]));
+    await pick(1, /db-creds/);
+    expect(screen.getByText("http://169.254.169.254/hangar/v1/secrets/db-creds/<key>")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add secret" }));
+    // A VM names each Secret once: the one named is not offered again.
+    expect(within(screen.getByRole("listbox", { name: "Secret" })).getAllByRole("option").map((o) => o.textContent)).toEqual(["api-tokentoken"]);
+    await pick(2, /api-token/);
+    expect(screen.getByText("http://169.254.169.254/hangar/v1/secrets/api-token/token")).toBeTruthy();
+    expect(screen.getByText("2 secrets")).toBeTruthy();
+    fill("web", false);
+    expect(manifest()).toMatch(/secrets:\n\s+- db-creds\n\s+- api-token/);
+    await waitFor(() => expect(submitButton().disabled).toBe(false));
+    submit();
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(lastVM(a)?.spec?.secrets).toEqual(["db-creds", "api-token"]);
+    expect(secretCalls(a).every((m) => m === "ListSecrets")).toBe(true);
+    expect(document.body.textContent).not.toMatch(/hunter2/);
+  });
+
+  it("without secrets.secrets.use offers no Secret, asks for none, and sends none", async () => {
+    const a = api({ containers: async () => ({ items: [] }), perms: [], secrets: all });
+    render(<CreateMachine kind="vm" size="s" />, { wrapper: withApi(a) });
+    await waitFor(() => expect(a.calls).toContain("TestPermissions"));
+    fireEvent.click(screen.getByRole("button", { name: /cloud-init, hardware/ }));
+    expect(screen.queryByRole("button", { name: /secrets/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add secret" })).toBeNull();
+    expect(screen.queryByText("spec.secrets")).toBeNull();
+    fill("web", false);
+    await waitFor(() => expect(submitButton().disabled).toBe(false));
+    submit();
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(lastVM(a)?.spec?.secrets).toEqual([]);
+    expect(secretCalls(a)).toEqual([]);
+  });
+
+  it("says the project has no opaque secret, links New opaque secret, and sends nothing with a row unchosen", async () => {
+    const a = api({ containers: async () => ({ items: [] }), perms: [use, "secrets.secrets.apply"], secrets: async () => ({ items: [login()] }) });
+    render(<CreateMachine kind="vm" size="s" />, { wrapper: withApi(a) });
+    fireEvent.click(await screen.findByRole("button", { name: /cloud-init, hardware, secrets/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add secret" }));
+    const list = await screen.findByRole("listbox", { name: "Secret" });
+    await within(list).findByText(/This project has no opaque secret\. Its registry logins and Tailscale keys are not read by VMs\./);
+    expect(within(list).getByText("New opaque secret")).toBeTruthy();
+    fill("web", false);
+    await screen.findByText(/A secret row has no secret\./);
+    expect(submitButton().disabled).toBe(true);
+    submit();
+    expect(writes(a)).toEqual([]);
+    expect(document.body.textContent).not.toMatch(/hunter2/);
+  });
+});

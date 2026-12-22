@@ -320,6 +320,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
           userData: baseV.spec?.userData ?? "",
           serial: baseV.spec?.platform?.serialNumber ?? "",
           tpm: baseV.spec?.tpm?.enabled ?? false,
+          secrets: [...(baseV.spec?.secrets ?? [])],
         }
       : noVmAdvanced,
     // The stored disk as the field shows it, which may not be whole GiB, such as 10G.
@@ -420,7 +421,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const fwdQuota = usePortForwardQuota(project);
   const sharePerm = useCan({ level: "project", name: project }, [sharePerms.apply]);
   const mayApplyShares = sharePerm.known ? sharePerm.can(sharePerms.apply) : undefined;
-  // Naming a Secret for the process needs use; without it no control names one.
+  // Naming a Secret for a container's process or a VM's guest needs use; without it no control names one.
   const secretPerm = useCan({ level: "project", name: project }, [secretPerms.secretUse, secretPerms.secretApply]);
   const maySecrets = secretPerm.can(secretPerms.secretUse);
 
@@ -632,6 +633,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
       if (vmAdvanced.userData !== initial.vmAdvanced.userData) changed.userData = vmAdvanced.userData;
       // The TPM is never written back: it is chosen when the VM is created.
       if (vmAdvanced.serial !== initial.vmAdvanced.serial) changed.serialNumber = vmAdvanced.serial;
+      if (json(vmAdvanced.secrets) !== json(initial.vmAdvanced.secrets)) changed.vmSecrets = vmAdvanced.secrets;
     }
     if (json(netFields) !== json(initial.net)) changed.interfaces = interfaces;
     if (s && s !== current) {
@@ -673,6 +675,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
               userData: vmAdvanced.userData,
               platform: vmAdvanced.serial ? { serialNumber: vmAdvanced.serial } : undefined,
               tpm: vmAdvanced.tpm ? { enabled: true } : undefined,
+              secrets: vmAdvanced.secrets,
             },
           });
   }
@@ -1356,7 +1359,16 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
             mayCreateSecrets={secretPerm.can(secretPerms.secretApply)}
           />
         ) : (
-          <VmAdvancedFields value={vmAdvanced} onChange={setVmAdvanced} open={vmAdvancedOpen} onToggle={() => setVmAdvancedOpen(!vmAdvancedOpen)} tpmLocked={!!baseV} />
+          <VmAdvancedFields
+            value={vmAdvanced}
+            onChange={setVmAdvanced}
+            open={vmAdvancedOpen}
+            onToggle={() => setVmAdvancedOpen(!vmAdvancedOpen)}
+            tpmLocked={!!baseV}
+            project={project}
+            maySecrets={maySecrets}
+            mayCreateSecrets={secretPerm.can(secretPerms.secretApply)}
+          />
         )}
       </Section>
 

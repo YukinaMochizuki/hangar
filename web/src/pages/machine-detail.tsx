@@ -43,6 +43,7 @@ import { runsOnState } from "@/lib/runs-on";
 import { bare } from "@/pages/machine-list";
 import { VmFileSharesCard } from "@/components/file-shares";
 import { ContainerSecretsCard } from "@/components/container-secrets";
+import { VmSecretsCard } from "@/components/vm-secrets";
 import { MachinePortForwards } from "@/components/port-forwards";
 import { UsageCard, UsageNote, UsagePlaceholder } from "@/components/machine-usage";
 import { isNotRunning, useMachineUsage } from "@/lib/usage";
@@ -903,6 +904,7 @@ function Loaded({
           <Networking m={m} />
           <MachinePortForwards m={m} />
           {m.kind === "VirtualMachine" && <VmFileSharesCard m={m} />}
+          {m.vm && <VmSecretsCard names={m.vm.spec?.secrets ?? []} project={m.project} />}
           {m.container && <ContainerSecretsCard c={m.container} project={m.project} />}
           <Conditions m={m} />
           <Logs m={m} />
