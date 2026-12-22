@@ -30,7 +30,14 @@ credentials. The node is a separate root process on the same host.
   is made at start and held in memory only; restarting the apiserver makes
   a new one, which cancels the sign-ins in progress (each person starts
   again) and is how it rotates. Only an `email_verified` email counts, in
-  lower case, so bindings by email apply unchanged. It must be ASCII, as
+  lower case, so bindings by email apply unchanged. The email and
+  `email_verified` come from the ID token or, when it has no email (OpenID
+  Connect lets a provider answer them from userinfo alone), from the
+  userinfo endpoint its discovery document names, called with the
+  sign-in's access token. That answer counts only when its `sub` is the ID
+  token's, and its email meets the same rules: verified, ASCII, invited.
+  A provider with no userinfo endpoint, a failed call or an answer with no
+  email refuses the sign-in. The email must be ASCII, as
   every email that names a person must: lower-casing some other characters
   makes an ASCII letter (U+212A KELVIN SIGN becomes `k`), so a provider's
   address could otherwise match someone else's invitation. A non-ASCII

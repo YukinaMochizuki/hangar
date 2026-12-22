@@ -152,9 +152,16 @@ type Flow struct {
 	// sealer seals loginCookie.
 	sealer *Sealer
 
-	mu       sync.Mutex
+	mu  sync.Mutex
+	idp *discovered
+}
+
+// discovered is what the provider's discovery document gives the flow.
+type discovered struct {
 	oauth    *oauth2.Config
 	verifier *oidc.IDTokenVerifier
+	// provider calls its userinfo endpoint.
+	provider *oidc.Provider
 }
 
 // New checks the config and returns the flow. It reaches the provider only
@@ -288,7 +295,7 @@ func (f *Flow) startCLI(w http.ResponseWriter, r *http.Request) {
 // cookie and sends the browser to the provider, with its own nonce and PKCE
 // verifier. It writes nothing on the server.
 func (f *Flow) begin(w http.ResponseWriter, r *http.Request, p pending) {
-	oauth, _, err := f.provider(r.Context())
+	idp, err := f.provider(r.Context())
 	if err != nil {
 		f.cfg.Log.Error("cannot reach the OIDC provider", "error", err)
 		f.fail(w, http.StatusBadGateway, "the identity provider cannot be reached; try again later")
@@ -305,7 +312,7 @@ func (f *Flow) begin(w http.ResponseWriter, r *http.Request, p pending) {
 		Name: loginCookie, Value: sealed, Path: "/", MaxAge: int(pendingTTL / time.Second),
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, oauth.AuthCodeURL(state, oidc.Nonce(p.Nonce), oauth2.S256ChallengeOption(p.Verifier)), http.StatusFound)
+	http.Redirect(w, r, idp.oauth.AuthCodeURL(state, oidc.Nonce(p.Nonce), oauth2.S256ChallengeOption(p.Verifier)), http.StatusFound)
 }
 
 // callback is where the provider sends the browser back.
@@ -391,25 +398,26 @@ func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
 
 // verify exchanges the provider's code and checks its ID token: signed by
 // the provider for this client, with this sign-in's nonce, and a verified
-// email in ASCII. It returns the email in lower case, or why it is refused.
+// email in ASCII, from the ID token or, when it has none, from userinfo. It
+// returns the email in lower case, or why it is refused.
 // Lower-casing a non-ASCII address can make an ASCII one (U+212A KELVIN SIGN
 // becomes k), which may be someone else's invitation.
 func (f *Flow) verify(ctx context.Context, q url.Values, p pending) (email, reason string) {
 	if e := q.Get("error"); e != "" {
 		return "", "the identity provider returned an error (" + e + ")"
 	}
-	oauth, verifier, err := f.provider(ctx)
+	idp, err := f.provider(ctx)
 	if err != nil {
 		f.cfg.Log.Error("cannot reach the OIDC provider", "error", err)
 		return "", "the identity provider cannot be reached; try again later"
 	}
-	tok, err := oauth.Exchange(context.WithValue(ctx, oauth2.HTTPClient, f.cfg.HTTPClient), q.Get("code"), oauth2.VerifierOption(p.Verifier))
+	tok, err := idp.oauth.Exchange(context.WithValue(ctx, oauth2.HTTPClient, f.cfg.HTTPClient), q.Get("code"), oauth2.VerifierOption(p.Verifier))
 	if err != nil {
 		f.cfg.Log.Warn("the OIDC code exchange failed", "error", err)
 		return "", "the identity provider did not accept the sign-in"
 	}
 	raw, _ := tok.Extra("id_token").(string)
-	id, err := verifier.Verify(oidc.ClientContext(ctx, f.cfg.HTTPClient), raw)
+	id, err := idp.verifier.Verify(oidc.ClientContext(ctx, f.cfg.HTTPClient), raw)
 	if err != nil {
 		f.cfg.Log.Warn("the ID token did not verify", "error", err)
 		return "", "the identity provider's answer did not verify"
@@ -417,12 +425,16 @@ func (f *Flow) verify(ctx context.Context, q url.Values, p pending) (email, reas
 	if subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(p.Nonce)) != 1 {
 		return "", "the identity provider's answer was for another sign-in"
 	}
-	var claims struct {
-		Email    string       `json:"email"`
-		Verified flexibleBool `json:"email_verified"`
-	}
-	if err := id.Claims(&claims); err != nil || claims.Email == "" {
+	var claims emailClaims
+	if err := id.Claims(&claims); err != nil {
 		return "", "the identity provider gave no email address"
+	}
+	if claims.Email == "" {
+		// OpenID Connect lets a provider answer the email from userinfo
+		// alone, even when the email scope was granted.
+		if claims, reason = f.userInfo(ctx, idp.provider, tok, id.Subject); reason != "" {
+			return "", reason
+		}
 	}
 	if !claims.Verified {
 		return "", "the identity provider has not verified the email address " + claims.Email
@@ -431,6 +443,40 @@ func (f *Flow) verify(ctx context.Context, q url.Values, p pending) (email, reas
 		return "", "Hangar takes only ASCII email addresses, not " + claims.Email
 	}
 	return strings.ToLower(claims.Email), ""
+}
+
+// emailClaims are the claims sign-in reads, from the ID token or userinfo.
+type emailClaims struct {
+	Email    string       `json:"email"`
+	Verified flexibleBool `json:"email_verified"`
+}
+
+// userInfo reads the email claims from the provider's userinfo endpoint
+// with the sign-in's access token, or says why it cannot. They count only
+// for the person the ID token names, its subject: OpenID Connect Core 1.0,
+// section 5.3.2.
+func (f *Flow) userInfo(ctx context.Context, p *oidc.Provider, tok *oauth2.Token, subject string) (emailClaims, string) {
+	var claims emailClaims
+	if p.UserInfoEndpoint() == "" {
+		return claims, "the identity provider gave no email address, and has no userinfo endpoint to ask for one"
+	}
+	info, err := p.UserInfo(oidc.ClientContext(ctx, f.cfg.HTTPClient), oauth2.StaticTokenSource(tok))
+	if err != nil {
+		f.cfg.Log.Warn("the OIDC userinfo call failed", "error", err)
+		return claims, "the identity provider did not answer the request for the email address; try again later"
+	}
+	if subject == "" || subtle.ConstantTimeCompare([]byte(info.Subject), []byte(subject)) != 1 {
+		f.cfg.Log.Warn("the OIDC userinfo answer was for another subject", "id_token_sub", subject, "userinfo_sub", info.Subject)
+		return claims, "the identity provider's userinfo answer was for another account"
+	}
+	if err := info.Claims(&claims); err != nil {
+		f.cfg.Log.Warn("the OIDC userinfo answer did not decode", "error", err)
+		return claims, "the identity provider gave no email address"
+	}
+	if claims.Email == "" {
+		return claims, "the identity provider gave no email address"
+	}
+	return claims, ""
 }
 
 // refuse ends a sign-in that reached the callback: a browser sees why, and
@@ -578,27 +624,30 @@ func (f *Flow) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// provider returns the provider's OAuth config and ID token verifier,
-// discovering them on first use.
-func (f *Flow) provider(ctx context.Context) (*oauth2.Config, *oidc.IDTokenVerifier, error) {
+// provider returns what the provider's discovery document gives the flow,
+// discovering it on first use.
+func (f *Flow) provider(ctx context.Context) (*discovered, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.oauth != nil {
-		return f.oauth, f.verifier, nil
+	if f.idp != nil {
+		return f.idp, nil
 	}
 	// The provider keeps this context to fetch its keys later, so it must
 	// outlive the request.
 	pctx := oidc.ClientContext(context.WithoutCancel(ctx), f.cfg.HTTPClient)
 	p, err := oidc.NewProvider(pctx, f.cfg.Issuer)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	f.oauth = &oauth2.Config{
-		ClientID: f.cfg.ClientID, ClientSecret: f.cfg.ClientSecret.Reveal(), Endpoint: p.Endpoint(),
-		RedirectURL: f.Origin() + PathCallback, Scopes: []string{oidc.ScopeOpenID, "email"},
+	f.idp = &discovered{
+		oauth: &oauth2.Config{
+			ClientID: f.cfg.ClientID, ClientSecret: f.cfg.ClientSecret.Reveal(), Endpoint: p.Endpoint(),
+			RedirectURL: f.Origin() + PathCallback, Scopes: []string{oidc.ScopeOpenID, "email"},
+		},
+		verifier: p.Verifier(&oidc.Config{ClientID: f.cfg.ClientID}),
+		provider: p,
 	}
-	f.verifier = p.Verifier(&oidc.Config{ClientID: f.cfg.ClientID})
-	return f.oauth, f.verifier, nil
+	return f.idp, nil
 }
 
 // put stores a record under a key for ttl.

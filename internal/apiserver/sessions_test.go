@@ -369,8 +369,13 @@ func TestSignInRefusals(t *testing.T) {
 		verified    bool
 		tamper      func(map[string]any)
 		deny        bool
-		status      int
-		want        string
+		// userInfo leaves the email out of the ID token, for userinfo to
+		// answer, as tamperUserInfo and userInfoStatus say.
+		userInfo       bool
+		tamperUserInfo func(map[string]any)
+		userInfoStatus int
+		status         int
+		want           string
 	}{
 		{name: "unverified email", email: "bob@example.com", status: http.StatusBadRequest, want: "has not verified the email address bob@example.com"},
 		{name: "not invited", email: "eve@example.com", verified: true, status: http.StatusForbidden, want: "eve@example.com has not been invited to Hangar"},
@@ -380,13 +385,26 @@ func TestSignInRefusals(t *testing.T) {
 		{name: "another audience", email: "bob@example.com", verified: true, tamper: func(c map[string]any) { c["aud"] = "other-client" }, status: http.StatusBadRequest, want: "did not verify"},
 		{name: "expired ID token", email: "bob@example.com", verified: true, tamper: func(c map[string]any) { c["exp"] = time.Now().Add(-time.Hour).Unix() }, status: http.StatusBadRequest, want: "did not verify"},
 		{name: "cancelled at the provider", email: "bob@example.com", verified: true, deny: true, status: http.StatusBadRequest, want: "returned an error (access_denied)"},
+		{name: "unverified email from userinfo", email: "bob@example.com", userInfo: true, status: http.StatusBadRequest, want: "has not verified the email address bob@example.com"},
+		{name: "email from userinfo not invited", email: "eve@example.com", verified: true, userInfo: true, status: http.StatusForbidden, want: "eve@example.com has not been invited to Hangar"},
+		{name: "non-ASCII email from userinfo", email: "\u212aate@example.com", verified: true, userInfo: true, status: http.StatusBadRequest, want: "only ASCII email addresses"},
+		{name: "userinfo for another subject", email: "bob@example.com", verified: true, userInfo: true, tamperUserInfo: func(c map[string]any) { c["sub"] = "sub-mallory@example.com" }, status: http.StatusBadRequest, want: "userinfo answer was for another account"},
+		{name: "userinfo error", email: "bob@example.com", verified: true, userInfo: true, userInfoStatus: http.StatusInternalServerError, status: http.StatusBadRequest, want: "did not answer the request for the email address"},
+		{name: "userinfo email_verified \"false\"", email: "bob@example.com", verified: true, userInfo: true, tamperUserInfo: func(c map[string]any) { c["email_verified"] = "false" }, status: http.StatusBadRequest, want: "has not verified the email address bob@example.com"},
+		{name: "no email from userinfo", email: "bob@example.com", verified: true, userInfo: true, tamperUserInfo: func(c map[string]any) { delete(c, "email") }, status: http.StatusBadRequest, want: "gave no email address"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w.provider.SignIn(tt.email, tt.verified)
 			w.provider.Tamper(tt.tamper)
 			w.provider.Deny(tt.deny)
+			w.provider.EmailInUserInfo(tt.userInfo)
+			w.provider.TamperUserInfo(tt.tamperUserInfo)
+			w.provider.UserInfoStatus(tt.userInfoStatus)
 			defer w.provider.Tamper(nil)
 			defer w.provider.Deny(false)
+			defer w.provider.EmailInUserInfo(false)
+			defer w.provider.TamperUserInfo(nil)
+			defer w.provider.UserInfoStatus(0)
 			c := w.browser()
 			status, _, body := get(t, c, w.url+"/auth/login")
 			if status != tt.status || !strings.Contains(body, tt.want) {
@@ -406,6 +424,91 @@ func TestSignInRefusals(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestSignInEmailFromUserInfo: a provider that puts no email in its ID
+// tokens signs people in, browser and CLI alike, with the email its userinfo
+// endpoint answers for the token's subject; one that does put it there is
+// never asked.
+func TestSignInEmailFromUserInfo(t *testing.T) {
+	t.Parallel()
+	w := newOIDCWorld(t)
+	w.adminInvites("bob@example.com")
+	ctx := t.Context()
+
+	t.Run("email in the ID token", func(t *testing.T) {
+		before := w.provider.UserInfoCalls()
+		w.signIn(w.browser(), "bob@example.com")
+		if n := w.provider.UserInfoCalls() - before; n != 0 {
+			t.Errorf("userinfo was called %d times for an ID token with an email", n)
+		}
+	})
+
+	w.provider.EmailInUserInfo(true)
+	t.Run("browser", func(t *testing.T) {
+		before := w.provider.UserInfoCalls()
+		cookie := w.signIn(w.browser(), "Bob@Example.com")
+		if w.provider.UserInfoCalls() == before {
+			t.Error("signed in without asking userinfo")
+		}
+		me, err := w.whoami(w.asCookie(cookie))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if me.GetId() != "bob@example.com" {
+			t.Errorf("whoami: %v", me)
+		}
+	})
+	t.Run("email_verified as the string \"true\"", func(t *testing.T) {
+		w.provider.TamperUserInfo(func(c map[string]any) { c["email_verified"] = "true" })
+		defer w.provider.TamperUserInfo(nil)
+		if w.signIn(w.browser(), "bob@example.com") == "" {
+			t.Error("no session for an email userinfo says is verified as \"true\"")
+		}
+	})
+	t.Run("CLI loopback", func(t *testing.T) {
+		got, verifier, l := w.cliSignIn("bob@example.com")
+		if got.Get("code") == "" {
+			t.Fatalf("loopback got %v", got)
+		}
+		res, err := w.sessions(headers{}).ExchangeCode(ctx, connect.NewRequest(&iamv1alpha1.ExchangeCodeRequest{Code: got.Get("code"), CodeVerifier: verifier, RedirectUri: l.url}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e := res.Msg.GetTokens().GetEmail(); e != "bob@example.com" {
+			t.Errorf("tokens for %q", e)
+		}
+	})
+	t.Run("CLI loopback refused", func(t *testing.T) {
+		w.provider.TamperUserInfo(func(c map[string]any) { c["sub"] = "sub-mallory@example.com" })
+		defer w.provider.TamperUserInfo(nil)
+		got, _, _ := w.cliSignIn("bob@example.com")
+		if got.Get("error") != "access_denied" || got.Get("code") != "" ||
+			!strings.Contains(got.Get("error_description"), "userinfo answer was for another account") {
+			t.Errorf("a CLI sign-in with another subject's userinfo: %v", got)
+		}
+	})
+}
+
+// TestSignInWithoutUserInfoEndpoint: a provider whose ID token has no email
+// and whose discovery names no userinfo endpoint signs nobody in.
+func TestSignInWithoutUserInfoEndpoint(t *testing.T) {
+	t.Parallel()
+	w := newOIDCWorld(t)
+	// Before the first sign-in, which reads the discovery document.
+	w.provider.NoUserInfo(true)
+	w.adminInvites("bob@example.com")
+
+	w.provider.EmailInUserInfo(true)
+	w.provider.SignIn("bob@example.com", true)
+	c := w.browser()
+	status, _, body := get(t, c, w.url+"/auth/login")
+	if status != http.StatusBadRequest || !strings.Contains(body, "has no userinfo endpoint") {
+		t.Errorf("got %d %q", status, body)
+	}
+	if w.cookie(c) != "" {
+		t.Error("a refused sign-in left a session")
+	}
 }
 
 // loopback stands in for the CLI's loopback listener: it records what the
