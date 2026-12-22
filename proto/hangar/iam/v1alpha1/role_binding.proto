@@ -121,6 +121,7 @@ message DeleteRoleBindingRequest {
 
 message DeleteRoleBindingResponse {
   RoleBinding role_binding = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateRoleBindingStatusRequest {

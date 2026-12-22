@@ -32,6 +32,8 @@ const (
 	VirtualTPMKeyServiceName = "hangar.node.v1.VirtualTPMKeyService"
 	// TailscaleAuthKeyServiceName is the fully-qualified name of the TailscaleAuthKeyService service.
 	TailscaleAuthKeyServiceName = "hangar.node.v1.TailscaleAuthKeyService"
+	// WorkloadSecretServiceName is the fully-qualified name of the WorkloadSecretService service.
+	WorkloadSecretServiceName = "hangar.node.v1.WorkloadSecretService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -51,6 +53,9 @@ const (
 	// TailscaleAuthKeyServiceResolveTailscaleAuthKeyProcedure is the fully-qualified name of the
 	// TailscaleAuthKeyService's ResolveTailscaleAuthKey RPC.
 	TailscaleAuthKeyServiceResolveTailscaleAuthKeyProcedure = "/hangar.node.v1.TailscaleAuthKeyService/ResolveTailscaleAuthKey"
+	// WorkloadSecretServiceResolveWorkloadSecretsProcedure is the fully-qualified name of the
+	// WorkloadSecretService's ResolveWorkloadSecrets RPC.
+	WorkloadSecretServiceResolveWorkloadSecretsProcedure = "/hangar.node.v1.WorkloadSecretService/ResolveWorkloadSecrets"
 )
 
 // ImagePullCredentialsServiceClient is a client for the hangar.node.v1.ImagePullCredentialsService
@@ -290,4 +295,89 @@ type UnimplementedTailscaleAuthKeyServiceHandler struct{}
 
 func (UnimplementedTailscaleAuthKeyServiceHandler) ResolveTailscaleAuthKey(context.Context, *connect.Request[v1.ResolveTailscaleAuthKeyRequest]) (*connect.Response[v1.ResolveTailscaleAuthKeyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.node.v1.TailscaleAuthKeyService.ResolveTailscaleAuthKey is not implemented"))
+}
+
+// WorkloadSecretServiceClient is a client for the hangar.node.v1.WorkloadSecretService service.
+type WorkloadSecretServiceClient interface {
+	// ResolveWorkloadSecrets returns the data of each Secret the machine's
+	// spec.container names, in its secrets or an env var's secret_key_ref.
+	// Only the node the machine is placed on may ask, while the machine is
+	// not being deleted. A Secret that does not exist, is not of type
+	// opaque, or does not open is listed with the reason, and no data. The
+	// node hands the values to the guest agent, and never writes or logs
+	// them.
+	ResolveWorkloadSecrets(context.Context, *connect.Request[v1.ResolveWorkloadSecretsRequest]) (*connect.Response[v1.ResolveWorkloadSecretsResponse], error)
+}
+
+// NewWorkloadSecretServiceClient constructs a client for the hangar.node.v1.WorkloadSecretService
+// service. By default, it uses the Connect protocol with the binary Protobuf Codec, asks for
+// gzipped responses, and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply
+// the connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewWorkloadSecretServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) WorkloadSecretServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	workloadSecretServiceMethods := v1.File_hangar_node_v1_credentials_proto.Services().ByName("WorkloadSecretService").Methods()
+	return &workloadSecretServiceClient{
+		resolveWorkloadSecrets: connect.NewClient[v1.ResolveWorkloadSecretsRequest, v1.ResolveWorkloadSecretsResponse](
+			httpClient,
+			baseURL+WorkloadSecretServiceResolveWorkloadSecretsProcedure,
+			connect.WithSchema(workloadSecretServiceMethods.ByName("ResolveWorkloadSecrets")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// workloadSecretServiceClient implements WorkloadSecretServiceClient.
+type workloadSecretServiceClient struct {
+	resolveWorkloadSecrets *connect.Client[v1.ResolveWorkloadSecretsRequest, v1.ResolveWorkloadSecretsResponse]
+}
+
+// ResolveWorkloadSecrets calls hangar.node.v1.WorkloadSecretService.ResolveWorkloadSecrets.
+func (c *workloadSecretServiceClient) ResolveWorkloadSecrets(ctx context.Context, req *connect.Request[v1.ResolveWorkloadSecretsRequest]) (*connect.Response[v1.ResolveWorkloadSecretsResponse], error) {
+	return c.resolveWorkloadSecrets.CallUnary(ctx, req)
+}
+
+// WorkloadSecretServiceHandler is an implementation of the hangar.node.v1.WorkloadSecretService
+// service.
+type WorkloadSecretServiceHandler interface {
+	// ResolveWorkloadSecrets returns the data of each Secret the machine's
+	// spec.container names, in its secrets or an env var's secret_key_ref.
+	// Only the node the machine is placed on may ask, while the machine is
+	// not being deleted. A Secret that does not exist, is not of type
+	// opaque, or does not open is listed with the reason, and no data. The
+	// node hands the values to the guest agent, and never writes or logs
+	// them.
+	ResolveWorkloadSecrets(context.Context, *connect.Request[v1.ResolveWorkloadSecretsRequest]) (*connect.Response[v1.ResolveWorkloadSecretsResponse], error)
+}
+
+// NewWorkloadSecretServiceHandler builds an HTTP handler from the service implementation. It
+// returns the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewWorkloadSecretServiceHandler(svc WorkloadSecretServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	workloadSecretServiceMethods := v1.File_hangar_node_v1_credentials_proto.Services().ByName("WorkloadSecretService").Methods()
+	workloadSecretServiceResolveWorkloadSecretsHandler := connect.NewUnaryHandler(
+		WorkloadSecretServiceResolveWorkloadSecretsProcedure,
+		svc.ResolveWorkloadSecrets,
+		connect.WithSchema(workloadSecretServiceMethods.ByName("ResolveWorkloadSecrets")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/hangar.node.v1.WorkloadSecretService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case WorkloadSecretServiceResolveWorkloadSecretsProcedure:
+			workloadSecretServiceResolveWorkloadSecretsHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedWorkloadSecretServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedWorkloadSecretServiceHandler struct{}
+
+func (UnimplementedWorkloadSecretServiceHandler) ResolveWorkloadSecrets(context.Context, *connect.Request[v1.ResolveWorkloadSecretsRequest]) (*connect.Response[v1.ResolveWorkloadSecretsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.node.v1.WorkloadSecretService.ResolveWorkloadSecrets is not implemented"))
 }

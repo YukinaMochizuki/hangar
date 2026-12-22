@@ -53,10 +53,14 @@ const (
 	// Pay records a Statement paid; only statements use it. It is not
 	// UpdateStatus, which only the apiserver writes.
 	Pay Verb = "pay"
+	// Use names a Secret for a workload's processes to read; only secrets
+	// use it. It is neither Get, which never answers a value, nor Apply:
+	// whoever names one reads it through the workload.
+	Use Verb = "use"
 )
 
 // verbs lists every Verb, for tests that must see each one.
-var verbs = []Verb{Get, List, Watch, Apply, Delete, UpdateStatus, Create, Logs, Exec, SSH, PortForward, Access, Browse, Pay}
+var verbs = []Verb{Get, List, Watch, Apply, Delete, UpdateStatus, Create, Logs, Exec, SSH, PortForward, Access, Browse, Pay, Use}
 
 // CreateTenant is the permission to open a tenant of one's own.
 const CreateTenant = "tenancy.tenants.create"
@@ -89,6 +93,16 @@ var FileShareBrowse = Permission(registry.FileShare, Browse)
 // StatementPay is the permission to record a Statement paid, or not
 // (docs/decisions/billing.md). Only platform.root holds it.
 var StatementPay = Permission(registry.Statement, Pay)
+
+// SecretUse is the permission to name a Secret of a project in a
+// workload's secrets or env, for its processes to read
+// (docs/decisions/workload-secrets.md). It is checked in the workload's
+// project, for each Secret named, at every apply that names one.
+var SecretUse = Permission(registry.Secret, Use)
+
+// usePermissions hand a workload what it reads. Root, owners and editors
+// hold them, as they do the reach permissions; viewers do not.
+var usePermissions = []string{SecretUse}
 
 // MonitoringRead is the permission to read the platform's monitoring
 // (MonitoringService). It is on no kind, and held at the platform alone. See
@@ -174,16 +188,16 @@ var reachPermissions = []string{MachineLogs, MachineExec, MachineSSH, MachinePor
 // Roles are the built-in roles by name. Platform roles nest: root holds
 // everything a sponsor does, and a sponsor everything a member does.
 var Roles = map[string]Role{
-	"platform.root": {Level: PlatformLevel, verbs: userVerbs, permissions: append(append([]string{CreateTenant, StatementPay}, reachPermissions...), platformPermissions...), Member: true},
+	"platform.root": {Level: PlatformLevel, verbs: userVerbs, permissions: slices.Concat([]string{CreateTenant, StatementPay}, reachPermissions, usePermissions, platformPermissions), Member: true},
 	// A sponsor funds the hardware and reads what the platform's own pages
 	// show: its monitoring and its Nodes, both of which count tenants'
 	// machines and never name them. It reads nothing of any tenant's
 	// (docs/decisions/tenancy-and-iam.md).
 	"platform.sponsor": {Level: PlatformLevel, permissions: append([]string{CreateTenant, MonitoringRead}, readPermissions(registry.Node)...), Member: true},
 	"platform.member":  {Level: PlatformLevel, permissions: []string{CreateTenant}, Member: true},
-	"tenant.owner":     {Level: TenantLevel, verbs: userVerbs, permissions: reachPermissions},
+	"tenant.owner":     {Level: TenantLevel, verbs: userVerbs, permissions: slices.Concat(reachPermissions, usePermissions)},
 	"tenant.viewer":    {Level: TenantLevel, verbs: readVerbs},
-	"project.owner":    {Level: ProjectLevel, verbs: userVerbs, permissions: reachPermissions},
+	"project.owner":    {Level: ProjectLevel, verbs: userVerbs, permissions: slices.Concat(reachPermissions, usePermissions)},
 	// An editor changes what runs in the project, not who may: it writes no
 	// RoleBinding, and no ServiceToken, since creating or rotating one hands
 	// out its secret, and with it whatever the token's bindings grant, an
@@ -191,7 +205,7 @@ var Roles = map[string]Role{
 	// takes everything in it and its name for good.
 	"project.editor": {Level: ProjectLevel, verbs: userVerbs,
 		except:      []string{kindOfResource(registry.RoleBinding), kindOfResource(registry.ServiceToken), kindOfResource(registry.Project)},
-		permissions: append(slices.Clone(reachPermissions), readPermissions(registry.RoleBinding, registry.ServiceToken, registry.Project)...)},
+		permissions: slices.Concat(reachPermissions, usePermissions, readPermissions(registry.RoleBinding, registry.ServiceToken, registry.Project))},
 	"project.viewer": {Level: ProjectLevel, verbs: readVerbs},
 }
 
@@ -209,7 +223,7 @@ var knownPermissions = func() map[string]knownPermission {
 			out[Permission(r, v)] = knownPermission{r, v}
 		}
 	}
-	for _, perm := range append([]string{CreateTenant, StatementPay}, reachPermissions...) {
+	for _, perm := range slices.Concat([]string{CreateTenant, StatementPay}, reachPermissions, usePermissions) {
 		for _, r := range registry.All {
 			if kindOfResource(r) == permissionKind(perm) {
 				out[perm] = knownPermission{r, verbOf(perm)}

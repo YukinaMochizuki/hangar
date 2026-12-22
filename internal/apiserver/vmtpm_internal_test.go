@@ -172,7 +172,7 @@ func TestATPMKeyIsNeverAnswered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noTPMKey(t, "delete", key, deleted)
+	noTPMKey(t, "delete", key, deleted.Object)
 	for _, w := range watchers {
 		// Its apply, the status writes, and its delete: at least one, and
 		// the delete last.

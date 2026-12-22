@@ -244,7 +244,13 @@ func (c *checker) service(f protoreflect.FileDescriptor, m protoreflect.MessageD
 				{name: "created", kind: protoreflect.BoolKind},
 			},
 		},
-		"Delete" + kind: {req: append(append([]field{}, key...), expected), resp: single},
+		"Delete" + kind: {
+			req: append(append([]field{}, key...), expected),
+			resp: []field{
+				{name: objField, kind: protoreflect.MessageKind, msg: obj},
+				{name: "warnings", kind: protoreflect.StringKind, repeated: true},
+			},
+		},
 		"Update" + kind + "Status": {
 			req: append(append([]field{}, key...),
 				field{name: "status", kind: protoreflect.MessageKind, msg: status}, expected),

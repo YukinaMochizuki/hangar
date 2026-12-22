@@ -44,11 +44,12 @@ const (
 	cstatus = "compute.containers.updateStatus"
 	stapply = "iam.servicetokens.apply"
 	monread = "platform.monitoring.read"
+	suse    = "secrets.secrets.use"
 	// A CustomDomain is written at its tenant: a project's roles never may.
 	cdapply = "network.customdomains.apply"
 )
 
-var tested = []string{cget, capply, rbapply, exec, logs, ssh, access, pdelete, tapply, tcreate, mapply, iget, iapply, msget, msapply, msdel, msstat, udelete, cstatus, stapply, monread, cdapply}
+var tested = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, mapply, iget, iapply, msget, msapply, msdel, msstat, udelete, cstatus, stapply, monread, cdapply}
 
 func testPermissions(c clients, scope *iamv1alpha1.BindingScope, perms ...string) ([]string, error) {
 	res, err := c.accounts.TestPermissions(context.Background(), connect.NewRequest(&iamv1alpha1.TestPermissionsRequest{Scope: scope, Permissions: perms}))
@@ -125,14 +126,14 @@ func TestTestPermissionsByRole(t *testing.T) {
 	t.Parallel()
 	e := newPermEnv(t)
 	var (
-		rootAll   = []string{cget, capply, rbapply, exec, logs, ssh, access, pdelete, tapply, tcreate, iget, iapply, msget, msapply, msdel, stapply, monread, cdapply}
-		owner     = []string{cget, capply, rbapply, exec, logs, ssh, access, pdelete, tapply, tcreate, iget, msget, stapply, cdapply}
+		rootAll   = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, iget, iapply, msget, msapply, msdel, stapply, monread, cdapply}
+		owner     = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, iget, msget, stapply, cdapply}
 		member    = []string{tcreate, iget, msget}
 		sponsor   = []string{tcreate, iget, msget, monread}
 		viewer    = []string{cget, tcreate, iget, msget}
-		projOwner = []string{cget, capply, rbapply, exec, logs, ssh, access, pdelete, tcreate, iget, msget, stapply}
-		editor    = []string{cget, capply, exec, logs, ssh, access, tcreate, iget, msget}
-		token     = []string{cget, capply, exec, logs, ssh, access, iget, msget}
+		projOwner = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tcreate, iget, msget, stapply}
+		editor    = []string{cget, capply, exec, logs, ssh, access, suse, tcreate, iget, msget}
+		token     = []string{cget, capply, exec, logs, ssh, access, suse, iget, msget}
 		none      []string
 	)
 	scopes := []struct {
@@ -204,6 +205,14 @@ func TestTestPermissionsAgreesWithCalls(t *testing.T) {
 				// Of the probe size, which admission holds a tenant's machine to.
 				ct := container("web", fmt.Sprintf("probe-%d", i), "nginx")
 				ct.Spec.Resources = &computev1alpha1.Resources{Cpu: "1", Memory: "1Gi", Disk: "5Gi"}
+				_, err := c.containers.ApplyContainer(ctx, applyContainer(ct))
+				return err
+			}, 0},
+			// Naming a Secret for the container to read, which need not exist.
+			{projectScope("web"), suse, func() error {
+				ct := container("web", fmt.Sprintf("probe-use-%d", i), "nginx")
+				ct.Spec.Resources = &computev1alpha1.Resources{Cpu: "1", Memory: "1Gi", Disk: "5Gi"}
+				ct.Spec.Secrets = []*computev1alpha1.ContainerSecret{{Source: "probe"}}
 				_, err := c.containers.ApplyContainer(ctx, applyContainer(ct))
 				return err
 			}, 0},
@@ -311,7 +320,7 @@ func TestTestPermissionsChecksItsRequest(t *testing.T) {
 			all = append(all, r.Group+"."+r.Plural+"."+v)
 		}
 	}
-	all = append(all, tcreate, "compute.machines.logs", exec, "compute.machines.ssh", "network.publicendpoints.access", "storage.fileshares.browse", monread)
+	all = append(all, tcreate, "compute.machines.logs", exec, "compute.machines.ssh", "network.publicendpoints.access", "storage.fileshares.browse", suse, monread)
 	for chunk := range slices.Chunk(all, 100) {
 		if _, err := testPermissions(e.as(root), platformScope(), chunk...); err != nil {
 			t.Errorf("asking for known permissions: %v", err)

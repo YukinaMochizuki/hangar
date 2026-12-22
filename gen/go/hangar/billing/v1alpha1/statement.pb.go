@@ -854,6 +854,7 @@ func (x *DeleteStatementRequest) GetExpectedResourceVersion() int64 {
 type DeleteStatementResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Statement     *Statement             `protobuf:"bytes,1,opt,name=statement,proto3" json:"statement,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -891,6 +892,13 @@ func (*DeleteStatementResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteStatementResponse) GetStatement() *Statement {
 	if x != nil {
 		return x.Statement
+	}
+	return nil
+}
+
+func (x *DeleteStatementResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1065,9 +1073,10 @@ const file_hangar_billing_v1alpha1_statement_proto_rawDesc = "" +
 	"\x16DeleteStatementRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"[\n" +
+	"\x1a_expected_resource_version\"w\n" +
 	"\x17DeleteStatementResponse\x12@\n" +
-	"\tstatement\x18\x01 \x01(\v2\".hangar.billing.v1alpha1.StatementR\tstatement\"\xd3\x01\n" +
+	"\tstatement\x18\x01 \x01(\v2\".hangar.billing.v1alpha1.StatementR\tstatement\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd3\x01\n" +
 	"\x1cUpdateStatementStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12@\n" +
 	"\x06status\x18\x02 \x01(\v2(.hangar.billing.v1alpha1.StatementStatusR\x06status\x12?\n" +

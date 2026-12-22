@@ -439,6 +439,9 @@ func checkExecStart(start *computev1alpha1.MachineExecStart) error {
 		if e.GetName() == "" || strings.Contains(e.GetName(), "=") {
 			return invalid("env name %q is empty or holds =", e.GetName())
 		}
+		if e.GetValueFrom() != nil {
+			return invalid("env %q: an exec's env takes a value, not value_from", e.GetName())
+		}
 	}
 	return nil
 }

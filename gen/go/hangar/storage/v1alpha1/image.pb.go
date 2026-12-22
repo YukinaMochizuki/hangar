@@ -758,6 +758,7 @@ func (x *DeleteImageRequest) GetExpectedResourceVersion() int64 {
 type DeleteImageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Image         *Image                 `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -795,6 +796,13 @@ func (*DeleteImageResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteImageResponse) GetImage() *Image {
 	if x != nil {
 		return x.Image
+	}
+	return nil
+}
+
+func (x *DeleteImageResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -961,9 +969,10 @@ const file_hangar_storage_v1alpha1_image_proto_rawDesc = "" +
 	"\x12DeleteImageRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"K\n" +
+	"\x1a_expected_resource_version\"g\n" +
 	"\x13DeleteImageResponse\x124\n" +
-	"\x05image\x18\x01 \x01(\v2\x1e.hangar.storage.v1alpha1.ImageR\x05image\"\xcb\x01\n" +
+	"\x05image\x18\x01 \x01(\v2\x1e.hangar.storage.v1alpha1.ImageR\x05image\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xcb\x01\n" +
 	"\x18UpdateImageStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12<\n" +
 	"\x06status\x18\x02 \x01(\v2$.hangar.storage.v1alpha1.ImageStatusR\x06status\x12?\n" +

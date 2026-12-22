@@ -933,6 +933,7 @@ func (x *DeleteCustomDomainRequest) GetExpectedResourceVersion() int64 {
 type DeleteCustomDomainResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CustomDomain  *CustomDomain          `protobuf:"bytes,1,opt,name=custom_domain,json=customDomain,proto3" json:"custom_domain,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -970,6 +971,13 @@ func (*DeleteCustomDomainResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteCustomDomainResponse) GetCustomDomain() *CustomDomain {
 	if x != nil {
 		return x.CustomDomain
+	}
+	return nil
+}
+
+func (x *DeleteCustomDomainResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1145,9 +1153,10 @@ const file_hangar_network_v1alpha1_custom_domain_proto_rawDesc = "" +
 	"\x19DeleteCustomDomainRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"h\n" +
+	"\x1a_expected_resource_version\"\x84\x01\n" +
 	"\x1aDeleteCustomDomainResponse\x12J\n" +
-	"\rcustom_domain\x18\x01 \x01(\v2%.hangar.network.v1alpha1.CustomDomainR\fcustomDomain\"\xd9\x01\n" +
+	"\rcustom_domain\x18\x01 \x01(\v2%.hangar.network.v1alpha1.CustomDomainR\fcustomDomain\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd9\x01\n" +
 	"\x1fUpdateCustomDomainStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12C\n" +
 	"\x06status\x18\x02 \x01(\v2+.hangar.network.v1alpha1.CustomDomainStatusR\x06status\x12?\n" +

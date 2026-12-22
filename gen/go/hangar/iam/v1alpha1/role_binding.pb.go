@@ -894,6 +894,7 @@ func (x *DeleteRoleBindingRequest) GetExpectedResourceVersion() int64 {
 type DeleteRoleBindingResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RoleBinding   *RoleBinding           `protobuf:"bytes,1,opt,name=role_binding,json=roleBinding,proto3" json:"role_binding,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -931,6 +932,13 @@ func (*DeleteRoleBindingResponse) Descriptor() ([]byte, []int) {
 func (x *DeleteRoleBindingResponse) GetRoleBinding() *RoleBinding {
 	if x != nil {
 		return x.RoleBinding
+	}
+	return nil
+}
+
+func (x *DeleteRoleBindingResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1101,9 +1109,10 @@ const file_hangar_iam_v1alpha1_role_binding_proto_rawDesc = "" +
 	"\x18DeleteRoleBindingRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"`\n" +
+	"\x1a_expected_resource_version\"|\n" +
 	"\x19DeleteRoleBindingResponse\x12C\n" +
-	"\frole_binding\x18\x01 \x01(\v2 .hangar.iam.v1alpha1.RoleBindingR\vroleBinding\"\xd3\x01\n" +
+	"\frole_binding\x18\x01 \x01(\v2 .hangar.iam.v1alpha1.RoleBindingR\vroleBinding\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd3\x01\n" +
 	"\x1eUpdateRoleBindingStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12>\n" +
 	"\x06status\x18\x02 \x01(\v2&.hangar.iam.v1alpha1.RoleBindingStatusR\x06status\x12?\n" +

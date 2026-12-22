@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/node/v1/credentials.proto.
  */
 export const file_hangar_node_v1_credentials: GenFile = /*@__PURE__*/
-  fileDesc("CiBoYW5nYXIvbm9kZS92MS9jcmVkZW50aWFscy5wcm90bxIOaGFuZ2FyLm5vZGUudjEiRgoiUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEg8KB21hY2hpbmUYAiABKAkicwojUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzUmVzcG9uc2USEAoIcmVnaXN0cnkYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkSFgoOaWRlbnRpdHlfdG9rZW4YBCABKAkiPwobUmVzb2x2ZVZpcnR1YWxUUE1LZXlSZXF1ZXN0Eg8KB3Byb2plY3QYASABKAkSDwoHbWFjaGluZRgCIAEoCSIrChxSZXNvbHZlVmlydHVhbFRQTUtleVJlc3BvbnNlEgsKA2tleRgBIAEoDCJCCh5SZXNvbHZlVGFpbHNjYWxlQXV0aEtleVJlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIPCgdtYWNoaW5lGAIgASgJIjMKH1Jlc29sdmVUYWlsc2NhbGVBdXRoS2V5UmVzcG9uc2USEAoIYXV0aF9rZXkYASABKAkypgEKG0ltYWdlUHVsbENyZWRlbnRpYWxzU2VydmljZRKGAQobUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzEjIuaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzUmVxdWVzdBozLmhhbmdhci5ub2RlLnYxLlJlc29sdmVJbWFnZVB1bGxDcmVkZW50aWFsc1Jlc3BvbnNlMokBChRWaXJ0dWFsVFBNS2V5U2VydmljZRJxChRSZXNvbHZlVmlydHVhbFRQTUtleRIrLmhhbmdhci5ub2RlLnYxLlJlc29sdmVWaXJ0dWFsVFBNS2V5UmVxdWVzdBosLmhhbmdhci5ub2RlLnYxLlJlc29sdmVWaXJ0dWFsVFBNS2V5UmVzcG9uc2UylQEKF1RhaWxzY2FsZUF1dGhLZXlTZXJ2aWNlEnoKF1Jlc29sdmVUYWlsc2NhbGVBdXRoS2V5Ei4uaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZVRhaWxzY2FsZUF1dGhLZXlSZXF1ZXN0Gi8uaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZVRhaWxzY2FsZUF1dGhLZXlSZXNwb25zZULAAQoSY29tLmhhbmdhci5ub2RlLnYxQhBDcmVkZW50aWFsc1Byb3RvUAFaPmdpdGh1Yi5jb20vWXVraW5hTW9jaGl6dWtpL2hhbmdhci9nZW4vZ28vaGFuZ2FyL25vZGUvdjE7bm9kZXYxogIDSE5YqgIOSGFuZ2FyLk5vZGUuVjHKAg5IYW5nYXJcTm9kZVxWMeICGkhhbmdhclxOb2RlXFYxXEdQQk1ldGFkYXRh6gIQSGFuZ2FyOjpOb2RlOjpWMWIGcHJvdG8z");
+  fileDesc("CiBoYW5nYXIvbm9kZS92MS9jcmVkZW50aWFscy5wcm90bxIOaGFuZ2FyLm5vZGUudjEiRgoiUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzUmVxdWVzdBIPCgdwcm9qZWN0GAEgASgJEg8KB21hY2hpbmUYAiABKAkicwojUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzUmVzcG9uc2USEAoIcmVnaXN0cnkYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkSFgoOaWRlbnRpdHlfdG9rZW4YBCABKAkiPwobUmVzb2x2ZVZpcnR1YWxUUE1LZXlSZXF1ZXN0Eg8KB3Byb2plY3QYASABKAkSDwoHbWFjaGluZRgCIAEoCSIrChxSZXNvbHZlVmlydHVhbFRQTUtleVJlc3BvbnNlEgsKA2tleRgBIAEoDCJCCh5SZXNvbHZlVGFpbHNjYWxlQXV0aEtleVJlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIPCgdtYWNoaW5lGAIgASgJIjMKH1Jlc29sdmVUYWlsc2NhbGVBdXRoS2V5UmVzcG9uc2USEAoIYXV0aF9rZXkYASABKAkiQQodUmVzb2x2ZVdvcmtsb2FkU2VjcmV0c1JlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIPCgdtYWNoaW5lGAIgASgJIlEKHlJlc29sdmVXb3JrbG9hZFNlY3JldHNSZXNwb25zZRIvCgdzZWNyZXRzGAEgAygLMh4uaGFuZ2FyLm5vZGUudjEuV29ya2xvYWRTZWNyZXQiqgEKDldvcmtsb2FkU2VjcmV0EgwKBG5hbWUYASABKAkSNgoEZGF0YRgCIAMoCzIoLmhhbmdhci5ub2RlLnYxLldvcmtsb2FkU2VjcmV0LkRhdGFFbnRyeRIUCgxjb250ZW50X2htYWMYAyABKAkSDwoHbWlzc2luZxgEIAEoCRorCglEYXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgMOgI4ATKmAQobSW1hZ2VQdWxsQ3JlZGVudGlhbHNTZXJ2aWNlEoYBChtSZXNvbHZlSW1hZ2VQdWxsQ3JlZGVudGlhbHMSMi5oYW5nYXIubm9kZS52MS5SZXNvbHZlSW1hZ2VQdWxsQ3JlZGVudGlhbHNSZXF1ZXN0GjMuaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZUltYWdlUHVsbENyZWRlbnRpYWxzUmVzcG9uc2UyiQEKFFZpcnR1YWxUUE1LZXlTZXJ2aWNlEnEKFFJlc29sdmVWaXJ0dWFsVFBNS2V5EisuaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZVZpcnR1YWxUUE1LZXlSZXF1ZXN0GiwuaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZVZpcnR1YWxUUE1LZXlSZXNwb25zZTKVAQoXVGFpbHNjYWxlQXV0aEtleVNlcnZpY2USegoXUmVzb2x2ZVRhaWxzY2FsZUF1dGhLZXkSLi5oYW5nYXIubm9kZS52MS5SZXNvbHZlVGFpbHNjYWxlQXV0aEtleVJlcXVlc3QaLy5oYW5nYXIubm9kZS52MS5SZXNvbHZlVGFpbHNjYWxlQXV0aEtleVJlc3BvbnNlMpABChVXb3JrbG9hZFNlY3JldFNlcnZpY2USdwoWUmVzb2x2ZVdvcmtsb2FkU2VjcmV0cxItLmhhbmdhci5ub2RlLnYxLlJlc29sdmVXb3JrbG9hZFNlY3JldHNSZXF1ZXN0Gi4uaGFuZ2FyLm5vZGUudjEuUmVzb2x2ZVdvcmtsb2FkU2VjcmV0c1Jlc3BvbnNlQsABChJjb20uaGFuZ2FyLm5vZGUudjFCEENyZWRlbnRpYWxzUHJvdG9QAVo+Z2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvbm9kZS92MTtub2RldjGiAgNITliqAg5IYW5nYXIuTm9kZS5WMcoCDkhhbmdhclxOb2RlXFYx4gIaSGFuZ2FyXE5vZGVcVjFcR1BCTWV0YWRhdGHqAhBIYW5nYXI6Ok5vZGU6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message hangar.node.v1.ResolveImagePullCredentialsRequest
@@ -164,6 +164,90 @@ export const ResolveTailscaleAuthKeyResponseSchema: GenMessage<ResolveTailscaleA
   messageDesc(file_hangar_node_v1_credentials, 5);
 
 /**
+ * @generated from message hangar.node.v1.ResolveWorkloadSecretsRequest
+ */
+export type ResolveWorkloadSecretsRequest = Message<"hangar.node.v1.ResolveWorkloadSecretsRequest"> & {
+  /**
+   * @generated from field: string project = 1;
+   */
+  project: string;
+
+  /**
+   * Names the Machine.
+   *
+   * @generated from field: string machine = 2;
+   */
+  machine: string;
+};
+
+/**
+ * Describes the message hangar.node.v1.ResolveWorkloadSecretsRequest.
+ * Use `create(ResolveWorkloadSecretsRequestSchema)` to create a new message.
+ */
+export const ResolveWorkloadSecretsRequestSchema: GenMessage<ResolveWorkloadSecretsRequest> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_credentials, 6);
+
+/**
+ * @generated from message hangar.node.v1.ResolveWorkloadSecretsResponse
+ */
+export type ResolveWorkloadSecretsResponse = Message<"hangar.node.v1.ResolveWorkloadSecretsResponse"> & {
+  /**
+   * One per Secret the machine names, in the order first named.
+   *
+   * @generated from field: repeated hangar.node.v1.WorkloadSecret secrets = 1;
+   */
+  secrets: WorkloadSecret[];
+};
+
+/**
+ * Describes the message hangar.node.v1.ResolveWorkloadSecretsResponse.
+ * Use `create(ResolveWorkloadSecretsResponseSchema)` to create a new message.
+ */
+export const ResolveWorkloadSecretsResponseSchema: GenMessage<ResolveWorkloadSecretsResponse> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_credentials, 7);
+
+/**
+ * WorkloadSecret is one Secret a machine names, as the apiserver has it.
+ *
+ * @generated from message hangar.node.v1.WorkloadSecret
+ */
+export type WorkloadSecret = Message<"hangar.node.v1.WorkloadSecret"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * The Secret's data; empty when missing is set.
+   *
+   * @generated from field: map<string, bytes> data = 2;
+   */
+  data: { [key: string]: Uint8Array };
+
+  /**
+   * The Secret's status.content_hmac, of data; empty when missing is set.
+   *
+   * @generated from field: string content_hmac = 3;
+   */
+  contentHmac: string;
+
+  /**
+   * Why there is no data, such as "does not exist" or "is not of type
+   * opaque"; empty when there is.
+   *
+   * @generated from field: string missing = 4;
+   */
+  missing: string;
+};
+
+/**
+ * Describes the message hangar.node.v1.WorkloadSecret.
+ * Use `create(WorkloadSecretSchema)` to create a new message.
+ */
+export const WorkloadSecretSchema: GenMessage<WorkloadSecret> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_credentials, 8);
+
+/**
  * ImagePullCredentialsService gives a node the registry login to pull a
  * machine's image with.
  *
@@ -231,4 +315,30 @@ export const TailscaleAuthKeyService: GenService<{
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hangar_node_v1_credentials, 2);
+
+/**
+ * WorkloadSecretService gives a node the values of the Secrets a container
+ * machine's processes read. See docs/decisions/workload-secrets.md.
+ *
+ * @generated from service hangar.node.v1.WorkloadSecretService
+ */
+export const WorkloadSecretService: GenService<{
+  /**
+   * ResolveWorkloadSecrets returns the data of each Secret the machine's
+   * spec.container names, in its secrets or an env var's secret_key_ref.
+   * Only the node the machine is placed on may ask, while the machine is
+   * not being deleted. A Secret that does not exist, is not of type
+   * opaque, or does not open is listed with the reason, and no data. The
+   * node hands the values to the guest agent, and never writes or logs
+   * them.
+   *
+   * @generated from rpc hangar.node.v1.WorkloadSecretService.ResolveWorkloadSecrets
+   */
+  resolveWorkloadSecrets: {
+    methodKind: "unary";
+    input: typeof ResolveWorkloadSecretsRequestSchema;
+    output: typeof ResolveWorkloadSecretsResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_hangar_node_v1_credentials, 3);
 

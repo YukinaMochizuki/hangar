@@ -128,6 +128,7 @@ message DeleteAddressRequest {
 
 message DeleteAddressResponse {
   Address address = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateAddressStatusRequest {

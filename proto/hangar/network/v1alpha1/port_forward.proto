@@ -153,6 +153,7 @@ message DeletePortForwardRequest {
 
 message DeletePortForwardResponse {
   PortForward port_forward = 1;
+  repeated string warnings = 2;
 }
 
 message UpdatePortForwardStatusRequest {

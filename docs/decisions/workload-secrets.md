@@ -1,7 +1,9 @@
 # Workload secrets: an opaque Secret a container reads as files or env, and a VM from its metadata service
 
-Status: accepted, 2026-12, settled with the owner. Not built yet: phase 1
-(containers) first, then phase 2 (VMs).
+Status: accepted, 2026-12, settled with the owner. Phase 1 (containers) is
+being built: its API, admission, the `use` permission and
+`WorkloadSecretService` first, then the node and hangar-init, then the
+console. Phase 2 (VMs) follows.
 
 ## Context
 
@@ -41,8 +43,11 @@ Three things constrain how it can be done:
 ### The type
 
 - **`opaque` is a new `SecretType`**, holding any keys the user chooses,
-  each a file name (`[-._a-zA-Z0-9]+`, not `.` or `..`, as Kubernetes
-  takes), each value any bytes, at most 64 KiB in all as every Secret.
+  each a file name (`[-._a-zA-Z0-9]+`, at most 253 bytes, neither `.`
+  nor starting with `..`, as Kubernetes takes a Secret's keys: names
+  starting with `..` are the guest's own under `/run/secrets`, such as
+  its `..data`), each value any bytes, at most 64 KiB in all as every
+  Secret.
   Everything `secrets.md` says of a Secret holds: write-only, every apply
   carries the data, sealed with a data key of its own under the KEK, its
   status saying its keys and a keyed HMAC, never a value.
@@ -63,7 +68,10 @@ Three things constrain how it can be done:
   Secret named, whether it exists or not. `project.owner`,
   `project.editor`, `tenant.owner` and `platform.root` hold it; the viewer
   roles do not. A role that may deploy but not use secrets, such as one for
-  a CI token, is a role added as data later.
+  a CI token, is a role added as data later. A role added with
+  `compute.containers.apply` and `use` but not `secrets.secrets.get`
+  learns a Secret's existence, type and key names from admission's
+  refusals and warnings; every built-in role that holds `use` holds `get`.
 - **`imagePullSecrets` is unchanged**: it gives the container an image,
   never the login, and needs no `use`.
 - **What `use` does not hold back.** `project.editor` holds exec, ssh and
@@ -84,23 +92,30 @@ named as the API names fields.
 
 - **`spec.secrets[]`: `source`, `target`, `key`, `uid`, `gid`, `mode`.**
   `source` names an `opaque` Secret of the container's project. `target`
-  is a single path segment, unique in the list, `source` when empty. The
+  is a file name as a key is (so neither a path nor starting with `..`),
+  unique in the list, `source` when empty. The
   secret is at `/run/secrets/<target>`, as Compose puts it:
   - with `key`, `/run/secrets/<target>` is a file holding that key's value;
   - without, `/run/secrets/<target>/` is a directory holding a file per key.
 
   Files are owned by `uid`:`gid` (root's when unset) with `mode` (`0400`
-  when unset), directories `0500` with the same owner. A Secret volume at
-  any path, as Kubernetes mounts one, is not offered: a program that wants
-  its credentials elsewhere is pointed at `/run/secrets` by its own
-  configuration or a symlink in its image.
+  when unset, at most `0777`), directories `0500` with the same owner. A
+  container names at most 16. A Secret volume at any path, as Kubernetes
+  mounts one, is not offered: a program that wants its credentials
+  elsewhere is pointed at `/run/secrets` by its own configuration or a
+  symlink in its image.
 - **`/run/secrets` is a tmpfs of hangar-init's**, under the platform's
   `/run` that volumes may not target, mounted read-only for the process,
   never on any disk in the guest or on the host. The image's own
   `/run/secrets`, if any, is hidden under it.
 - **An env var may take its value from a Secret**: `EnvVar` gains
   `valueFrom.secretKeyRef {name, key}`, exclusive with `value`, as in
-  Kubernetes. `envFrom` (every key as a variable) is not offered.
+  Kubernetes. `envFrom` (every key as a variable) is not offered. An
+  exec's env takes values alone.
+- **Changing which Secrets a container names restarts it**, as changing
+  its volumes does: its `secrets` and which env vars come from which
+  Secret are on its boot disk, part of what its VM runs. New data in a
+  Secret it names restarts nothing (below).
 - **The docs recommend files.** An environment is inherited by every child
   the process starts and every exec, lands in crash reports and debug pages,
   and cannot change while the process runs; a file is read when wanted,
@@ -117,10 +132,15 @@ named as the API names fields.
 - **The node asks `WorkloadSecretService`**, a node-only RPC the apiserver
   serves on the node socket, as `TailscaleAuthKeyService` is: it answers
   only a node agent this apiserver runs, only for a machine placed on that
-  node, and only with the `opaque` Secrets that machine names, each with
-  its content HMAC. The apiserver logs each answer (node, machine, Secret,
-  HMAC), never a value. The node keeps the values in memory for the call
-  that hands them on, and never writes or logs them.
+  node and not being deleted, and only with the `opaque` Secrets that
+  machine names, each with its content HMAC, and of a Secret it does not
+  mount whole only the keys its env and files read. Every refusal reads
+  the same, so a node learns nothing of machines not its own. A Secret
+  named that is missing, of another type, or does not open is answered
+  with the reason and no data, so the node can say which one the
+  container waits for. The apiserver logs each answer (node, machine,
+  Secret, HMAC), never a value. The node keeps the values in memory for
+  the call that hands them on, and never writes or logs them.
 - **The node hands them to hangar-init over the agent** (`SetSecrets`), on
   its first sight of each boot, as it tells a boot its tailnet
   (`container-tailscale.md`). hangar-init holds the container's process
@@ -145,7 +165,8 @@ named as the API names fields.
   10 seconds on and then twice as long each time up to five minutes, as for
   a tailnet key, and the container starts by itself once it is there.
 - **Deleting a Secret in use is allowed.** Its answer warns, naming the
-  containers and VMs that still name it. What runs keeps the values it
+  containers and VMs that still name it for their processes to read
+  (`DeleteSecretResponse.warnings`). What runs keeps the values it
   holds; the next boot waits as above. Refusing the delete, as a Plan in use
   is refused, was weighed and not taken: a leaked credential should be
   deletable at once, and a Secret cannot be renamed (its name is its ID),
@@ -156,8 +177,11 @@ named as the API names fields.
 
 - **Applying new data to a Secret reaches a running container's files, not
   its env.** The container's controller writes, for each Secret its machine
-  names, the Secret's content HMAC onto the Machine; that is no part of
-  what the VM runs (`driver.VMSpec.Runs`), so it restarts nothing. The node
+  names, the Secret's content HMAC onto the Machine
+  (`spec.container.secret_contents`, empty for a Secret missing or not
+  opaque); that is no part of what the VM runs (`driver.VMSpec.Runs`), so
+  it restarts nothing, though it is a new generation of the Machine, which
+  the container reads as `Updating` until its node has seen it. The node
   sees the HMAC change, asks `WorkloadSecretService` again and hands the new
   values over `SetSecrets`. hangar-init writes them into a new directory of
   its tmpfs and swaps a `..data` symlink to it, as the kubelet does, so a
@@ -202,7 +226,9 @@ named as the API names fields.
 - **Moving a container or VM to another project** copies the Secrets it
   names to the target, as its image pull secrets are copied
   (`project-move.md`): one of the same name there is used if it has the
-  same type and data, and refuses the move if not.
+  same type and data, and refuses the move if not. The caller needs
+  `secrets.secrets.use` in the target for each Secret the workload's
+  processes read, as applying it there would.
 - **Security-sensitive**, as `secrets.md` is: the `use` check, the RPC's
   checks, the type check, the metadata service's identity and header
   checks, and the fact that no value reaches a boot disk, a log or an

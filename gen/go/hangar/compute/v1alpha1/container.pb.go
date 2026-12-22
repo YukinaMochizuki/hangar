@@ -304,7 +304,16 @@ type ContainerSpec struct {
 	// so setting it again joins as a new node with the key; a new hostname
 	// or accept_routes is set on the running node. See
 	// docs/decisions/container-tailscale.md.
-	Tailscale     *ContainerTailscale `protobuf:"bytes,12,opt,name=tailscale,proto3" json:"tailscale,omitempty"`
+	Tailscale *ContainerTailscale `protobuf:"bytes,12,opt,name=tailscale,proto3" json:"tailscale,omitempty"`
+	// The opaque Secrets of the container's project its processes read as
+	// files under /run/secrets, at most 16, as a Compose service's secrets in
+	// their long syntax. Naming one needs secrets.secrets.use in the
+	// project. Their values never reach a disk: the container's node hands
+	// them to its guest at each boot, which holds the process until they
+	// come, and again when a Secret's data changes, which restarts nothing.
+	// Changing this list restarts the container. See
+	// docs/decisions/workload-secrets.md.
+	Secrets       []*ContainerSecret `protobuf:"bytes,13,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -423,6 +432,109 @@ func (x *ContainerSpec) GetTailscale() *ContainerTailscale {
 	return nil
 }
 
+func (x *ContainerSpec) GetSecrets() []*ContainerSecret {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+// ContainerSecret is an opaque Secret a container reads as files.
+type ContainerSecret struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names an opaque Secret in the container's project. One that does not
+	// exist, or a key it does not hold, holds the process back at boot until
+	// it does.
+	Source string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	// Where it is: /run/secrets/<target>, a file name as a Secret's keys are
+	// (at most 253 bytes, not starting with ".."), unique among the
+	// container's secrets; empty is source.
+	Target string `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`
+	// Set, /run/secrets/<target> is a file holding this key's value; empty,
+	// it is a directory holding a file per key.
+	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	// Own the files and directories; 0 is root.
+	Uid uint32 `protobuf:"varint,4,opt,name=uid,proto3" json:"uid,omitempty"`
+	Gid uint32 `protobuf:"varint,5,opt,name=gid,proto3" json:"gid,omitempty"`
+	// The files' permission bits, at most 0777; 0 is 0400. Directories are
+	// 0500.
+	Mode          uint32 `protobuf:"varint,6,opt,name=mode,proto3" json:"mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerSecret) Reset() {
+	*x = ContainerSecret{}
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerSecret) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerSecret) ProtoMessage() {}
+
+func (x *ContainerSecret) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerSecret.ProtoReflect.Descriptor instead.
+func (*ContainerSecret) Descriptor() ([]byte, []int) {
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ContainerSecret) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ContainerSecret) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ContainerSecret) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ContainerSecret) GetUid() uint32 {
+	if x != nil {
+		return x.Uid
+	}
+	return 0
+}
+
+func (x *ContainerSecret) GetGid() uint32 {
+	if x != nil {
+		return x.Gid
+	}
+	return 0
+}
+
+func (x *ContainerSecret) GetMode() uint32 {
+	if x != nil {
+		return x.Mode
+	}
+	return 0
+}
+
 // ContainerTailscale joins the container to a tailnet as a node of its own.
 type ContainerTailscale struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -440,7 +552,7 @@ type ContainerTailscale struct {
 
 func (x *ContainerTailscale) Reset() {
 	*x = ContainerTailscale{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[2]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +564,7 @@ func (x *ContainerTailscale) String() string {
 func (*ContainerTailscale) ProtoMessage() {}
 
 func (x *ContainerTailscale) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[2]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +577,7 @@ func (x *ContainerTailscale) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerTailscale.ProtoReflect.Descriptor instead.
 func (*ContainerTailscale) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{2}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ContainerTailscale) GetAuthSecret() string {
@@ -514,7 +626,7 @@ type ContainerVolume struct {
 
 func (x *ContainerVolume) Reset() {
 	*x = ContainerVolume{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[3]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -526,7 +638,7 @@ func (x *ContainerVolume) String() string {
 func (*ContainerVolume) ProtoMessage() {}
 
 func (x *ContainerVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[3]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -539,7 +651,7 @@ func (x *ContainerVolume) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerVolume.ProtoReflect.Descriptor instead.
 func (*ContainerVolume) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{3}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ContainerVolume) GetType() string {
@@ -599,7 +711,7 @@ type ContainerVolumeOptions struct {
 
 func (x *ContainerVolumeOptions) Reset() {
 	*x = ContainerVolumeOptions{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[4]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +723,7 @@ func (x *ContainerVolumeOptions) String() string {
 func (*ContainerVolumeOptions) ProtoMessage() {}
 
 func (x *ContainerVolumeOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[4]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +736,7 @@ func (x *ContainerVolumeOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerVolumeOptions.ProtoReflect.Descriptor instead.
 func (*ContainerVolumeOptions) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{4}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ContainerVolumeOptions) GetNocopy() bool {
@@ -643,16 +755,20 @@ func (x *ContainerVolumeOptions) GetSubpath() string {
 
 // EnvVar is one environment variable.
 type EnvVar struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Exclusive with value_from.
+	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// Where the value comes from, in place of value. Only a container's env
+	// takes one.
+	ValueFrom     *EnvVarSource `protobuf:"bytes,3,opt,name=value_from,json=valueFrom,proto3" json:"value_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EnvVar) Reset() {
 	*x = EnvVar{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[5]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -664,7 +780,7 @@ func (x *EnvVar) String() string {
 func (*EnvVar) ProtoMessage() {}
 
 func (x *EnvVar) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[5]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -677,7 +793,7 @@ func (x *EnvVar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvVar.ProtoReflect.Descriptor instead.
 func (*EnvVar) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{5}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EnvVar) GetName() string {
@@ -690,6 +806,119 @@ func (x *EnvVar) GetName() string {
 func (x *EnvVar) GetValue() string {
 	if x != nil {
 		return x.Value
+	}
+	return ""
+}
+
+func (x *EnvVar) GetValueFrom() *EnvVarSource {
+	if x != nil {
+		return x.ValueFrom
+	}
+	return nil
+}
+
+// EnvVarSource is where an env var's value comes from.
+type EnvVarSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A key of an opaque Secret in the container's project. Naming one needs
+	// secrets.secrets.use in the project. The process gets the value the
+	// Secret held at boot: a change to its data reaches the env at the next
+	// boot alone. Changing which Secret or key restarts the container. See
+	// docs/decisions/workload-secrets.md.
+	SecretKeyRef  *SecretKeySelector `protobuf:"bytes,1,opt,name=secret_key_ref,json=secretKeyRef,proto3" json:"secret_key_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnvVarSource) Reset() {
+	*x = EnvVarSource{}
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnvVarSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnvVarSource) ProtoMessage() {}
+
+func (x *EnvVarSource) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnvVarSource.ProtoReflect.Descriptor instead.
+func (*EnvVarSource) Descriptor() ([]byte, []int) {
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *EnvVarSource) GetSecretKeyRef() *SecretKeySelector {
+	if x != nil {
+		return x.SecretKeyRef
+	}
+	return nil
+}
+
+// SecretKeySelector names a key of a Secret.
+type SecretKeySelector struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names a Secret in the object's project.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// A key of the Secret: a file name, at most 253 bytes, not starting
+	// with "..".
+	Key           string `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretKeySelector) Reset() {
+	*x = SecretKeySelector{}
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretKeySelector) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretKeySelector) ProtoMessage() {}
+
+func (x *SecretKeySelector) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretKeySelector.ProtoReflect.Descriptor instead.
+func (*SecretKeySelector) Descriptor() ([]byte, []int) {
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SecretKeySelector) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SecretKeySelector) GetKey() string {
+	if x != nil {
+		return x.Key
 	}
 	return ""
 }
@@ -710,7 +939,7 @@ type ContainerPort struct {
 
 func (x *ContainerPort) Reset() {
 	*x = ContainerPort{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[6]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -722,7 +951,7 @@ func (x *ContainerPort) String() string {
 func (*ContainerPort) ProtoMessage() {}
 
 func (x *ContainerPort) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[6]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -735,7 +964,7 @@ func (x *ContainerPort) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerPort.ProtoReflect.Descriptor instead.
 func (*ContainerPort) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{6}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ContainerPort) GetName() string {
@@ -811,7 +1040,7 @@ type Resources struct {
 
 func (x *Resources) Reset() {
 	*x = Resources{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[7]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -823,7 +1052,7 @@ func (x *Resources) String() string {
 func (*Resources) ProtoMessage() {}
 
 func (x *Resources) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[7]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -836,7 +1065,7 @@ func (x *Resources) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Resources.ProtoReflect.Descriptor instead.
 func (*Resources) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{7}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Resources) GetCpu() string {
@@ -898,7 +1127,7 @@ type DiskGrow struct {
 
 func (x *DiskGrow) Reset() {
 	*x = DiskGrow{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[8]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1139,7 @@ func (x *DiskGrow) String() string {
 func (*DiskGrow) ProtoMessage() {}
 
 func (x *DiskGrow) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[8]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1152,7 @@ func (x *DiskGrow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskGrow.ProtoReflect.Descriptor instead.
 func (*DiskGrow) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{8}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DiskGrow) GetMax() string {
@@ -958,14 +1187,17 @@ type ContainerStatus struct {
 	// The root disk's size as it has grown by itself, past resources.disk,
 	// or as it started, larger, to hold its image; empty while it has not.
 	// The tenant's disk quota counts the larger of the two.
-	Disk          string `protobuf:"bytes,4,opt,name=disk,proto3" json:"disk,omitempty"`
+	Disk string `protobuf:"bytes,4,opt,name=disk,proto3" json:"disk,omitempty"`
+	// What the running container holds of each Secret it names, as its node
+	// last said; empty while it runs none.
+	Secrets       []*ContainerSecretStatus `protobuf:"bytes,5,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ContainerStatus) Reset() {
 	*x = ContainerStatus{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[9]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -977,7 +1209,7 @@ func (x *ContainerStatus) String() string {
 func (*ContainerStatus) ProtoMessage() {}
 
 func (x *ContainerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[9]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -990,7 +1222,7 @@ func (x *ContainerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerStatus.ProtoReflect.Descriptor instead.
 func (*ContainerStatus) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{9}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ContainerStatus) GetObservedGeneration() int64 {
@@ -1021,6 +1253,79 @@ func (x *ContainerStatus) GetDisk() string {
 	return ""
 }
 
+func (x *ContainerStatus) GetSecrets() []*ContainerSecretStatus {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+// ContainerSecretStatus is what a running container holds of a Secret.
+type ContainerSecretStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the Secret.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The Secret's content_hmac its files hold; empty while it has none.
+	DeliveredHmac string `protobuf:"bytes,2,opt,name=delivered_hmac,json=deliveredHmac,proto3" json:"delivered_hmac,omitempty"`
+	// The Secret's content_hmac its env was booted with; empty when no env
+	// var takes a value from it. One older than the Secret's says the
+	// process holds an older value until it restarts.
+	EnvHmac       string `protobuf:"bytes,3,opt,name=env_hmac,json=envHmac,proto3" json:"env_hmac,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContainerSecretStatus) Reset() {
+	*x = ContainerSecretStatus{}
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContainerSecretStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContainerSecretStatus) ProtoMessage() {}
+
+func (x *ContainerSecretStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContainerSecretStatus.ProtoReflect.Descriptor instead.
+func (*ContainerSecretStatus) Descriptor() ([]byte, []int) {
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ContainerSecretStatus) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ContainerSecretStatus) GetDeliveredHmac() string {
+	if x != nil {
+		return x.DeliveredHmac
+	}
+	return ""
+}
+
+func (x *ContainerSecretStatus) GetEnvHmac() string {
+	if x != nil {
+		return x.EnvHmac
+	}
+	return ""
+}
+
 type GetContainerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Project       string                 `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
@@ -1031,7 +1336,7 @@ type GetContainerRequest struct {
 
 func (x *GetContainerRequest) Reset() {
 	*x = GetContainerRequest{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[10]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1043,7 +1348,7 @@ func (x *GetContainerRequest) String() string {
 func (*GetContainerRequest) ProtoMessage() {}
 
 func (x *GetContainerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[10]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1056,7 +1361,7 @@ func (x *GetContainerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContainerRequest.ProtoReflect.Descriptor instead.
 func (*GetContainerRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{10}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetContainerRequest) GetProject() string {
@@ -1082,7 +1387,7 @@ type GetContainerResponse struct {
 
 func (x *GetContainerResponse) Reset() {
 	*x = GetContainerResponse{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[11]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1094,7 +1399,7 @@ func (x *GetContainerResponse) String() string {
 func (*GetContainerResponse) ProtoMessage() {}
 
 func (x *GetContainerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[11]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1107,7 +1412,7 @@ func (x *GetContainerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetContainerResponse.ProtoReflect.Descriptor instead.
 func (*GetContainerResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{11}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetContainerResponse) GetContainer() *Container {
@@ -1130,7 +1435,7 @@ type ListContainersRequest struct {
 
 func (x *ListContainersRequest) Reset() {
 	*x = ListContainersRequest{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[12]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1142,7 +1447,7 @@ func (x *ListContainersRequest) String() string {
 func (*ListContainersRequest) ProtoMessage() {}
 
 func (x *ListContainersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[12]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1155,7 +1460,7 @@ func (x *ListContainersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContainersRequest.ProtoReflect.Descriptor instead.
 func (*ListContainersRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{12}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListContainersRequest) GetProject() string {
@@ -1197,7 +1502,7 @@ type ListContainersResponse struct {
 
 func (x *ListContainersResponse) Reset() {
 	*x = ListContainersResponse{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[13]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1514,7 @@ func (x *ListContainersResponse) String() string {
 func (*ListContainersResponse) ProtoMessage() {}
 
 func (x *ListContainersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[13]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1527,7 @@ func (x *ListContainersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContainersResponse.ProtoReflect.Descriptor instead.
 func (*ListContainersResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{13}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListContainersResponse) GetItems() []*Container {
@@ -1262,7 +1567,7 @@ type WatchContainersRequest struct {
 
 func (x *WatchContainersRequest) Reset() {
 	*x = WatchContainersRequest{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[14]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1274,7 +1579,7 @@ func (x *WatchContainersRequest) String() string {
 func (*WatchContainersRequest) ProtoMessage() {}
 
 func (x *WatchContainersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[14]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1287,7 +1592,7 @@ func (x *WatchContainersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchContainersRequest.ProtoReflect.Descriptor instead.
 func (*WatchContainersRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{14}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WatchContainersRequest) GetProject() string {
@@ -1331,7 +1636,7 @@ type WatchContainersResponse struct {
 
 func (x *WatchContainersResponse) Reset() {
 	*x = WatchContainersResponse{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[15]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1343,7 +1648,7 @@ func (x *WatchContainersResponse) String() string {
 func (*WatchContainersResponse) ProtoMessage() {}
 
 func (x *WatchContainersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[15]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1356,7 +1661,7 @@ func (x *WatchContainersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchContainersResponse.ProtoReflect.Descriptor instead.
 func (*WatchContainersResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{15}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WatchContainersResponse) GetType() v1.EventType {
@@ -1398,7 +1703,7 @@ type ApplyContainerRequest struct {
 
 func (x *ApplyContainerRequest) Reset() {
 	*x = ApplyContainerRequest{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[16]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1410,7 +1715,7 @@ func (x *ApplyContainerRequest) String() string {
 func (*ApplyContainerRequest) ProtoMessage() {}
 
 func (x *ApplyContainerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[16]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1423,7 +1728,7 @@ func (x *ApplyContainerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyContainerRequest.ProtoReflect.Descriptor instead.
 func (*ApplyContainerRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{16}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ApplyContainerRequest) GetContainer() *Container {
@@ -1451,7 +1756,7 @@ type ApplyContainerResponse struct {
 
 func (x *ApplyContainerResponse) Reset() {
 	*x = ApplyContainerResponse{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[17]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1463,7 +1768,7 @@ func (x *ApplyContainerResponse) String() string {
 func (*ApplyContainerResponse) ProtoMessage() {}
 
 func (x *ApplyContainerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[17]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1476,7 +1781,7 @@ func (x *ApplyContainerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyContainerResponse.ProtoReflect.Descriptor instead.
 func (*ApplyContainerResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{17}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ApplyContainerResponse) GetContainer() *Container {
@@ -1511,7 +1816,7 @@ type DeleteContainerRequest struct {
 
 func (x *DeleteContainerRequest) Reset() {
 	*x = DeleteContainerRequest{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[18]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1523,7 +1828,7 @@ func (x *DeleteContainerRequest) String() string {
 func (*DeleteContainerRequest) ProtoMessage() {}
 
 func (x *DeleteContainerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[18]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1536,7 +1841,7 @@ func (x *DeleteContainerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContainerRequest.ProtoReflect.Descriptor instead.
 func (*DeleteContainerRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{18}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeleteContainerRequest) GetProject() string {
@@ -1563,13 +1868,14 @@ func (x *DeleteContainerRequest) GetExpectedResourceVersion() int64 {
 type DeleteContainerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Container     *Container             `protobuf:"bytes,1,opt,name=container,proto3" json:"container,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteContainerResponse) Reset() {
 	*x = DeleteContainerResponse{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[19]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1581,7 +1887,7 @@ func (x *DeleteContainerResponse) String() string {
 func (*DeleteContainerResponse) ProtoMessage() {}
 
 func (x *DeleteContainerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[19]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1594,12 +1900,19 @@ func (x *DeleteContainerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteContainerResponse.ProtoReflect.Descriptor instead.
 func (*DeleteContainerResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{19}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DeleteContainerResponse) GetContainer() *Container {
 	if x != nil {
 		return x.Container
+	}
+	return nil
+}
+
+func (x *DeleteContainerResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1616,7 +1929,7 @@ type UpdateContainerStatusRequest struct {
 
 func (x *UpdateContainerStatusRequest) Reset() {
 	*x = UpdateContainerStatusRequest{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[20]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1628,7 +1941,7 @@ func (x *UpdateContainerStatusRequest) String() string {
 func (*UpdateContainerStatusRequest) ProtoMessage() {}
 
 func (x *UpdateContainerStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[20]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1641,7 +1954,7 @@ func (x *UpdateContainerStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContainerStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateContainerStatusRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{20}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateContainerStatusRequest) GetProject() string {
@@ -1681,7 +1994,7 @@ type UpdateContainerStatusResponse struct {
 
 func (x *UpdateContainerStatusResponse) Reset() {
 	*x = UpdateContainerStatusResponse{}
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[21]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1693,7 +2006,7 @@ func (x *UpdateContainerStatusResponse) String() string {
 func (*UpdateContainerStatusResponse) ProtoMessage() {}
 
 func (x *UpdateContainerStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[21]
+	mi := &file_hangar_compute_v1alpha1_container_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1706,7 +2019,7 @@ func (x *UpdateContainerStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateContainerStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateContainerStatusResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{21}
+	return file_hangar_compute_v1alpha1_container_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateContainerStatusResponse) GetContainer() *Container {
@@ -1729,7 +2042,7 @@ const file_hangar_compute_v1alpha1_container_proto_rawDesc = "" +
 	"\x04spec\x18\x04 \x01(\v2&.hangar.compute.v1alpha1.ContainerSpecR\x04spec\x12@\n" +
 	"\x06status\x18\x05 \x01(\v2(.hangar.compute.v1alpha1.ContainerStatusR\x06status:!\x8a\xb5\x18\x1d\n" +
 	"\tContainer\x12\n" +
-	"containers\x1a\x02ct \x01\"\xa6\x05\n" +
+	"containers\x1a\x02ct \x01\"\xea\x05\n" +
 	"\rContainerSpec\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12\x18\n" +
 	"\acommand\x18\x02 \x03(\tR\acommand\x12\x12\n" +
@@ -1745,7 +2058,15 @@ const file_hangar_compute_v1alpha1_container_proto_rawDesc = "" +
 	"\x12image_pull_secrets\x18\n" +
 	" \x03(\tR\x10imagePullSecrets\x12B\n" +
 	"\avolumes\x18\v \x03(\v2(.hangar.compute.v1alpha1.ContainerVolumeR\avolumes\x12I\n" +
-	"\ttailscale\x18\f \x01(\v2+.hangar.compute.v1alpha1.ContainerTailscaleR\ttailscale\"v\n" +
+	"\ttailscale\x18\f \x01(\v2+.hangar.compute.v1alpha1.ContainerTailscaleR\ttailscale\x12B\n" +
+	"\asecrets\x18\r \x03(\v2(.hangar.compute.v1alpha1.ContainerSecretR\asecrets\"\x8b\x01\n" +
+	"\x0fContainerSecret\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x16\n" +
+	"\x06target\x18\x02 \x01(\tR\x06target\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\x12\x10\n" +
+	"\x03uid\x18\x04 \x01(\rR\x03uid\x12\x10\n" +
+	"\x03gid\x18\x05 \x01(\rR\x03gid\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\rR\x04mode\"v\n" +
 	"\x12ContainerTailscale\x12\x1f\n" +
 	"\vauth_secret\x18\x01 \x01(\tR\n" +
 	"authSecret\x12\x1a\n" +
@@ -1761,10 +2082,17 @@ const file_hangar_compute_v1alpha1_container_proto_rawDesc = "" +
 	"\x06volume\x18\x06 \x01(\v2/.hangar.compute.v1alpha1.ContainerVolumeOptionsR\x06volume\"J\n" +
 	"\x16ContainerVolumeOptions\x12\x16\n" +
 	"\x06nocopy\x18\x01 \x01(\bR\x06nocopy\x12\x18\n" +
-	"\asubpath\x18\x02 \x01(\tR\asubpath\"2\n" +
+	"\asubpath\x18\x02 \x01(\tR\asubpath\"x\n" +
 	"\x06EnvVar\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"\x8e\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12D\n" +
+	"\n" +
+	"value_from\x18\x03 \x01(\v2%.hangar.compute.v1alpha1.EnvVarSourceR\tvalueFrom\"`\n" +
+	"\fEnvVarSource\x12P\n" +
+	"\x0esecret_key_ref\x18\x01 \x01(\v2*.hangar.compute.v1alpha1.SecretKeySelectorR\fsecretKeyRef\"9\n" +
+	"\x11SecretKeySelector\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03key\x18\x02 \x01(\tR\x03key\"\x8e\x01\n" +
 	"\rContainerPort\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12=\n" +
@@ -1781,14 +2109,19 @@ const file_hangar_compute_v1alpha1_container_proto_rawDesc = "" +
 	"\bDiskGrow\x12\x10\n" +
 	"\x03max\x18\x01 \x01(\tR\x03max\x12\x1c\n" +
 	"\tthreshold\x18\x02 \x01(\tR\tthreshold\x12\x12\n" +
-	"\x04step\x18\x03 \x01(\tR\x04step\"\xd3\x01\n" +
+	"\x04step\x18\x03 \x01(\tR\x04step\"\x9d\x02\n" +
 	"\x0fContainerStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
 	"\n" +
 	"conditions\x18\x02 \x03(\v2\x19.hangar.meta.v1.ConditionR\n" +
 	"conditions\x12@\n" +
 	"\tplacement\x18\x03 \x01(\v2\".hangar.compute.v1alpha1.PlacementR\tplacement\x12\x12\n" +
-	"\x04disk\x18\x04 \x01(\tR\x04disk\"C\n" +
+	"\x04disk\x18\x04 \x01(\tR\x04disk\x12H\n" +
+	"\asecrets\x18\x05 \x03(\v2..hangar.compute.v1alpha1.ContainerSecretStatusR\asecrets\"m\n" +
+	"\x15ContainerSecretStatus\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
+	"\x0edelivered_hmac\x18\x02 \x01(\tR\rdeliveredHmac\x12\x19\n" +
+	"\benv_hmac\x18\x03 \x01(\tR\aenvHmac\"C\n" +
 	"\x13GetContainerRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"X\n" +
@@ -1826,9 +2159,10 @@ const file_hangar_compute_v1alpha1_container_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"[\n" +
+	"\x1a_expected_resource_version\"w\n" +
 	"\x17DeleteContainerResponse\x12@\n" +
-	"\tcontainer\x18\x01 \x01(\v2\".hangar.compute.v1alpha1.ContainerR\tcontainer\"\xed\x01\n" +
+	"\tcontainer\x18\x01 \x01(\v2\".hangar.compute.v1alpha1.ContainerR\tcontainer\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xed\x01\n" +
 	"\x1cUpdateContainerStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12@\n" +
@@ -1872,82 +2206,90 @@ func file_hangar_compute_v1alpha1_container_proto_rawDescGZIP() []byte {
 }
 
 var file_hangar_compute_v1alpha1_container_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_hangar_compute_v1alpha1_container_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_hangar_compute_v1alpha1_container_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_hangar_compute_v1alpha1_container_proto_goTypes = []any{
 	(ContainerRunState)(0),                // 0: hangar.compute.v1alpha1.ContainerRunState
 	(Protocol)(0),                         // 1: hangar.compute.v1alpha1.Protocol
 	(RestartPolicy)(0),                    // 2: hangar.compute.v1alpha1.RestartPolicy
 	(*Container)(nil),                     // 3: hangar.compute.v1alpha1.Container
 	(*ContainerSpec)(nil),                 // 4: hangar.compute.v1alpha1.ContainerSpec
-	(*ContainerTailscale)(nil),            // 5: hangar.compute.v1alpha1.ContainerTailscale
-	(*ContainerVolume)(nil),               // 6: hangar.compute.v1alpha1.ContainerVolume
-	(*ContainerVolumeOptions)(nil),        // 7: hangar.compute.v1alpha1.ContainerVolumeOptions
-	(*EnvVar)(nil),                        // 8: hangar.compute.v1alpha1.EnvVar
-	(*ContainerPort)(nil),                 // 9: hangar.compute.v1alpha1.ContainerPort
-	(*Resources)(nil),                     // 10: hangar.compute.v1alpha1.Resources
-	(*DiskGrow)(nil),                      // 11: hangar.compute.v1alpha1.DiskGrow
-	(*ContainerStatus)(nil),               // 12: hangar.compute.v1alpha1.ContainerStatus
-	(*GetContainerRequest)(nil),           // 13: hangar.compute.v1alpha1.GetContainerRequest
-	(*GetContainerResponse)(nil),          // 14: hangar.compute.v1alpha1.GetContainerResponse
-	(*ListContainersRequest)(nil),         // 15: hangar.compute.v1alpha1.ListContainersRequest
-	(*ListContainersResponse)(nil),        // 16: hangar.compute.v1alpha1.ListContainersResponse
-	(*WatchContainersRequest)(nil),        // 17: hangar.compute.v1alpha1.WatchContainersRequest
-	(*WatchContainersResponse)(nil),       // 18: hangar.compute.v1alpha1.WatchContainersResponse
-	(*ApplyContainerRequest)(nil),         // 19: hangar.compute.v1alpha1.ApplyContainerRequest
-	(*ApplyContainerResponse)(nil),        // 20: hangar.compute.v1alpha1.ApplyContainerResponse
-	(*DeleteContainerRequest)(nil),        // 21: hangar.compute.v1alpha1.DeleteContainerRequest
-	(*DeleteContainerResponse)(nil),       // 22: hangar.compute.v1alpha1.DeleteContainerResponse
-	(*UpdateContainerStatusRequest)(nil),  // 23: hangar.compute.v1alpha1.UpdateContainerStatusRequest
-	(*UpdateContainerStatusResponse)(nil), // 24: hangar.compute.v1alpha1.UpdateContainerStatusResponse
-	(*v1.ObjectMeta)(nil),                 // 25: hangar.meta.v1.ObjectMeta
-	(*NetworkInterface)(nil),              // 26: hangar.compute.v1alpha1.NetworkInterface
-	(*v1.Condition)(nil),                  // 27: hangar.meta.v1.Condition
-	(*Placement)(nil),                     // 28: hangar.compute.v1alpha1.Placement
-	(v1.EventType)(0),                     // 29: hangar.meta.v1.EventType
+	(*ContainerSecret)(nil),               // 5: hangar.compute.v1alpha1.ContainerSecret
+	(*ContainerTailscale)(nil),            // 6: hangar.compute.v1alpha1.ContainerTailscale
+	(*ContainerVolume)(nil),               // 7: hangar.compute.v1alpha1.ContainerVolume
+	(*ContainerVolumeOptions)(nil),        // 8: hangar.compute.v1alpha1.ContainerVolumeOptions
+	(*EnvVar)(nil),                        // 9: hangar.compute.v1alpha1.EnvVar
+	(*EnvVarSource)(nil),                  // 10: hangar.compute.v1alpha1.EnvVarSource
+	(*SecretKeySelector)(nil),             // 11: hangar.compute.v1alpha1.SecretKeySelector
+	(*ContainerPort)(nil),                 // 12: hangar.compute.v1alpha1.ContainerPort
+	(*Resources)(nil),                     // 13: hangar.compute.v1alpha1.Resources
+	(*DiskGrow)(nil),                      // 14: hangar.compute.v1alpha1.DiskGrow
+	(*ContainerStatus)(nil),               // 15: hangar.compute.v1alpha1.ContainerStatus
+	(*ContainerSecretStatus)(nil),         // 16: hangar.compute.v1alpha1.ContainerSecretStatus
+	(*GetContainerRequest)(nil),           // 17: hangar.compute.v1alpha1.GetContainerRequest
+	(*GetContainerResponse)(nil),          // 18: hangar.compute.v1alpha1.GetContainerResponse
+	(*ListContainersRequest)(nil),         // 19: hangar.compute.v1alpha1.ListContainersRequest
+	(*ListContainersResponse)(nil),        // 20: hangar.compute.v1alpha1.ListContainersResponse
+	(*WatchContainersRequest)(nil),        // 21: hangar.compute.v1alpha1.WatchContainersRequest
+	(*WatchContainersResponse)(nil),       // 22: hangar.compute.v1alpha1.WatchContainersResponse
+	(*ApplyContainerRequest)(nil),         // 23: hangar.compute.v1alpha1.ApplyContainerRequest
+	(*ApplyContainerResponse)(nil),        // 24: hangar.compute.v1alpha1.ApplyContainerResponse
+	(*DeleteContainerRequest)(nil),        // 25: hangar.compute.v1alpha1.DeleteContainerRequest
+	(*DeleteContainerResponse)(nil),       // 26: hangar.compute.v1alpha1.DeleteContainerResponse
+	(*UpdateContainerStatusRequest)(nil),  // 27: hangar.compute.v1alpha1.UpdateContainerStatusRequest
+	(*UpdateContainerStatusResponse)(nil), // 28: hangar.compute.v1alpha1.UpdateContainerStatusResponse
+	(*v1.ObjectMeta)(nil),                 // 29: hangar.meta.v1.ObjectMeta
+	(*NetworkInterface)(nil),              // 30: hangar.compute.v1alpha1.NetworkInterface
+	(*v1.Condition)(nil),                  // 31: hangar.meta.v1.Condition
+	(*Placement)(nil),                     // 32: hangar.compute.v1alpha1.Placement
+	(v1.EventType)(0),                     // 33: hangar.meta.v1.EventType
 }
 var file_hangar_compute_v1alpha1_container_proto_depIdxs = []int32{
-	25, // 0: hangar.compute.v1alpha1.Container.metadata:type_name -> hangar.meta.v1.ObjectMeta
+	29, // 0: hangar.compute.v1alpha1.Container.metadata:type_name -> hangar.meta.v1.ObjectMeta
 	4,  // 1: hangar.compute.v1alpha1.Container.spec:type_name -> hangar.compute.v1alpha1.ContainerSpec
-	12, // 2: hangar.compute.v1alpha1.Container.status:type_name -> hangar.compute.v1alpha1.ContainerStatus
-	8,  // 3: hangar.compute.v1alpha1.ContainerSpec.env:type_name -> hangar.compute.v1alpha1.EnvVar
-	9,  // 4: hangar.compute.v1alpha1.ContainerSpec.ports:type_name -> hangar.compute.v1alpha1.ContainerPort
+	15, // 2: hangar.compute.v1alpha1.Container.status:type_name -> hangar.compute.v1alpha1.ContainerStatus
+	9,  // 3: hangar.compute.v1alpha1.ContainerSpec.env:type_name -> hangar.compute.v1alpha1.EnvVar
+	12, // 4: hangar.compute.v1alpha1.ContainerSpec.ports:type_name -> hangar.compute.v1alpha1.ContainerPort
 	2,  // 5: hangar.compute.v1alpha1.ContainerSpec.restart_policy:type_name -> hangar.compute.v1alpha1.RestartPolicy
-	10, // 6: hangar.compute.v1alpha1.ContainerSpec.resources:type_name -> hangar.compute.v1alpha1.Resources
+	13, // 6: hangar.compute.v1alpha1.ContainerSpec.resources:type_name -> hangar.compute.v1alpha1.Resources
 	0,  // 7: hangar.compute.v1alpha1.ContainerSpec.run_state:type_name -> hangar.compute.v1alpha1.ContainerRunState
-	26, // 8: hangar.compute.v1alpha1.ContainerSpec.interfaces:type_name -> hangar.compute.v1alpha1.NetworkInterface
-	6,  // 9: hangar.compute.v1alpha1.ContainerSpec.volumes:type_name -> hangar.compute.v1alpha1.ContainerVolume
-	5,  // 10: hangar.compute.v1alpha1.ContainerSpec.tailscale:type_name -> hangar.compute.v1alpha1.ContainerTailscale
-	7,  // 11: hangar.compute.v1alpha1.ContainerVolume.volume:type_name -> hangar.compute.v1alpha1.ContainerVolumeOptions
-	1,  // 12: hangar.compute.v1alpha1.ContainerPort.protocol:type_name -> hangar.compute.v1alpha1.Protocol
-	11, // 13: hangar.compute.v1alpha1.Resources.disk_grow:type_name -> hangar.compute.v1alpha1.DiskGrow
-	27, // 14: hangar.compute.v1alpha1.ContainerStatus.conditions:type_name -> hangar.meta.v1.Condition
-	28, // 15: hangar.compute.v1alpha1.ContainerStatus.placement:type_name -> hangar.compute.v1alpha1.Placement
-	3,  // 16: hangar.compute.v1alpha1.GetContainerResponse.container:type_name -> hangar.compute.v1alpha1.Container
-	3,  // 17: hangar.compute.v1alpha1.ListContainersResponse.items:type_name -> hangar.compute.v1alpha1.Container
-	29, // 18: hangar.compute.v1alpha1.WatchContainersResponse.type:type_name -> hangar.meta.v1.EventType
-	3,  // 19: hangar.compute.v1alpha1.WatchContainersResponse.container:type_name -> hangar.compute.v1alpha1.Container
-	3,  // 20: hangar.compute.v1alpha1.ApplyContainerRequest.container:type_name -> hangar.compute.v1alpha1.Container
-	3,  // 21: hangar.compute.v1alpha1.ApplyContainerResponse.container:type_name -> hangar.compute.v1alpha1.Container
-	3,  // 22: hangar.compute.v1alpha1.DeleteContainerResponse.container:type_name -> hangar.compute.v1alpha1.Container
-	12, // 23: hangar.compute.v1alpha1.UpdateContainerStatusRequest.status:type_name -> hangar.compute.v1alpha1.ContainerStatus
-	3,  // 24: hangar.compute.v1alpha1.UpdateContainerStatusResponse.container:type_name -> hangar.compute.v1alpha1.Container
-	13, // 25: hangar.compute.v1alpha1.ContainerService.GetContainer:input_type -> hangar.compute.v1alpha1.GetContainerRequest
-	15, // 26: hangar.compute.v1alpha1.ContainerService.ListContainers:input_type -> hangar.compute.v1alpha1.ListContainersRequest
-	17, // 27: hangar.compute.v1alpha1.ContainerService.WatchContainers:input_type -> hangar.compute.v1alpha1.WatchContainersRequest
-	19, // 28: hangar.compute.v1alpha1.ContainerService.ApplyContainer:input_type -> hangar.compute.v1alpha1.ApplyContainerRequest
-	21, // 29: hangar.compute.v1alpha1.ContainerService.DeleteContainer:input_type -> hangar.compute.v1alpha1.DeleteContainerRequest
-	23, // 30: hangar.compute.v1alpha1.ContainerService.UpdateContainerStatus:input_type -> hangar.compute.v1alpha1.UpdateContainerStatusRequest
-	14, // 31: hangar.compute.v1alpha1.ContainerService.GetContainer:output_type -> hangar.compute.v1alpha1.GetContainerResponse
-	16, // 32: hangar.compute.v1alpha1.ContainerService.ListContainers:output_type -> hangar.compute.v1alpha1.ListContainersResponse
-	18, // 33: hangar.compute.v1alpha1.ContainerService.WatchContainers:output_type -> hangar.compute.v1alpha1.WatchContainersResponse
-	20, // 34: hangar.compute.v1alpha1.ContainerService.ApplyContainer:output_type -> hangar.compute.v1alpha1.ApplyContainerResponse
-	22, // 35: hangar.compute.v1alpha1.ContainerService.DeleteContainer:output_type -> hangar.compute.v1alpha1.DeleteContainerResponse
-	24, // 36: hangar.compute.v1alpha1.ContainerService.UpdateContainerStatus:output_type -> hangar.compute.v1alpha1.UpdateContainerStatusResponse
-	31, // [31:37] is the sub-list for method output_type
-	25, // [25:31] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	30, // 8: hangar.compute.v1alpha1.ContainerSpec.interfaces:type_name -> hangar.compute.v1alpha1.NetworkInterface
+	7,  // 9: hangar.compute.v1alpha1.ContainerSpec.volumes:type_name -> hangar.compute.v1alpha1.ContainerVolume
+	6,  // 10: hangar.compute.v1alpha1.ContainerSpec.tailscale:type_name -> hangar.compute.v1alpha1.ContainerTailscale
+	5,  // 11: hangar.compute.v1alpha1.ContainerSpec.secrets:type_name -> hangar.compute.v1alpha1.ContainerSecret
+	8,  // 12: hangar.compute.v1alpha1.ContainerVolume.volume:type_name -> hangar.compute.v1alpha1.ContainerVolumeOptions
+	10, // 13: hangar.compute.v1alpha1.EnvVar.value_from:type_name -> hangar.compute.v1alpha1.EnvVarSource
+	11, // 14: hangar.compute.v1alpha1.EnvVarSource.secret_key_ref:type_name -> hangar.compute.v1alpha1.SecretKeySelector
+	1,  // 15: hangar.compute.v1alpha1.ContainerPort.protocol:type_name -> hangar.compute.v1alpha1.Protocol
+	14, // 16: hangar.compute.v1alpha1.Resources.disk_grow:type_name -> hangar.compute.v1alpha1.DiskGrow
+	31, // 17: hangar.compute.v1alpha1.ContainerStatus.conditions:type_name -> hangar.meta.v1.Condition
+	32, // 18: hangar.compute.v1alpha1.ContainerStatus.placement:type_name -> hangar.compute.v1alpha1.Placement
+	16, // 19: hangar.compute.v1alpha1.ContainerStatus.secrets:type_name -> hangar.compute.v1alpha1.ContainerSecretStatus
+	3,  // 20: hangar.compute.v1alpha1.GetContainerResponse.container:type_name -> hangar.compute.v1alpha1.Container
+	3,  // 21: hangar.compute.v1alpha1.ListContainersResponse.items:type_name -> hangar.compute.v1alpha1.Container
+	33, // 22: hangar.compute.v1alpha1.WatchContainersResponse.type:type_name -> hangar.meta.v1.EventType
+	3,  // 23: hangar.compute.v1alpha1.WatchContainersResponse.container:type_name -> hangar.compute.v1alpha1.Container
+	3,  // 24: hangar.compute.v1alpha1.ApplyContainerRequest.container:type_name -> hangar.compute.v1alpha1.Container
+	3,  // 25: hangar.compute.v1alpha1.ApplyContainerResponse.container:type_name -> hangar.compute.v1alpha1.Container
+	3,  // 26: hangar.compute.v1alpha1.DeleteContainerResponse.container:type_name -> hangar.compute.v1alpha1.Container
+	15, // 27: hangar.compute.v1alpha1.UpdateContainerStatusRequest.status:type_name -> hangar.compute.v1alpha1.ContainerStatus
+	3,  // 28: hangar.compute.v1alpha1.UpdateContainerStatusResponse.container:type_name -> hangar.compute.v1alpha1.Container
+	17, // 29: hangar.compute.v1alpha1.ContainerService.GetContainer:input_type -> hangar.compute.v1alpha1.GetContainerRequest
+	19, // 30: hangar.compute.v1alpha1.ContainerService.ListContainers:input_type -> hangar.compute.v1alpha1.ListContainersRequest
+	21, // 31: hangar.compute.v1alpha1.ContainerService.WatchContainers:input_type -> hangar.compute.v1alpha1.WatchContainersRequest
+	23, // 32: hangar.compute.v1alpha1.ContainerService.ApplyContainer:input_type -> hangar.compute.v1alpha1.ApplyContainerRequest
+	25, // 33: hangar.compute.v1alpha1.ContainerService.DeleteContainer:input_type -> hangar.compute.v1alpha1.DeleteContainerRequest
+	27, // 34: hangar.compute.v1alpha1.ContainerService.UpdateContainerStatus:input_type -> hangar.compute.v1alpha1.UpdateContainerStatusRequest
+	18, // 35: hangar.compute.v1alpha1.ContainerService.GetContainer:output_type -> hangar.compute.v1alpha1.GetContainerResponse
+	20, // 36: hangar.compute.v1alpha1.ContainerService.ListContainers:output_type -> hangar.compute.v1alpha1.ListContainersResponse
+	22, // 37: hangar.compute.v1alpha1.ContainerService.WatchContainers:output_type -> hangar.compute.v1alpha1.WatchContainersResponse
+	24, // 38: hangar.compute.v1alpha1.ContainerService.ApplyContainer:output_type -> hangar.compute.v1alpha1.ApplyContainerResponse
+	26, // 39: hangar.compute.v1alpha1.ContainerService.DeleteContainer:output_type -> hangar.compute.v1alpha1.DeleteContainerResponse
+	28, // 40: hangar.compute.v1alpha1.ContainerService.UpdateContainerStatus:output_type -> hangar.compute.v1alpha1.UpdateContainerStatusResponse
+	35, // [35:41] is the sub-list for method output_type
+	29, // [29:35] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_hangar_compute_v1alpha1_container_proto_init() }
@@ -1957,15 +2299,15 @@ func file_hangar_compute_v1alpha1_container_proto_init() {
 	}
 	file_hangar_compute_v1alpha1_interface_proto_init()
 	file_hangar_compute_v1alpha1_placement_proto_init()
-	file_hangar_compute_v1alpha1_container_proto_msgTypes[18].OneofWrappers = []any{}
-	file_hangar_compute_v1alpha1_container_proto_msgTypes[20].OneofWrappers = []any{}
+	file_hangar_compute_v1alpha1_container_proto_msgTypes[22].OneofWrappers = []any{}
+	file_hangar_compute_v1alpha1_container_proto_msgTypes[24].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_compute_v1alpha1_container_proto_rawDesc), len(file_hangar_compute_v1alpha1_container_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   22,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

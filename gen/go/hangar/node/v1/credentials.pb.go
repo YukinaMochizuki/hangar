@@ -346,6 +346,177 @@ func (x *ResolveTailscaleAuthKeyResponse) GetAuthKey() string {
 	return ""
 }
 
+type ResolveWorkloadSecretsRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Project string                 `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	// Names the Machine.
+	Machine       string `protobuf:"bytes,2,opt,name=machine,proto3" json:"machine,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveWorkloadSecretsRequest) Reset() {
+	*x = ResolveWorkloadSecretsRequest{}
+	mi := &file_hangar_node_v1_credentials_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveWorkloadSecretsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveWorkloadSecretsRequest) ProtoMessage() {}
+
+func (x *ResolveWorkloadSecretsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_credentials_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveWorkloadSecretsRequest.ProtoReflect.Descriptor instead.
+func (*ResolveWorkloadSecretsRequest) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_credentials_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ResolveWorkloadSecretsRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *ResolveWorkloadSecretsRequest) GetMachine() string {
+	if x != nil {
+		return x.Machine
+	}
+	return ""
+}
+
+type ResolveWorkloadSecretsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per Secret the machine names, in the order first named.
+	Secrets       []*WorkloadSecret `protobuf:"bytes,1,rep,name=secrets,proto3" json:"secrets,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveWorkloadSecretsResponse) Reset() {
+	*x = ResolveWorkloadSecretsResponse{}
+	mi := &file_hangar_node_v1_credentials_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveWorkloadSecretsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveWorkloadSecretsResponse) ProtoMessage() {}
+
+func (x *ResolveWorkloadSecretsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_credentials_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveWorkloadSecretsResponse.ProtoReflect.Descriptor instead.
+func (*ResolveWorkloadSecretsResponse) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_credentials_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ResolveWorkloadSecretsResponse) GetSecrets() []*WorkloadSecret {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+// WorkloadSecret is one Secret a machine names, as the apiserver has it.
+type WorkloadSecret struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The Secret's data; empty when missing is set.
+	Data map[string][]byte `protobuf:"bytes,2,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The Secret's status.content_hmac, of data; empty when missing is set.
+	ContentHmac string `protobuf:"bytes,3,opt,name=content_hmac,json=contentHmac,proto3" json:"content_hmac,omitempty"`
+	// Why there is no data, such as "does not exist" or "is not of type
+	// opaque"; empty when there is.
+	Missing       string `protobuf:"bytes,4,opt,name=missing,proto3" json:"missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkloadSecret) Reset() {
+	*x = WorkloadSecret{}
+	mi := &file_hangar_node_v1_credentials_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkloadSecret) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkloadSecret) ProtoMessage() {}
+
+func (x *WorkloadSecret) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_credentials_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkloadSecret.ProtoReflect.Descriptor instead.
+func (*WorkloadSecret) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_credentials_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *WorkloadSecret) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *WorkloadSecret) GetData() map[string][]byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *WorkloadSecret) GetContentHmac() string {
+	if x != nil {
+		return x.ContentHmac
+	}
+	return ""
+}
+
+func (x *WorkloadSecret) GetMissing() string {
+	if x != nil {
+		return x.Missing
+	}
+	return ""
+}
+
 var File_hangar_node_v1_credentials_proto protoreflect.FileDescriptor
 
 const file_hangar_node_v1_credentials_proto_rawDesc = "" +
@@ -368,13 +539,28 @@ const file_hangar_node_v1_credentials_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x18\n" +
 	"\amachine\x18\x02 \x01(\tR\amachine\"<\n" +
 	"\x1fResolveTailscaleAuthKeyResponse\x12\x19\n" +
-	"\bauth_key\x18\x01 \x01(\tR\aauthKey2\xa6\x01\n" +
+	"\bauth_key\x18\x01 \x01(\tR\aauthKey\"S\n" +
+	"\x1dResolveWorkloadSecretsRequest\x12\x18\n" +
+	"\aproject\x18\x01 \x01(\tR\aproject\x12\x18\n" +
+	"\amachine\x18\x02 \x01(\tR\amachine\"Z\n" +
+	"\x1eResolveWorkloadSecretsResponse\x128\n" +
+	"\asecrets\x18\x01 \x03(\v2\x1e.hangar.node.v1.WorkloadSecretR\asecrets\"\xd8\x01\n" +
+	"\x0eWorkloadSecret\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12<\n" +
+	"\x04data\x18\x02 \x03(\v2(.hangar.node.v1.WorkloadSecret.DataEntryR\x04data\x12!\n" +
+	"\fcontent_hmac\x18\x03 \x01(\tR\vcontentHmac\x12\x18\n" +
+	"\amissing\x18\x04 \x01(\tR\amissing\x1a7\n" +
+	"\tDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x012\xa6\x01\n" +
 	"\x1bImagePullCredentialsService\x12\x86\x01\n" +
 	"\x1bResolveImagePullCredentials\x122.hangar.node.v1.ResolveImagePullCredentialsRequest\x1a3.hangar.node.v1.ResolveImagePullCredentialsResponse2\x89\x01\n" +
 	"\x14VirtualTPMKeyService\x12q\n" +
 	"\x14ResolveVirtualTPMKey\x12+.hangar.node.v1.ResolveVirtualTPMKeyRequest\x1a,.hangar.node.v1.ResolveVirtualTPMKeyResponse2\x95\x01\n" +
 	"\x17TailscaleAuthKeyService\x12z\n" +
-	"\x17ResolveTailscaleAuthKey\x12..hangar.node.v1.ResolveTailscaleAuthKeyRequest\x1a/.hangar.node.v1.ResolveTailscaleAuthKeyResponseB\xc0\x01\n" +
+	"\x17ResolveTailscaleAuthKey\x12..hangar.node.v1.ResolveTailscaleAuthKeyRequest\x1a/.hangar.node.v1.ResolveTailscaleAuthKeyResponse2\x90\x01\n" +
+	"\x15WorkloadSecretService\x12w\n" +
+	"\x16ResolveWorkloadSecrets\x12-.hangar.node.v1.ResolveWorkloadSecretsRequest\x1a..hangar.node.v1.ResolveWorkloadSecretsResponseB\xc0\x01\n" +
 	"\x12com.hangar.node.v1B\x10CredentialsProtoP\x01Z>github.com/YukinaMochizuki/hangar/gen/go/hangar/node/v1;nodev1\xa2\x02\x03HNX\xaa\x02\x0eHangar.Node.V1\xca\x02\x0eHangar\\Node\\V1\xe2\x02\x1aHangar\\Node\\V1\\GPBMetadata\xea\x02\x10Hangar::Node::V1b\x06proto3"
 
 var (
@@ -389,7 +575,7 @@ func file_hangar_node_v1_credentials_proto_rawDescGZIP() []byte {
 	return file_hangar_node_v1_credentials_proto_rawDescData
 }
 
-var file_hangar_node_v1_credentials_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_hangar_node_v1_credentials_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_hangar_node_v1_credentials_proto_goTypes = []any{
 	(*ResolveImagePullCredentialsRequest)(nil),  // 0: hangar.node.v1.ResolveImagePullCredentialsRequest
 	(*ResolveImagePullCredentialsResponse)(nil), // 1: hangar.node.v1.ResolveImagePullCredentialsResponse
@@ -397,19 +583,27 @@ var file_hangar_node_v1_credentials_proto_goTypes = []any{
 	(*ResolveVirtualTPMKeyResponse)(nil),        // 3: hangar.node.v1.ResolveVirtualTPMKeyResponse
 	(*ResolveTailscaleAuthKeyRequest)(nil),      // 4: hangar.node.v1.ResolveTailscaleAuthKeyRequest
 	(*ResolveTailscaleAuthKeyResponse)(nil),     // 5: hangar.node.v1.ResolveTailscaleAuthKeyResponse
+	(*ResolveWorkloadSecretsRequest)(nil),       // 6: hangar.node.v1.ResolveWorkloadSecretsRequest
+	(*ResolveWorkloadSecretsResponse)(nil),      // 7: hangar.node.v1.ResolveWorkloadSecretsResponse
+	(*WorkloadSecret)(nil),                      // 8: hangar.node.v1.WorkloadSecret
+	nil,                                         // 9: hangar.node.v1.WorkloadSecret.DataEntry
 }
 var file_hangar_node_v1_credentials_proto_depIdxs = []int32{
-	0, // 0: hangar.node.v1.ImagePullCredentialsService.ResolveImagePullCredentials:input_type -> hangar.node.v1.ResolveImagePullCredentialsRequest
-	2, // 1: hangar.node.v1.VirtualTPMKeyService.ResolveVirtualTPMKey:input_type -> hangar.node.v1.ResolveVirtualTPMKeyRequest
-	4, // 2: hangar.node.v1.TailscaleAuthKeyService.ResolveTailscaleAuthKey:input_type -> hangar.node.v1.ResolveTailscaleAuthKeyRequest
-	1, // 3: hangar.node.v1.ImagePullCredentialsService.ResolveImagePullCredentials:output_type -> hangar.node.v1.ResolveImagePullCredentialsResponse
-	3, // 4: hangar.node.v1.VirtualTPMKeyService.ResolveVirtualTPMKey:output_type -> hangar.node.v1.ResolveVirtualTPMKeyResponse
-	5, // 5: hangar.node.v1.TailscaleAuthKeyService.ResolveTailscaleAuthKey:output_type -> hangar.node.v1.ResolveTailscaleAuthKeyResponse
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	8, // 0: hangar.node.v1.ResolveWorkloadSecretsResponse.secrets:type_name -> hangar.node.v1.WorkloadSecret
+	9, // 1: hangar.node.v1.WorkloadSecret.data:type_name -> hangar.node.v1.WorkloadSecret.DataEntry
+	0, // 2: hangar.node.v1.ImagePullCredentialsService.ResolveImagePullCredentials:input_type -> hangar.node.v1.ResolveImagePullCredentialsRequest
+	2, // 3: hangar.node.v1.VirtualTPMKeyService.ResolveVirtualTPMKey:input_type -> hangar.node.v1.ResolveVirtualTPMKeyRequest
+	4, // 4: hangar.node.v1.TailscaleAuthKeyService.ResolveTailscaleAuthKey:input_type -> hangar.node.v1.ResolveTailscaleAuthKeyRequest
+	6, // 5: hangar.node.v1.WorkloadSecretService.ResolveWorkloadSecrets:input_type -> hangar.node.v1.ResolveWorkloadSecretsRequest
+	1, // 6: hangar.node.v1.ImagePullCredentialsService.ResolveImagePullCredentials:output_type -> hangar.node.v1.ResolveImagePullCredentialsResponse
+	3, // 7: hangar.node.v1.VirtualTPMKeyService.ResolveVirtualTPMKey:output_type -> hangar.node.v1.ResolveVirtualTPMKeyResponse
+	5, // 8: hangar.node.v1.TailscaleAuthKeyService.ResolveTailscaleAuthKey:output_type -> hangar.node.v1.ResolveTailscaleAuthKeyResponse
+	7, // 9: hangar.node.v1.WorkloadSecretService.ResolveWorkloadSecrets:output_type -> hangar.node.v1.ResolveWorkloadSecretsResponse
+	6, // [6:10] is the sub-list for method output_type
+	2, // [2:6] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_hangar_node_v1_credentials_proto_init() }
@@ -423,9 +617,9 @@ func file_hangar_node_v1_credentials_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_node_v1_credentials_proto_rawDesc), len(file_hangar_node_v1_credentials_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   10,
 			NumExtensions: 0,
-			NumServices:   3,
+			NumServices:   4,
 		},
 		GoTypes:           file_hangar_node_v1_credentials_proto_goTypes,
 		DependencyIndexes: file_hangar_node_v1_credentials_proto_depIdxs,

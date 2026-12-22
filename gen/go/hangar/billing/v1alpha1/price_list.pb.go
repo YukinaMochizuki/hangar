@@ -909,6 +909,7 @@ func (x *DeletePriceListRequest) GetExpectedResourceVersion() int64 {
 type DeletePriceListResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PriceList     *PriceList             `protobuf:"bytes,1,opt,name=price_list,json=priceList,proto3" json:"price_list,omitempty"`
+	Warnings      []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -946,6 +947,13 @@ func (*DeletePriceListResponse) Descriptor() ([]byte, []int) {
 func (x *DeletePriceListResponse) GetPriceList() *PriceList {
 	if x != nil {
 		return x.PriceList
+	}
+	return nil
+}
+
+func (x *DeletePriceListResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1130,10 +1138,11 @@ const file_hangar_billing_v1alpha1_price_list_proto_rawDesc = "" +
 	"\x16DeletePriceListRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x02 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"\\\n" +
+	"\x1a_expected_resource_version\"x\n" +
 	"\x17DeletePriceListResponse\x12A\n" +
 	"\n" +
-	"price_list\x18\x01 \x01(\v2\".hangar.billing.v1alpha1.PriceListR\tpriceList\"\xd3\x01\n" +
+	"price_list\x18\x01 \x01(\v2\".hangar.billing.v1alpha1.PriceListR\tpriceList\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xd3\x01\n" +
 	"\x1cUpdatePriceListStatusRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12@\n" +
 	"\x06status\x18\x02 \x01(\v2(.hangar.billing.v1alpha1.PriceListStatusR\x06status\x12?\n" +

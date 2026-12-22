@@ -318,7 +318,7 @@ func (a *app) deleteCmd() *cobra.Command {
 				slices.Reverse(targets)
 			}
 			for _, t := range targets {
-				o, err := cl.Delete(cmd.Context(), t.m.r, t.key)
+				res, err := cl.Delete(cmd.Context(), t.m.r, t.key)
 				// An object in a file may already be gone, taken by the
 				// cascade from an owner deleted before it; that is the
 				// outcome asked for.
@@ -334,10 +334,13 @@ func (a *app) deleteCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
+				for _, w := range res.Warnings {
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s: %s\n", objectName(t.m.r, res.Object), w)
+				}
 				if output == "name" {
-					_, _ = fmt.Fprintln(cmd.OutOrStdout(), objectName(t.m.r, o))
+					_, _ = fmt.Fprintln(cmd.OutOrStdout(), objectName(t.m.r, res.Object))
 				} else {
-					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s deleted\n", objectName(t.m.r, o))
+					_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s deleted\n", objectName(t.m.r, res.Object))
 				}
 			}
 			return nil

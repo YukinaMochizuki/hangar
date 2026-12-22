@@ -500,6 +500,11 @@ func (s *Server) ensureMachine(ctx context.Context, c *computev1alpha1.Container
 	if err != nil {
 		return m, &blocked{"InvalidResources", err.Error()}
 	}
+	// Which data its Secrets hold, for its node to see a change by; the
+	// container is queued again on every Secret event of its project.
+	if want.GetContainer().SecretContents, err = s.secretContents(ctx, c.GetMetadata().GetProject(), want.GetContainer()); err != nil {
+		return m, err
+	}
 	return s.ensureMachineOf(ctx, registry.Container, c.GetMetadata(), machineName(c.GetMetadata().GetName()), want, m)
 }
 
@@ -679,6 +684,7 @@ func machineSpec(name string, cs *computev1alpha1.ContainerSpec, st *computev1al
 			ImagePullSecrets: slices.Clone(cs.GetImagePullSecrets()),
 			Volumes:          mounts,
 			Tailscale:        machineTailscale(name, cs.GetTailscale()),
+			Secrets:          machineSecrets(cs.GetSecrets()),
 		}},
 		Interfaces:    machineInterfaces(cs.GetInterfaces()),
 		RestartPolicy: restart,
@@ -744,6 +750,7 @@ func (s *Server) reportContainer(ctx context.Context, c *computev1alpha1.Contain
 		status.Conditions = append(status.Conditions, proto.Clone(g).(*metav1.Condition))
 	}
 	status.Conditions = s.withTailnetJoined(status.Conditions, c, m)
+	status.Secrets = containerSecretStatus(c, m)
 	if proto.Equal(status, c.GetStatus()) {
 		return nil
 	}

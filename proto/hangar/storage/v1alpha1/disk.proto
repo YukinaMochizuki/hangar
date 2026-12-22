@@ -212,6 +212,7 @@ message DeleteDiskRequest {
 
 message DeleteDiskResponse {
   Disk disk = 1;
+  repeated string warnings = 2;
 }
 
 message UpdateDiskStatusRequest {

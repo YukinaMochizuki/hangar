@@ -961,6 +961,7 @@ func (x *DeletePublicEndpointRequest) GetExpectedResourceVersion() int64 {
 type DeletePublicEndpointResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	PublicEndpoint *PublicEndpoint        `protobuf:"bytes,1,opt,name=public_endpoint,json=publicEndpoint,proto3" json:"public_endpoint,omitempty"`
+	Warnings       []string               `protobuf:"bytes,2,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -998,6 +999,13 @@ func (*DeletePublicEndpointResponse) Descriptor() ([]byte, []int) {
 func (x *DeletePublicEndpointResponse) GetPublicEndpoint() *PublicEndpoint {
 	if x != nil {
 		return x.PublicEndpoint
+	}
+	return nil
+}
+
+func (x *DeletePublicEndpointResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
 	}
 	return nil
 }
@@ -1183,9 +1191,10 @@ const file_hangar_network_v1alpha1_public_endpoint_proto_rawDesc = "" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12?\n" +
 	"\x19expected_resource_version\x18\x03 \x01(\x03H\x00R\x17expectedResourceVersion\x88\x01\x01B\x1c\n" +
-	"\x1a_expected_resource_version\"p\n" +
+	"\x1a_expected_resource_version\"\x8c\x01\n" +
 	"\x1cDeletePublicEndpointResponse\x12P\n" +
-	"\x0fpublic_endpoint\x18\x01 \x01(\v2'.hangar.network.v1alpha1.PublicEndpointR\x0epublicEndpoint\"\xf7\x01\n" +
+	"\x0fpublic_endpoint\x18\x01 \x01(\v2'.hangar.network.v1alpha1.PublicEndpointR\x0epublicEndpoint\x12\x1a\n" +
+	"\bwarnings\x18\x02 \x03(\tR\bwarnings\"\xf7\x01\n" +
 	"!UpdatePublicEndpointStatusRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12E\n" +
