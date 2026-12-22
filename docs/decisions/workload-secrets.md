@@ -1,9 +1,9 @@
 # Workload secrets: an opaque Secret a container reads as files or env, and a VM from its metadata service
 
 Status: accepted, 2026-12, settled with the owner. Phase 1 (containers) is
-being built: its API, admission, the `use` permission and
-`WorkloadSecretService`, and the node and hangar-init, then the console.
-Phase 2 (VMs) follows.
+built. Phase 2 (VMs) is being built: its API, admission,
+`WorkloadSecretService` for firmware machines and the metadata service,
+then the console.
 
 ## Context
 
@@ -232,11 +232,30 @@ named as the API names fields.
   is plaintext in the spec and read by cloud-init once.
 - **The network's metadata service serves them**
   (`internal/node/metadata`), at `/hangar/v1/secrets/<name>/<key>`, beside
-  the NoCloud documents. It knows the VM by the address the request comes
-  from, as it already does, and answers only for Secrets that VM's spec
-  names; any other is 404, whether it exists or not. It asks
-  `WorkloadSecretService` at each request and keeps nothing, so a rotated
-  value is served at once and a deleted Secret is 404 at once.
+  the NoCloud documents, the value as it is
+  (`application/octet-stream`); `/hangar/v1/secrets/<name>/` lists the
+  Secret's keys, one per line, as GCE's metadata server lists a
+  directory. It knows the VM by the address the request comes from, as it
+  already does, over IPv4 only, as the service listens: there is no IPv6
+  metadata endpoint. It answers only a VM's machine on its own node, and
+  only for Secrets that VM's spec names; any other, and a Secret that does
+  not exist, is not opaque or lacks the key, is the same 404, whether it
+  exists or not, a name the VM does not declare answered without asking
+  the apiserver. It asks `WorkloadSecretService` for the one Secret at
+  each request, its answer bounded by 5 seconds, and keeps nothing, so a
+  rotated value is served at once and a deleted Secret is 404 at once.
+  The apiserver logs each answer as it does a container's (node, machine,
+  Secret, HMAC); the node logs the Secret and key asked for at debug;
+  neither logs a value.
+- **A container's machine is not served there**, though the same
+  service serves its NoCloud documents: its Secrets come over its agent
+  (above), and its env values would otherwise be readable as files over
+  HTTP.
+- **Each source may ask 10 times a second, 20 at once**, past which it is
+  answered 429: a guest reading in a loop would otherwise have the
+  apiserver open and log a Secret at every request.
+- **Naming them restarts nothing**: the VM's machine carries the names
+  (`spec.firmware.secrets`), which are no part of what its VM runs.
 - **A request must carry `Metadata-Flavor: Hangar` and no
   `X-Forwarded-For`**, or it is refused (403), as GCE's metadata server
   does: a server-side request forgery in the VM's application usually sets
@@ -245,8 +264,35 @@ named as the API names fields.
   service and a step in every script, for little more on a host with no
   NAT between the VM and the service.
 - **Every process of the VM can read them**, as on every cloud: who may
-  reach the metadata service inside a VM is the VM's own business. The docs
-  show a systemd unit fetching a Secret into a tmpfs file at boot.
+  reach the metadata service inside a VM is the VM's own business. A
+  script reads one with curl:
+
+  ```sh
+  curl -sf -H 'Metadata-Flavor: Hangar' \
+    http://169.254.169.254/hangar/v1/secrets/db/password
+  ```
+
+  and a systemd unit fetches it at boot into a file on `/run`, a tmpfs,
+  for a service started after it to read:
+
+  ```ini
+  # /etc/systemd/system/db-password.service
+  [Unit]
+  Description=Fetch the database password from the metadata service
+  Wants=network-online.target
+  After=network-online.target
+  Before=app.service
+
+  [Service]
+  Type=oneshot
+  RemainAfterExit=yes
+  UMask=0077
+  ExecStart=/bin/sh -c 'curl -sf --retry 5 -H "Metadata-Flavor: Hangar" \
+    http://169.254.169.254/hangar/v1/secrets/db/password > /run/db-password'
+
+  [Install]
+  WantedBy=multi-user.target
+  ```
 
 ### Elsewhere
 

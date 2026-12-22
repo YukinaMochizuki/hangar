@@ -489,6 +489,9 @@ func New(cfg Config) (*Agent, error) {
 		netsvc:           netsvc,
 		netTrigger:       make(chan struct{}, 1),
 	}
+	if netsvc != nil {
+		netsvc.metadata.SetSecrets(a.metadataSecret)
+	}
 	a.forwardTrigger = make(chan struct{}, 1)
 	a.endpointTrigger = make(chan struct{}, 1)
 	a.routedPoolTrigger = make(chan struct{}, 1)

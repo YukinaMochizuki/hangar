@@ -15,6 +15,7 @@ import (
 	nodev1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/node/v1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	secretsv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/secrets/v1alpha1"
+	"github.com/YukinaMochizuki/hangar/internal/apimachinery/object"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/resource"
 	"github.com/YukinaMochizuki/hangar/internal/auth"
 	"github.com/YukinaMochizuki/hangar/internal/authz"
@@ -26,9 +27,14 @@ import (
 // under /run/secrets and as env vars. Its spec names them; its machine
 // carries the names and each Secret's content HMAC; its node alone gets the
 // values, through WorkloadSecretService (docs/decisions/workload-secrets.md).
+// A VM's guest reads the opaque Secrets its spec names from the metadata
+// service, which asks the same service for one at each request.
 
 // MaxContainerSecrets bounds a container's spec.secrets.
 const MaxContainerSecrets = 16
+
+// MaxVMSecrets bounds a VM's spec.secrets.
+const MaxVMSecrets = 16
 
 // defaultSecretMode is the mode of a secret's files where spec.secrets
 // gives none.
@@ -214,39 +220,51 @@ func warnContainer(ctx context.Context, s *Server, obj proto.Message) []string {
 	return out
 }
 
-// warnSecretDeleted names the containers of a deleted Secret's project
-// that still name it for their processes to read.
+// warnSecretDeleted names the containers and VMs of a deleted Secret's
+// project that still name it for their processes to read.
 func warnSecretDeleted(ctx context.Context, s *Server, obj proto.Message) []string {
 	meta := obj.(*secretsv1alpha1.Secret).GetMetadata()
-	users, err := s.secretUsers(ctx, meta.GetProject(), meta.GetName())
+	var out []string
+	users, err := s.secretUsers(ctx, registry.Container, meta.GetProject(), meta.GetName())
 	if err != nil {
 		s.log.Error("listing the containers that name a deleted secret", "project", meta.GetProject(), "secret", meta.GetName(), "error", err)
-		return nil
+	} else if len(users) > 0 {
+		out = append(out, fmt.Sprintf("containers %s still name secret %q: what runs keeps the values it holds, and their next boot waits for a secret of its name",
+			strings.Join(users, ", "), meta.GetName()))
 	}
-	if len(users) == 0 {
-		return nil
+	vms, err := s.secretUsers(ctx, registry.VirtualMachine, meta.GetProject(), meta.GetName())
+	if err != nil {
+		s.log.Error("listing the virtual machines that name a deleted secret", "project", meta.GetProject(), "secret", meta.GetName(), "error", err)
+	} else if len(vms) > 0 {
+		out = append(out, fmt.Sprintf("virtual machines %s still name secret %q: their metadata service answers it as not found from now on",
+			strings.Join(vms, ", "), meta.GetName()))
 	}
-	return []string{fmt.Sprintf("containers %s still name secret %q: what runs keeps the values it holds, and their next boot waits for a secret of its name",
-		strings.Join(users, ", "), meta.GetName())}
+	return out
 }
 
-// secretUsers are the containers of project, not being deleted, that name
-// Secret name in their secrets or env, sorted.
-func (s *Server) secretUsers(ctx context.Context, project, name string) ([]string, error) {
-	objs, _, err := s.store.List(ctx, store.ListOptions{Kind: registry.Container.Kind, Project: project})
+// secretUsers are the containers or VMs of project, as r says, not being
+// deleted, that name Secret name for their processes to read, sorted.
+func (s *Server) secretUsers(ctx context.Context, r registry.Resource, project, name string) ([]string, error) {
+	objs, _, err := s.store.List(ctx, store.ListOptions{Kind: r.Kind, Project: project})
 	if err != nil {
 		return nil, err
 	}
-	b := s.backend(registry.Container)
+	b := s.backend(r)
 	var users []string
 	for _, o := range objs {
 		obj, err := b.decode(o)
 		if err != nil {
 			return nil, err
 		}
-		c := obj.(*computev1alpha1.Container)
-		if c.GetMetadata().GetDeleteTime() == nil && slices.Contains(workloadSecretNames(c.GetSpec().GetSecrets(), c.GetSpec().GetEnv()), name) {
-			users = append(users, c.GetMetadata().GetName())
+		var names []string
+		switch w := obj.(type) {
+		case *computev1alpha1.Container:
+			names = workloadSecretNames(w.GetSpec().GetSecrets(), w.GetSpec().GetEnv())
+		case *computev1alpha1.VirtualMachine:
+			names = w.GetSpec().GetSecrets()
+		}
+		if meta := object.Meta(obj); meta.GetDeleteTime() == nil && slices.Contains(names, name) {
+			users = append(users, meta.GetName())
 		}
 	}
 	slices.Sort(users)
@@ -309,10 +327,11 @@ func containerSecretStatus(c *computev1alpha1.Container, m *computev1alpha1.Mach
 // workloadSecrets serves WorkloadSecretService to node agents.
 type workloadSecrets struct{ s *Server }
 
-// ResolveWorkloadSecrets gives the node the opaque Secrets a container
-// machine placed on it names, each with only the keys the machine reads.
-// Every refusal says the same, so a node learns nothing of machines that
-// are not its own. It logs what it gave, by HMAC, never a value.
+// ResolveWorkloadSecrets gives the node the opaque Secrets a machine placed
+// on it names: a container machine's, each with only the keys it reads; a
+// firmware machine's, whole. Every refusal says the same, so a node learns
+// nothing of machines that are not its own. It logs what it gave, by HMAC,
+// never a value.
 func (h workloadSecrets) ResolveWorkloadSecrets(ctx context.Context, req *connect.Request[nodev1.ResolveWorkloadSecretsRequest]) (*connect.Response[nodev1.ResolveWorkloadSecretsResponse], error) {
 	s := h.s
 	p, ok := auth.FromContext(ctx)
@@ -335,13 +354,23 @@ func (h workloadSecrets) ResolveWorkloadSecrets(ctx context.Context, req *connec
 		return nil, apiError(err)
 	}
 	m, _ := obj.(*computev1alpha1.Machine)
-	boot := m.GetSpec().GetContainer()
-	if m == nil || m.GetSpec().GetNode() != p.ID || boot == nil || m.GetMetadata().GetDeleteTime() != nil {
+	if m == nil || m.GetSpec().GetNode() != p.ID || m.GetMetadata().GetDeleteTime() != nil {
 		return nil, refuse()
 	}
-	keys := secretKeysNamed(boot.GetSecrets(), boot.GetEnv())
+	var names []string
+	var keys map[string][]string // nil: every Secret whole
+	if boot := m.GetSpec().GetContainer(); boot != nil {
+		names, keys = workloadSecretNames(boot.GetSecrets(), boot.GetEnv()), secretKeysNamed(boot.GetSecrets(), boot.GetEnv())
+	} else if fw := m.GetSpec().GetFirmware(); fw != nil {
+		names = fw.GetSecrets()
+	} else {
+		return nil, refuse()
+	}
+	if only := req.Msg.GetSecret(); only != "" {
+		names = slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n != only })
+	}
 	res := &nodev1.ResolveWorkloadSecretsResponse{}
-	for _, n := range workloadSecretNames(boot.GetSecrets(), boot.GetEnv()) {
+	for _, n := range names {
 		ws, err := s.workloadSecret(ctx, key.Project, n, keys[n])
 		if err != nil {
 			return nil, err

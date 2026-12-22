@@ -323,12 +323,20 @@ func (a *Agent) reconcileNetworkServices(ctx context.Context, k controller.Key) 
 }
 
 // instance is what the metadata service tells machine m's guest: with a
-// firmware machine's cloud-init data, its own instance id among it, if the
-// machine is this node's, the only node that reads it.
+// firmware machine's cloud-init data, its own instance id among it, and the
+// Secrets it names, if the machine is this node's, the only node that reads
+// them. A container's machine reads no Secret there: its own come over its
+// guest agent.
 func (a *Agent) instance(m *computev1alpha1.Machine, name string) metadata.Instance {
 	inst := metadata.Instance{UID: m.GetMetadata().GetUid(), Hostname: name}
-	ci := m.GetSpec().GetFirmware().GetCloudInit()
-	if ci == nil || m.GetSpec().GetNode() != a.cfg.Name {
+	fw := m.GetSpec().GetFirmware()
+	if fw == nil || m.GetSpec().GetNode() != a.cfg.Name {
+		return inst
+	}
+	inst.Project, inst.Machine = m.GetMetadata().GetProject(), m.GetMetadata().GetName()
+	inst.Secrets = metadata.JoinSecrets(fw.GetSecrets())
+	ci := fw.GetCloudInit()
+	if ci == nil {
 		return inst
 	}
 	if id := ci.GetInstanceId(); id != "" {

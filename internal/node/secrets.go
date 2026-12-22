@@ -304,3 +304,24 @@ func (a *Agent) secretsStatus(m *computev1alpha1.Machine, obs *observation) []*c
 	}
 	return out
 }
+
+// metadataSecret is Secret name that firmware machine of project names, as
+// the metadata service gives it to the machine's guest: asked of the
+// apiserver at each request and kept nowhere, so a new value or a deleted
+// Secret is seen at once. A refusal, such as for a machine being deleted,
+// is none to give.
+func (a *Agent) metadataSecret(ctx context.Context, project, machine, name string) (map[string][]byte, bool, error) {
+	res, err := a.workloadSecrets.ResolveWorkloadSecrets(ctx, connect.NewRequest(&nodev1.ResolveWorkloadSecretsRequest{Project: project, Machine: machine, Secret: name}))
+	if connect.CodeOf(err) == connect.CodePermissionDenied {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	for _, ws := range res.Msg.GetSecrets() {
+		if ws.GetName() == name && ws.GetMissing() == "" {
+			return ws.GetData(), true, nil
+		}
+	}
+	return nil, false, nil
+}

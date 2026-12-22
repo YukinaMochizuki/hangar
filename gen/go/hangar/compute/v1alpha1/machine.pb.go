@@ -1029,7 +1029,12 @@ type FirmwareBoot struct {
 	// across the machine's restarts and deletes with it. The node starts the
 	// machine only once it holds the key the state is encrypted with.
 	// Changing it restarts the machine.
-	Tpm           bool `protobuf:"varint,4,opt,name=tpm,proto3" json:"tpm,omitempty"`
+	Tpm bool `protobuf:"varint,4,opt,name=tpm,proto3" json:"tpm,omitempty"`
+	// The Secrets, in the machine's project, the guest may read from the
+	// metadata service, as the VirtualMachine's spec.secrets names them.
+	// Only the machine's node gets their values, one Secret per request of
+	// the guest (WorkloadSecretService). Changing them restarts nothing.
+	Secrets       []string `protobuf:"bytes,5,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1090,6 +1095,13 @@ func (x *FirmwareBoot) GetTpm() bool {
 		return x.Tpm
 	}
 	return false
+}
+
+func (x *FirmwareBoot) GetSecrets() []string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
 }
 
 // FileShareServerBoot boots the platform's NFS server of a FileShare: the
@@ -2354,13 +2366,14 @@ const file_hangar_compute_v1alpha1_machine_proto_rawDesc = "" +
 	"\x06nocopy\x18\x04 \x01(\bR\x06nocopy\x12\x18\n" +
 	"\asubpath\x18\x05 \x01(\tR\asubpath\x12\x1d\n" +
 	"\n" +
-	"file_share\x18\x06 \x01(\tR\tfileShare\"\xb9\x01\n" +
+	"file_share\x18\x06 \x01(\tR\tfileShare\"\xd3\x01\n" +
 	"\fFirmwareBoot\x12\x1b\n" +
 	"\troot_disk\x18\x01 \x01(\tR\brootDisk\x12H\n" +
 	"\n" +
 	"cloud_init\x18\x02 \x01(\v2).hangar.compute.v1alpha1.MachineCloudInitR\tcloudInit\x120\n" +
 	"\x14system_serial_number\x18\x03 \x01(\tR\x12systemSerialNumber\x12\x10\n" +
-	"\x03tpm\x18\x04 \x01(\bR\x03tpm\"H\n" +
+	"\x03tpm\x18\x04 \x01(\bR\x03tpm\x12\x18\n" +
+	"\asecrets\x18\x05 \x03(\tR\asecrets\"H\n" +
 	"\x13FileShareServerBoot\x12\x1d\n" +
 	"\n" +
 	"file_share\x18\x01 \x01(\tR\tfileShare\x12\x12\n" +

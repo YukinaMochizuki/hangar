@@ -243,6 +243,13 @@
           ],
           "type": "string"
         },
+        "secrets": {
+          "description": "The opaque Secrets of the VM's project its guest may read, at most 16, each once: from the metadata service, at http://169.254.169.254/hangar/v1/secrets/<name>/<key>, with the header Metadata-Flavor: Hangar. Naming one needs secrets.secrets.use in the project. One that does not exist is admitted, and read as not found until it does. Changing them restarts nothing. See docs/decisions/workload-secrets.md.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "sshAuthorizedKeys": {
           "description": "SSH public keys, each a line of an authorized_keys file, which the guest's cloud-init gives its default user (such as \"ubuntu\") on its first boot, through vendor-data. A user_data that sets ssh_authorized_keys itself, or turns vendor-data off, takes precedence.",
           "items": {

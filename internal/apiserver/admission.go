@@ -1185,6 +1185,9 @@ func validateMachine(ctx context.Context, s *Server, _ auth.Principal, old, obj 
 	if f := spec.GetFirmware(); f != nil && f.GetRootDisk() == "" {
 		return invalid("spec.firmware.root_disk is required")
 	}
+	if err := validateVMSecrets("spec.firmware.secrets", spec.GetFirmware().GetSecrets()); err != nil {
+		return err
+	}
 	if err := validateServerBoot(spec); err != nil {
 		return err
 	}

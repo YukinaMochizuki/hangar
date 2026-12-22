@@ -1,8 +1,9 @@
 // Package metadata is the metadata service the node serves each network at
 // 169.254.169.254, in the form cloud-init's NoCloud datasource reads
-// (docs/decisions/networking.md). It knows a machine by the address a
-// request comes from, which is sound only because each interface can send
-// from no address but its own.
+// (docs/decisions/networking.md), and the Secrets a VM names under
+// /hangar/v1/secrets (docs/decisions/workload-secrets.md). It knows a
+// machine by the address a request comes from, which is sound only because
+// each interface can send from no address but its own.
 package metadata
 
 import (
@@ -13,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -35,7 +37,34 @@ type Instance struct {
 	// UserData and VendorData are served as they are; empty is an empty
 	// answer.
 	UserData, VendorData string
+	// Project and Machine name the Machine whose guest may read Secrets,
+	// set only for a firmware machine of this node; another machine reads
+	// none.
+	Project, Machine string
+	// Secrets are the names of the Secrets the machine names, each ended
+	// by a newline, so that an Instance stays comparable.
+	Secrets string
 }
+
+// JoinSecrets is names as Instance.Secrets holds them.
+func JoinSecrets(names []string) string {
+	var b strings.Builder
+	for _, n := range names {
+		b.WriteString(n + "\n")
+	}
+	return b.String()
+}
+
+// names reports whether the machine names Secret name for its guest.
+func (i Instance) names(name string) bool {
+	return name != "" && !strings.Contains(name, "\n") && slices.Contains(strings.Split(i.Secrets, "\n"), name)
+}
+
+// SecretSource gives the data of Secret name that machine of project
+// names, ok false when there is none to give: the Secret does not exist,
+// is not opaque, or the machine is not one to give it to. Its errors hold
+// no value.
+type SecretSource func(ctx context.Context, project, machine, name string) (data map[string][]byte, ok bool, err error)
 
 // Config configures a Server; zero values take defaults.
 type Config struct {
@@ -50,8 +79,23 @@ type Config struct {
 type Server struct {
 	cfg Config
 
-	mu   sync.RWMutex
-	nets map[string]map[netip.Addr]Instance // by network uid, then address
+	mu      sync.RWMutex
+	nets    map[string]map[netip.Addr]Instance // by network uid, then address
+	secrets SecretSource
+
+	// limits are each source's secret requests, by network uid and address,
+	// at most maxLimits of them; uses counts the requests taken, which
+	// orders them by last use.
+	limitMu   sync.Mutex
+	limits    map[source]*limit
+	maxLimits int
+	uses      uint64
+}
+
+// source is where a request comes from.
+type source struct {
+	networkUID string
+	addr       netip.Addr
 }
 
 // New returns a server knowing no network.
@@ -65,7 +109,15 @@ func New(cfg Config) *Server {
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
 	}
-	return &Server{cfg: cfg, nets: map[string]map[netip.Addr]Instance{}}
+	return &Server{cfg: cfg, nets: map[string]map[netip.Addr]Instance{}, limits: map[source]*limit{}, maxLimits: maxLimits}
+}
+
+// SetSecrets has the server read Secrets from src; until it is called, or
+// with nil, every Secret is not found.
+func (s *Server) SetSecrets(src SecretSource) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.secrets = src
 }
 
 // Set replaces a network's machines, by their addresses on it.
@@ -75,11 +127,18 @@ func (s *Server) Set(networkUID string, byAddr map[netip.Addr]Instance) {
 	s.nets[networkUID] = byAddr
 }
 
-// Forget drops a network's machines.
+// Forget drops a network's machines, and its sources' limits.
 func (s *Server) Forget(networkUID string) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	delete(s.nets, networkUID)
+	s.mu.Unlock()
+	s.limitMu.Lock()
+	defer s.limitMu.Unlock()
+	for src := range s.limits {
+		if src.networkUID == networkUID {
+			delete(s.limits, src)
+		}
+	}
 }
 
 // Serve answers a network's requests on l until ctx is done or l is closed,
@@ -116,6 +175,10 @@ func (s *Server) Serve(ctx context.Context, networkUID string, l net.Listener) e
 // Handler answers a network's requests, each for the machine it comes from.
 func (s *Server) Handler(networkUID string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, hangarPrefix) {
+			s.serveHangar(w, r, networkUID)
+			return
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -142,6 +205,12 @@ func (s *Server) Handler(networkUID string) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write([]byte(body))
 	})
+}
+
+func (s *Server) secretSource() SecretSource {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.secrets
 }
 
 func (s *Server) instance(networkUID, remote string) (Instance, bool) {

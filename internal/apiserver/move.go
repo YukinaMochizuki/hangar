@@ -2064,30 +2064,31 @@ func (mv *move) writeEndpoint(ctx context.Context, ep *networkv1alpha1.PublicEnd
 	return moved, nil
 }
 
-// copySecrets makes in the target each Secret a moved container names that
-// the target does not have, a copy of the source's with a uid of its own,
-// its data sealed for its new key; uses one the target has of the same
+// copySecrets makes in the target each Secret a moved container or VM names
+// that the target does not have, a copy of the source's with a uid of its
+// own, its data sealed for its new key; uses one the target has of the same
 // type and data; and refuses one it has otherwise. The source's are never
 // changed. The caller needs get on Secrets in the source and apply on them
-// in the target for each name, and use in the target for each a container's
-// processes read, as applying the container there would, checked before
+// in the target for each name, and use in the target for each a workload's
+// processes read, as applying the workload there would, checked before
 // any of them is read: what a preview says of one tells whether it exists,
 // and whether its data equals the target's.
 func (mv *move) copySecrets(ctx context.Context) error {
 	s := mv.s
 	var names []string
-	users := map[string][]string{} // containers by secret
-	used := map[string]bool{}      // read by a container's processes
+	users := map[string][]*movedMachine{} // containers and VMs by secret
+	used := map[string]bool{}             // read by a workload's processes
 	for _, o := range mv.owners {
-		c := o.container()
-		if c == nil {
-			continue
+		var named, read []string
+		if c := o.container(); c != nil {
+			named = slices.Clone(c.GetSpec().GetImagePullSecrets())
+			if ts := c.GetSpec().GetTailscale().GetAuthSecret(); ts != "" {
+				named = append(named, ts)
+			}
+			read = workloadSecretNames(c.GetSpec().GetSecrets(), c.GetSpec().GetEnv())
+		} else {
+			read = o.vm().GetSpec().GetSecrets()
 		}
-		named := slices.Clone(c.GetSpec().GetImagePullSecrets())
-		if ts := c.GetSpec().GetTailscale().GetAuthSecret(); ts != "" {
-			named = append(named, ts)
-		}
-		read := workloadSecretNames(c.GetSpec().GetSecrets(), c.GetSpec().GetEnv())
 		for _, n := range read {
 			used[n] = true
 		}
@@ -2096,8 +2097,8 @@ func (mv *move) copySecrets(ctx context.Context) error {
 			if _, seen := users[n]; !seen {
 				names = append(names, n)
 			}
-			if !slices.Contains(users[n], o.name()) {
-				users[n] = append(users[n], o.name())
+			if !slices.Contains(users[n], o) {
+				users[n] = append(users[n], o)
 			}
 		}
 	}
@@ -2110,16 +2111,19 @@ func (mv *move) copySecrets(ctx context.Context) error {
 			return err
 		}
 		if used[n] && !s.authz.Allowed(mv.p, authz.SecretUse, authz.Target{Project: mv.to()}) {
-			return denied("%s may not have %s read secret %q in project %q: that needs %s there", mv.p, strings.Join(users[n], ", "), n, mv.to(), authz.SecretUse)
+			by, _ := secretUsersWords(users[n])
+			return denied("%s may not have %s read secret %q in project %q: that needs %s there", mv.p, by, n, mv.to(), authz.SecretUse)
 		}
 	}
 	for _, n := range names {
-		by, naming, using := "container "+users[n][0], "names", "uses"
-		if len(users[n]) > 1 {
-			by, naming, using = "containers "+strings.Join(users[n], ", "), "name", "use"
+		by, plural := secretUsersWords(users[n])
+		naming, using := "names", "uses"
+		if plural {
+			naming, using = "name", "use"
 		}
-		// Under the first container that names it.
-		mv.own(registry.Secret.Kind, n, &tenancyv1alpha1.MoveObject{Kind: registry.Container.Kind, Name: users[n][0]})
+		// Under the first workload that names it.
+		first := users[n][0]
+		mv.own(registry.Secret.Kind, n, &tenancyv1alpha1.MoveObject{Kind: first.r.Kind, Name: first.name()})
 		secret := func(typ tenancyv1alpha1.MoveChangeType, note string) {
 			mv.change(typ, registry.Secret.Kind, n, "secret "+n, "", "", note)
 		}
@@ -2171,6 +2175,29 @@ func (mv *move) copySecrets(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// secretUsersWords names the workloads that name a Secret, as a move's
+// notes say them, such as "containers api, web and virtual machine db",
+// and whether they are several.
+func secretUsersWords(users []*movedMachine) (string, bool) {
+	var parts []string
+	for _, kind := range []string{registry.Container.Kind, registry.VirtualMachine.Kind} {
+		var names []string
+		for _, o := range users {
+			if o.r.Kind == kind {
+				names = append(names, o.name())
+			}
+		}
+		switch len(names) {
+		case 0:
+		case 1:
+			parts = append(parts, kindWords(kind)+" "+names[0])
+		default:
+			parts = append(parts, kindWords(kind)+"s "+strings.Join(names, ", "))
+		}
+	}
+	return strings.Join(parts, " and "), len(users) > 1
 }
 
 // liveSecret is the Secret name of project, nil if there is none or it is
