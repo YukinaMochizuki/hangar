@@ -143,6 +143,13 @@ func host(h *fake.Host) drivertest.Host {
 			Wait:    func(marker string) []string { return []string{"wait", marker} },
 			Running: func(marker string) []string { return []string{"running", marker} },
 		},
+		Secrets: &drivertest.SecretPrograms{
+			Read:    func(path string) []string { return []string{"readfile", path} },
+			Stat:    func(path string) []string { return []string{"statfile", path} },
+			Write:   func(path string) []string { return []string{"writefile", path} },
+			MainEnv: func(name string) []string { return []string{"mainenv", name} },
+			Env:     func(name string) []string { return []string{"show", name} },
+		},
 	}
 }
 

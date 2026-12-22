@@ -89,6 +89,12 @@ type Host struct {
 	BootDisk func(t *testing.T, machineUID string) (export driver.ShareExport, mode os.FileMode, gid int)
 	// Exec are the programs the guests can exec.
 	Exec *ExecPrograms
+	// Secrets are the programs that read what a guest holds of its
+	// secrets; the secrets part runs only with them.
+	Secrets *SecretPrograms
+	// BootDiskBytes reads the machine's VM's boot disk as the host holds
+	// it, which the secrets part looks for values in, if set.
+	BootDiskBytes func(t *testing.T, machineUID string) []byte
 	// Firmware says the hypervisor boots firmware VMs (VMSpec.Firmware).
 	Firmware bool
 	// HasTPMState reports whether the hypervisor keeps a TPM state for the
@@ -209,6 +215,7 @@ func Run(t *testing.T, fresh func(t *testing.T) Host) {
 	part("boot exports", bootExports, func(h Host) bool { return vms(h) && h.BootDisk != nil })
 	part("tailnet disk", tailnetDisk, func(h Host) bool { return vms(h) && h.TailscaleDisk })
 	part("tailnets", tailnets, func(h Host) bool { return vms(h) && h.TailscaleDisk && h.Tailnet != nil })
+	part("secrets", secrets, func(h Host) bool { return vms(h) && h.Secrets != nil })
 	part("guest IPv6", guestIPv6, func(h Host) bool {
 		return vms(h) && h.IPv6Prefix.IsValid() && h.GuestIPv6 != nil && h.Exit != nil
 	})

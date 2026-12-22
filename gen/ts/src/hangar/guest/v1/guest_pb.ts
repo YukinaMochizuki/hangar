@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/guest/v1/guest.proto.
  */
 export const file_hangar_guest_v1_guest: GenFile = /*@__PURE__*/
-  fileDesc("ChtoYW5nYXIvZ3Vlc3QvdjEvZ3Vlc3QucHJvdG8SD2hhbmdhci5ndWVzdC52MSK0AwoKQm9vdENvbmZpZxIpCgdwcm9jZXNzGAEgASgLMhguaGFuZ2FyLmd1ZXN0LnYxLlByb2Nlc3MSLgoKaW50ZXJmYWNlcxgCIAMoCzIaLmhhbmdhci5ndWVzdC52MS5JbnRlcmZhY2USEAoIaG9zdG5hbWUYAyABKAkSEwoLbmFtZXNlcnZlcnMYBCADKAkSDgoGc2VhcmNoGAUgAygJEigKB3ZvbHVtZXMYBiADKAsyFy5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lEhMKC21hY2hpbmVfdWlkGAcgASgJEjsKEWZpbGVfc2hhcmVfc2VydmVyGAggASgLMiAuaGFuZ2FyLmd1ZXN0LnYxLkZpbGVTaGFyZVNlcnZlchI4Cg9pbWFnZV9jb252ZXJ0ZXIYCSABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuSW1hZ2VDb252ZXJ0ZXISLQoJdGFpbHNjYWxlGAogASgLMhouaGFuZ2FyLmd1ZXN0LnYxLlRhaWxzY2FsZRIWCg50YWlsc2NhbGVfZGlzaxgLIAEoCRIXCg9ib290X21lbW9yeV9taWIYDCABKAQiNAoJVGFpbHNjYWxlEhAKCGhvc3RuYW1lGAEgASgJEhUKDWFjY2VwdF9yb3V0ZXMYAiABKAginwEKBlZvbHVtZRIOCgZkZXZpY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJEhEKCXJlYWRfb25seRgDIAEoCBIOCgZub2NvcHkYBCABKAgSDwoHc3VicGF0aBgFIAEoCRIMCgRuYW1lGAYgASgJEjMKCmZpbGVfc2hhcmUYByABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuRmlsZVNoYXJlTW91bnQiRwoHUHJvY2VzcxIMCgRhcmdzGAEgAygJEgsKA2VudhgCIAMoCRITCgt3b3JraW5nX2RpchgDIAEoCRIMCgR1c2VyGAQgASgJIl4KCUludGVyZmFjZRILCgNtYWMYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIPCgdnYXRld2F5GAMgASgJEgwKBGlwdjYYBCABKAkSFAoMaXB2Nl9nYXRld2F5GAUgASgJIhQKEk1lbW9yeVVzYWdlUmVxdWVzdCI3ChNNZW1vcnlVc2FnZVJlc3BvbnNlEg0KBXRvdGFsGAEgASgEEhEKCWF2YWlsYWJsZRgCIAEoBCIWChRUYWlsbmV0U3RhdHVzUmVxdWVzdCJpChVUYWlsbmV0U3RhdHVzUmVzcG9uc2USLAoFc3RhdGUYASABKA4yHS5oYW5nYXIuZ3Vlc3QudjEuVGFpbG5ldFN0YXRlEg8KB21lc3NhZ2UYAiABKAkSEQoJd2FudHNfa2V5GAMgASgIIkIKEVNldFRhaWxuZXRSZXF1ZXN0Ei0KCXRhaWxzY2FsZRgBIAEoCzIaLmhhbmdhci5ndWVzdC52MS5UYWlsc2NhbGUiFAoSU2V0VGFpbG5ldFJlc3BvbnNlIiYKEkpvaW5UYWlsbmV0UmVxdWVzdBIQCghhdXRoX2tleRgBIAEoCSIVChNKb2luVGFpbG5ldFJlc3BvbnNlIiQKElZvbHVtZVVzYWdlUmVxdWVzdBIOCgZkZXZpY2UYASABKAkiVAoTVm9sdW1lVXNhZ2VSZXNwb25zZRIMCgRzaXplGAEgASgEEgwKBHVzZWQYAiABKAQSDQoFZmlsZXMYAyABKAQSEgoKZmlsZXNfdXNlZBgEIAEoBCIjChFHcm93Vm9sdW1lUmVxdWVzdBIOCgZkZXZpY2UYASABKAkiIgoSR3Jvd1ZvbHVtZVJlc3BvbnNlEgwKBHNpemUYASABKAQiEgoQUm9vdFVzYWdlUmVxdWVzdCJSChFSb290VXNhZ2VSZXNwb25zZRIMCgRzaXplGAEgASgEEgwKBHVzZWQYAiABKAQSDQoFZmlsZXMYAyABKAQSEgoKZmlsZXNfdXNlZBgEIAEoBCIRCg9Hcm93Um9vdFJlcXVlc3QiIAoQR3Jvd1Jvb3RSZXNwb25zZRIMCgRzaXplGAEgASgEIkAKDlNldElQdjZSZXF1ZXN0Ei4KCmludGVyZmFjZXMYASADKAsyGi5oYW5nYXIuZ3Vlc3QudjEuSW50ZXJmYWNlIhEKD1NldElQdjZSZXNwb25zZSI3CgtTdG9wUmVxdWVzdBIoCgVncmFjZRgBIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiIOCgxTdG9wUmVzcG9uc2UiDQoLUGluZ1JlcXVlc3QiSgoMUGluZ1Jlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkSKQoGdXB0aW1lGAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIssBCgtFeGVjUmVxdWVzdBIrCgVzdGFydBgBIAEoCzIaLmhhbmdhci5ndWVzdC52MS5FeGVjU3RhcnRIABIPCgVzdGRpbhgCIAEoDEgAEjIKC3N0ZGluX2Nsb3NlGAMgASgLMhsuaGFuZ2FyLmd1ZXN0LnYxLlN0ZGluQ2xvc2VIABItCgZyZXNpemUYBCABKAsyGy5oYW5nYXIuZ3Vlc3QudjEuV2luZG93U2l6ZUgAEhAKBnNpZ25hbBgFIAEoBUgAQgkKB21lc3NhZ2UibgoJRXhlY1N0YXJ0EikKB3Byb2Nlc3MYASABKAsyGC5oYW5nYXIuZ3Vlc3QudjEuUHJvY2VzcxILCgN0dHkYAiABKAgSKQoEc2l6ZRgDIAEoCzIbLmhhbmdhci5ndWVzdC52MS5XaW5kb3dTaXplIgwKClN0ZGluQ2xvc2UiKAoKV2luZG93U2l6ZRIMCgRyb3dzGAEgASgNEgwKBGNvbHMYAiABKA0iaAoMRXhlY1Jlc3BvbnNlEhAKBnN0ZG91dBgBIAEoDEgAEhAKBnN0ZGVychgCIAEoDEgAEikKBGV4aXQYAyABKAsyGS5oYW5nYXIuZ3Vlc3QudjEuRXhlY0V4aXRIAEIJCgdtZXNzYWdlIigKCEV4ZWNFeGl0EgwKBGNvZGUYASABKAUSDgoGc2lnbmFsGAIgASgFKtEBCgxUYWlsbmV0U3RhdGUSHQoZVEFJTE5FVF9TVEFURV9VTlNQRUNJRklFRBAAEhoKFlRBSUxORVRfU1RBVEVfU1RBUlRJTkcQARIbChdUQUlMTkVUX1NUQVRFX05FRURTX0tFWRACEhgKFFRBSUxORVRfU1RBVEVfSk9JTkVEEAMSHgoaVEFJTE5FVF9TVEFURV9LRVlfUkVKRUNURUQQBBIYChRUQUlMTkVUX1NUQVRFX0ZBSUxFRBAFEhUKEVRBSUxORVRfU1RBVEVfT0ZGEAYy9QcKEUd1ZXN0QWdlbnRTZXJ2aWNlEkMKBFBpbmcSHC5oYW5nYXIuZ3Vlc3QudjEuUGluZ1JlcXVlc3QaHS5oYW5nYXIuZ3Vlc3QudjEuUGluZ1Jlc3BvbnNlEkcKBEV4ZWMSHC5oYW5nYXIuZ3Vlc3QudjEuRXhlY1JlcXVlc3QaHS5oYW5nYXIuZ3Vlc3QudjEuRXhlY1Jlc3BvbnNlKAEwARJDCgRTdG9wEhwuaGFuZ2FyLmd1ZXN0LnYxLlN0b3BSZXF1ZXN0Gh0uaGFuZ2FyLmd1ZXN0LnYxLlN0b3BSZXNwb25zZRJMCgdTZXRJUHY2Eh8uaGFuZ2FyLmd1ZXN0LnYxLlNldElQdjZSZXF1ZXN0GiAuaGFuZ2FyLmd1ZXN0LnYxLlNldElQdjZSZXNwb25zZRJSCglSb290VXNhZ2USIS5oYW5nYXIuZ3Vlc3QudjEuUm9vdFVzYWdlUmVxdWVzdBoiLmhhbmdhci5ndWVzdC52MS5Sb290VXNhZ2VSZXNwb25zZRJPCghHcm93Um9vdBIgLmhhbmdhci5ndWVzdC52MS5Hcm93Um9vdFJlcXVlc3QaIS5oYW5nYXIuZ3Vlc3QudjEuR3Jvd1Jvb3RSZXNwb25zZRJYCgtWb2x1bWVVc2FnZRIjLmhhbmdhci5ndWVzdC52MS5Wb2x1bWVVc2FnZVJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lVXNhZ2VSZXNwb25zZRJVCgpHcm93Vm9sdW1lEiIuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dWb2x1bWVSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dWb2x1bWVSZXNwb25zZRJVCgpTZXRUYWlsbmV0EiIuaGFuZ2FyLmd1ZXN0LnYxLlNldFRhaWxuZXRSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLlNldFRhaWxuZXRSZXNwb25zZRJeCg1UYWlsbmV0U3RhdHVzEiUuaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0dXNSZXF1ZXN0GiYuaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0dXNSZXNwb25zZRJYCgtKb2luVGFpbG5ldBIjLmhhbmdhci5ndWVzdC52MS5Kb2luVGFpbG5ldFJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuSm9pblRhaWxuZXRSZXNwb25zZRJYCgtNZW1vcnlVc2FnZRIjLmhhbmdhci5ndWVzdC52MS5NZW1vcnlVc2FnZVJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuTWVtb3J5VXNhZ2VSZXNwb25zZULBAQoTY29tLmhhbmdhci5ndWVzdC52MUIKR3Vlc3RQcm90b1ABWkBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci9ndWVzdC92MTtndWVzdHYxogIDSEdYqgIPSGFuZ2FyLkd1ZXN0LlYxygIPSGFuZ2FyXEd1ZXN0XFYx4gIbSGFuZ2FyXEd1ZXN0XFYxXEdQQk1ldGFkYXRh6gIRSGFuZ2FyOjpHdWVzdDo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_hangar_guest_v1_converter, file_hangar_guest_v1_file_share]);
+  fileDesc("ChtoYW5nYXIvZ3Vlc3QvdjEvZ3Vlc3QucHJvdG8SD2hhbmdhci5ndWVzdC52MSKSBAoKQm9vdENvbmZpZxIpCgdwcm9jZXNzGAEgASgLMhguaGFuZ2FyLmd1ZXN0LnYxLlByb2Nlc3MSLgoKaW50ZXJmYWNlcxgCIAMoCzIaLmhhbmdhci5ndWVzdC52MS5JbnRlcmZhY2USEAoIaG9zdG5hbWUYAyABKAkSEwoLbmFtZXNlcnZlcnMYBCADKAkSDgoGc2VhcmNoGAUgAygJEigKB3ZvbHVtZXMYBiADKAsyFy5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lEhMKC21hY2hpbmVfdWlkGAcgASgJEjsKEWZpbGVfc2hhcmVfc2VydmVyGAggASgLMiAuaGFuZ2FyLmd1ZXN0LnYxLkZpbGVTaGFyZVNlcnZlchI4Cg9pbWFnZV9jb252ZXJ0ZXIYCSABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuSW1hZ2VDb252ZXJ0ZXISLQoJdGFpbHNjYWxlGAogASgLMhouaGFuZ2FyLmd1ZXN0LnYxLlRhaWxzY2FsZRIWCg50YWlsc2NhbGVfZGlzaxgLIAEoCRIXCg9ib290X21lbW9yeV9taWIYDCABKAQSLAoHc2VjcmV0cxgNIAMoCzIbLmhhbmdhci5ndWVzdC52MS5TZWNyZXRGaWxlEi4KCnNlY3JldF9lbnYYDiADKAsyGi5oYW5nYXIuZ3Vlc3QudjEuU2VjcmV0RW52ImEKClNlY3JldEZpbGUSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRILCgNrZXkYAyABKAkSCwoDdWlkGAQgASgNEgsKA2dpZBgFIAEoDRIMCgRtb2RlGAYgASgNIjYKCVNlY3JldEVudhIMCgRuYW1lGAEgASgJEg4KBnNlY3JldBgCIAEoCRILCgNrZXkYAyABKAkiNAoJVGFpbHNjYWxlEhAKCGhvc3RuYW1lGAEgASgJEhUKDWFjY2VwdF9yb3V0ZXMYAiABKAginwEKBlZvbHVtZRIOCgZkZXZpY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJEhEKCXJlYWRfb25seRgDIAEoCBIOCgZub2NvcHkYBCABKAgSDwoHc3VicGF0aBgFIAEoCRIMCgRuYW1lGAYgASgJEjMKCmZpbGVfc2hhcmUYByABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuRmlsZVNoYXJlTW91bnQiRwoHUHJvY2VzcxIMCgRhcmdzGAEgAygJEgsKA2VudhgCIAMoCRITCgt3b3JraW5nX2RpchgDIAEoCRIMCgR1c2VyGAQgASgJIl4KCUludGVyZmFjZRILCgNtYWMYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIPCgdnYXRld2F5GAMgASgJEgwKBGlwdjYYBCABKAkSFAoMaXB2Nl9nYXRld2F5GAUgASgJIk8KEVNldFNlY3JldHNSZXF1ZXN0EiwKB3NlY3JldHMYASADKAsyGy5oYW5nYXIuZ3Vlc3QudjEuU2VjcmV0RGF0YRIMCgRtb3JlGAIgASgIIpIBCgpTZWNyZXREYXRhEgwKBG5hbWUYASABKAkSMwoEZGF0YRgCIAMoCzIlLmhhbmdhci5ndWVzdC52MS5TZWNyZXREYXRhLkRhdGFFbnRyeRIUCgxjb250ZW50X2htYWMYAyABKAkaKwoJRGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoDDoCOAEiTAoSU2V0U2VjcmV0c1Jlc3BvbnNlEjYKBnN0YXR1cxgBIAEoCzImLmhhbmdhci5ndWVzdC52MS5TZWNyZXRzU3RhdHVzUmVzcG9uc2UiFgoUU2VjcmV0c1N0YXR1c1JlcXVlc3QiVwoVU2VjcmV0c1N0YXR1c1Jlc3BvbnNlEhAKCHJlbGVhc2VkGAEgASgIEiwKB3NlY3JldHMYAiADKAsyGy5oYW5nYXIuZ3Vlc3QudjEuSGVsZFNlY3JldCJCCgpIZWxkU2VjcmV0EgwKBG5hbWUYASABKAkSFAoMY29udGVudF9obWFjGAIgASgJEhAKCGVudl9obWFjGAMgASgJIhQKEk1lbW9yeVVzYWdlUmVxdWVzdCI3ChNNZW1vcnlVc2FnZVJlc3BvbnNlEg0KBXRvdGFsGAEgASgEEhEKCWF2YWlsYWJsZRgCIAEoBCIWChRUYWlsbmV0U3RhdHVzUmVxdWVzdCJpChVUYWlsbmV0U3RhdHVzUmVzcG9uc2USLAoFc3RhdGUYASABKA4yHS5oYW5nYXIuZ3Vlc3QudjEuVGFpbG5ldFN0YXRlEg8KB21lc3NhZ2UYAiABKAkSEQoJd2FudHNfa2V5GAMgASgIIkIKEVNldFRhaWxuZXRSZXF1ZXN0Ei0KCXRhaWxzY2FsZRgBIAEoCzIaLmhhbmdhci5ndWVzdC52MS5UYWlsc2NhbGUiFAoSU2V0VGFpbG5ldFJlc3BvbnNlIiYKEkpvaW5UYWlsbmV0UmVxdWVzdBIQCghhdXRoX2tleRgBIAEoCSIVChNKb2luVGFpbG5ldFJlc3BvbnNlIiQKElZvbHVtZVVzYWdlUmVxdWVzdBIOCgZkZXZpY2UYASABKAkiVAoTVm9sdW1lVXNhZ2VSZXNwb25zZRIMCgRzaXplGAEgASgEEgwKBHVzZWQYAiABKAQSDQoFZmlsZXMYAyABKAQSEgoKZmlsZXNfdXNlZBgEIAEoBCIjChFHcm93Vm9sdW1lUmVxdWVzdBIOCgZkZXZpY2UYASABKAkiIgoSR3Jvd1ZvbHVtZVJlc3BvbnNlEgwKBHNpemUYASABKAQiEgoQUm9vdFVzYWdlUmVxdWVzdCJSChFSb290VXNhZ2VSZXNwb25zZRIMCgRzaXplGAEgASgEEgwKBHVzZWQYAiABKAQSDQoFZmlsZXMYAyABKAQSEgoKZmlsZXNfdXNlZBgEIAEoBCIRCg9Hcm93Um9vdFJlcXVlc3QiIAoQR3Jvd1Jvb3RSZXNwb25zZRIMCgRzaXplGAEgASgEIkAKDlNldElQdjZSZXF1ZXN0Ei4KCmludGVyZmFjZXMYASADKAsyGi5oYW5nYXIuZ3Vlc3QudjEuSW50ZXJmYWNlIhEKD1NldElQdjZSZXNwb25zZSI3CgtTdG9wUmVxdWVzdBIoCgVncmFjZRgBIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiIOCgxTdG9wUmVzcG9uc2UiDQoLUGluZ1JlcXVlc3QiSgoMUGluZ1Jlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkSKQoGdXB0aW1lGAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIssBCgtFeGVjUmVxdWVzdBIrCgVzdGFydBgBIAEoCzIaLmhhbmdhci5ndWVzdC52MS5FeGVjU3RhcnRIABIPCgVzdGRpbhgCIAEoDEgAEjIKC3N0ZGluX2Nsb3NlGAMgASgLMhsuaGFuZ2FyLmd1ZXN0LnYxLlN0ZGluQ2xvc2VIABItCgZyZXNpemUYBCABKAsyGy5oYW5nYXIuZ3Vlc3QudjEuV2luZG93U2l6ZUgAEhAKBnNpZ25hbBgFIAEoBUgAQgkKB21lc3NhZ2UibgoJRXhlY1N0YXJ0EikKB3Byb2Nlc3MYASABKAsyGC5oYW5nYXIuZ3Vlc3QudjEuUHJvY2VzcxILCgN0dHkYAiABKAgSKQoEc2l6ZRgDIAEoCzIbLmhhbmdhci5ndWVzdC52MS5XaW5kb3dTaXplIgwKClN0ZGluQ2xvc2UiKAoKV2luZG93U2l6ZRIMCgRyb3dzGAEgASgNEgwKBGNvbHMYAiABKA0iaAoMRXhlY1Jlc3BvbnNlEhAKBnN0ZG91dBgBIAEoDEgAEhAKBnN0ZGVychgCIAEoDEgAEikKBGV4aXQYAyABKAsyGS5oYW5nYXIuZ3Vlc3QudjEuRXhlY0V4aXRIAEIJCgdtZXNzYWdlIigKCEV4ZWNFeGl0EgwKBGNvZGUYASABKAUSDgoGc2lnbmFsGAIgASgFKtEBCgxUYWlsbmV0U3RhdGUSHQoZVEFJTE5FVF9TVEFURV9VTlNQRUNJRklFRBAAEhoKFlRBSUxORVRfU1RBVEVfU1RBUlRJTkcQARIbChdUQUlMTkVUX1NUQVRFX05FRURTX0tFWRACEhgKFFRBSUxORVRfU1RBVEVfSk9JTkVEEAMSHgoaVEFJTE5FVF9TVEFURV9LRVlfUkVKRUNURUQQBBIYChRUQUlMTkVUX1NUQVRFX0ZBSUxFRBAFEhUKEVRBSUxORVRfU1RBVEVfT0ZGEAYyrAkKEUd1ZXN0QWdlbnRTZXJ2aWNlEkMKBFBpbmcSHC5oYW5nYXIuZ3Vlc3QudjEuUGluZ1JlcXVlc3QaHS5oYW5nYXIuZ3Vlc3QudjEuUGluZ1Jlc3BvbnNlEkcKBEV4ZWMSHC5oYW5nYXIuZ3Vlc3QudjEuRXhlY1JlcXVlc3QaHS5oYW5nYXIuZ3Vlc3QudjEuRXhlY1Jlc3BvbnNlKAEwARJDCgRTdG9wEhwuaGFuZ2FyLmd1ZXN0LnYxLlN0b3BSZXF1ZXN0Gh0uaGFuZ2FyLmd1ZXN0LnYxLlN0b3BSZXNwb25zZRJMCgdTZXRJUHY2Eh8uaGFuZ2FyLmd1ZXN0LnYxLlNldElQdjZSZXF1ZXN0GiAuaGFuZ2FyLmd1ZXN0LnYxLlNldElQdjZSZXNwb25zZRJSCglSb290VXNhZ2USIS5oYW5nYXIuZ3Vlc3QudjEuUm9vdFVzYWdlUmVxdWVzdBoiLmhhbmdhci5ndWVzdC52MS5Sb290VXNhZ2VSZXNwb25zZRJPCghHcm93Um9vdBIgLmhhbmdhci5ndWVzdC52MS5Hcm93Um9vdFJlcXVlc3QaIS5oYW5nYXIuZ3Vlc3QudjEuR3Jvd1Jvb3RSZXNwb25zZRJYCgtWb2x1bWVVc2FnZRIjLmhhbmdhci5ndWVzdC52MS5Wb2x1bWVVc2FnZVJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lVXNhZ2VSZXNwb25zZRJVCgpHcm93Vm9sdW1lEiIuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dWb2x1bWVSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dWb2x1bWVSZXNwb25zZRJVCgpTZXRUYWlsbmV0EiIuaGFuZ2FyLmd1ZXN0LnYxLlNldFRhaWxuZXRSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLlNldFRhaWxuZXRSZXNwb25zZRJeCg1UYWlsbmV0U3RhdHVzEiUuaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0dXNSZXF1ZXN0GiYuaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0dXNSZXNwb25zZRJYCgtKb2luVGFpbG5ldBIjLmhhbmdhci5ndWVzdC52MS5Kb2luVGFpbG5ldFJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuSm9pblRhaWxuZXRSZXNwb25zZRJYCgtNZW1vcnlVc2FnZRIjLmhhbmdhci5ndWVzdC52MS5NZW1vcnlVc2FnZVJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuTWVtb3J5VXNhZ2VSZXNwb25zZRJVCgpTZXRTZWNyZXRzEiIuaGFuZ2FyLmd1ZXN0LnYxLlNldFNlY3JldHNSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLlNldFNlY3JldHNSZXNwb25zZRJeCg1TZWNyZXRzU3RhdHVzEiUuaGFuZ2FyLmd1ZXN0LnYxLlNlY3JldHNTdGF0dXNSZXF1ZXN0GiYuaGFuZ2FyLmd1ZXN0LnYxLlNlY3JldHNTdGF0dXNSZXNwb25zZULBAQoTY29tLmhhbmdhci5ndWVzdC52MUIKR3Vlc3RQcm90b1ABWkBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci9ndWVzdC92MTtndWVzdHYxogIDSEdYqgIPSGFuZ2FyLkd1ZXN0LlYxygIPSGFuZ2FyXEd1ZXN0XFYx4gIbSGFuZ2FyXEd1ZXN0XFYxXEdQQk1ldGFkYXRh6gIRSGFuZ2FyOjpHdWVzdDo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_hangar_guest_v1_converter, file_hangar_guest_v1_file_share]);
 
 /**
  * BootConfig is all a guest needs from the node to boot, and to boot again:
@@ -129,6 +129,26 @@ export type BootConfig = Message<"hangar.guest.v1.BootConfig"> & {
    * @generated from field: uint64 boot_memory_mib = 12;
    */
   bootMemoryMib: bigint;
+
+  /**
+   * The Secrets the container reads as files under /run/secrets. Never a
+   * value: hangar-init holds the process until SetSecrets has given every
+   * Secret these and secret_env name, with every key they read. A boot
+   * disk with either is written with a magic an older hangar-init does not
+   * know, so it refuses the disk rather than run the process without them
+   * (internal/guest/bootdisk). See docs/decisions/workload-secrets.md.
+   *
+   * @generated from field: repeated hangar.guest.v1.SecretFile secrets = 13;
+   */
+  secrets: SecretFile[];
+
+  /**
+   * The env vars of the process that take their value from a Secret, set
+   * over process.env's, which holds none of them.
+   *
+   * @generated from field: repeated hangar.guest.v1.SecretEnv secret_env = 14;
+   */
+  secretEnv: SecretEnv[];
 };
 
 /**
@@ -137,6 +157,92 @@ export type BootConfig = Message<"hangar.guest.v1.BootConfig"> & {
  */
 export const BootConfigSchema: GenMessage<BootConfig> = /*@__PURE__*/
   messageDesc(file_hangar_guest_v1_guest, 0);
+
+/**
+ * SecretFile is a Secret the container reads at /run/secrets/<target>.
+ *
+ * @generated from message hangar.guest.v1.SecretFile
+ */
+export type SecretFile = Message<"hangar.guest.v1.SecretFile"> & {
+  /**
+   * Names the Secret, as SetSecrets does.
+   *
+   * @generated from field: string source = 1;
+   */
+  source: string;
+
+  /**
+   * A single path segment.
+   *
+   * @generated from field: string target = 2;
+   */
+  target: string;
+
+  /**
+   * Set, the target is a file holding this key's value; empty, a directory
+   * holding a file per key.
+   *
+   * @generated from field: string key = 3;
+   */
+  key: string;
+
+  /**
+   * Own the files and the directory.
+   *
+   * @generated from field: uint32 uid = 4;
+   */
+  uid: number;
+
+  /**
+   * @generated from field: uint32 gid = 5;
+   */
+  gid: number;
+
+  /**
+   * The files' permission bits; a directory is 0500.
+   *
+   * @generated from field: uint32 mode = 6;
+   */
+  mode: number;
+};
+
+/**
+ * Describes the message hangar.guest.v1.SecretFile.
+ * Use `create(SecretFileSchema)` to create a new message.
+ */
+export const SecretFileSchema: GenMessage<SecretFile> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 1);
+
+/**
+ * SecretEnv is an env var whose value is a key of a Secret.
+ *
+ * @generated from message hangar.guest.v1.SecretEnv
+ */
+export type SecretEnv = Message<"hangar.guest.v1.SecretEnv"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Names the Secret, as SetSecrets does.
+   *
+   * @generated from field: string secret = 2;
+   */
+  secret: string;
+
+  /**
+   * @generated from field: string key = 3;
+   */
+  key: string;
+};
+
+/**
+ * Describes the message hangar.guest.v1.SecretEnv.
+ * Use `create(SecretEnvSchema)` to create a new message.
+ */
+export const SecretEnvSchema: GenMessage<SecretEnv> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 2);
 
 /**
  * Tailscale is how a container joins a tailnet. The auth key is not here:
@@ -166,7 +272,7 @@ export type Tailscale = Message<"hangar.guest.v1.Tailscale"> & {
  * Use `create(TailscaleSchema)` to create a new message.
  */
 export const TailscaleSchema: GenMessage<Tailscale> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 1);
+  messageDesc(file_hangar_guest_v1_guest, 3);
 
 /**
  * Volume is a disk the guest mounts, formatted when blank and filled from
@@ -229,7 +335,7 @@ export type Volume = Message<"hangar.guest.v1.Volume"> & {
  * Use `create(VolumeSchema)` to create a new message.
  */
 export const VolumeSchema: GenMessage<Volume> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 2);
+  messageDesc(file_hangar_guest_v1_guest, 4);
 
 /**
  * Process is a process to run in the guest.
@@ -272,7 +378,7 @@ export type Process = Message<"hangar.guest.v1.Process"> & {
  * Use `create(ProcessSchema)` to create a new message.
  */
 export const ProcessSchema: GenMessage<Process> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 3);
+  messageDesc(file_hangar_guest_v1_guest, 5);
 
 /**
  * Interface is one network interface, found in the guest by its MAC.
@@ -323,7 +429,160 @@ export type Interface = Message<"hangar.guest.v1.Interface"> & {
  * Use `create(InterfaceSchema)` to create a new message.
  */
 export const InterfaceSchema: GenMessage<Interface> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 4);
+  messageDesc(file_hangar_guest_v1_guest, 6);
+
+/**
+ * @generated from message hangar.guest.v1.SetSecretsRequest
+ */
+export type SetSecretsRequest = Message<"hangar.guest.v1.SetSecretsRequest"> & {
+  /**
+   * @generated from field: repeated hangar.guest.v1.SecretData secrets = 1;
+   */
+  secrets: SecretData[];
+
+  /**
+   * More calls of this delivery follow: the guest takes nothing of it
+   * until the call without.
+   *
+   * @generated from field: bool more = 2;
+   */
+  more: boolean;
+};
+
+/**
+ * Describes the message hangar.guest.v1.SetSecretsRequest.
+ * Use `create(SetSecretsRequestSchema)` to create a new message.
+ */
+export const SetSecretsRequestSchema: GenMessage<SetSecretsRequest> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 7);
+
+/**
+ * SecretData is a Secret's values, as the node was given them.
+ *
+ * @generated from message hangar.guest.v1.SecretData
+ */
+export type SecretData = Message<"hangar.guest.v1.SecretData"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * The keys the boot disk reads of it, or all of them for a Secret a
+   * SecretFile names with no key.
+   *
+   * @generated from field: map<string, bytes> data = 2;
+   */
+  data: { [key: string]: Uint8Array };
+
+  /**
+   * The Secret's content HMAC, which SecretsStatus says back.
+   *
+   * @generated from field: string content_hmac = 3;
+   */
+  contentHmac: string;
+};
+
+/**
+ * Describes the message hangar.guest.v1.SecretData.
+ * Use `create(SecretDataSchema)` to create a new message.
+ */
+export const SecretDataSchema: GenMessage<SecretData> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 8);
+
+/**
+ * @generated from message hangar.guest.v1.SetSecretsResponse
+ */
+export type SetSecretsResponse = Message<"hangar.guest.v1.SetSecretsResponse"> & {
+  /**
+   * As SecretsStatus says it once the call is taken: unchanged by a call
+   * with more set.
+   *
+   * @generated from field: hangar.guest.v1.SecretsStatusResponse status = 1;
+   */
+  status?: SecretsStatusResponse | undefined;
+};
+
+/**
+ * Describes the message hangar.guest.v1.SetSecretsResponse.
+ * Use `create(SetSecretsResponseSchema)` to create a new message.
+ */
+export const SetSecretsResponseSchema: GenMessage<SetSecretsResponse> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 9);
+
+/**
+ * @generated from message hangar.guest.v1.SecretsStatusRequest
+ */
+export type SecretsStatusRequest = Message<"hangar.guest.v1.SecretsStatusRequest"> & {
+};
+
+/**
+ * Describes the message hangar.guest.v1.SecretsStatusRequest.
+ * Use `create(SecretsStatusRequestSchema)` to create a new message.
+ */
+export const SecretsStatusRequestSchema: GenMessage<SecretsStatusRequest> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 10);
+
+/**
+ * @generated from message hangar.guest.v1.SecretsStatusResponse
+ */
+export type SecretsStatusResponse = Message<"hangar.guest.v1.SecretsStatusResponse"> & {
+  /**
+   * The guest has had every Secret it needs, and started its process.
+   *
+   * @generated from field: bool released = 1;
+   */
+  released: boolean;
+
+  /**
+   * Each Secret the boot disk names, in the order first named.
+   *
+   * @generated from field: repeated hangar.guest.v1.HeldSecret secrets = 2;
+   */
+  secrets: HeldSecret[];
+};
+
+/**
+ * Describes the message hangar.guest.v1.SecretsStatusResponse.
+ * Use `create(SecretsStatusResponseSchema)` to create a new message.
+ */
+export const SecretsStatusResponseSchema: GenMessage<SecretsStatusResponse> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 11);
+
+/**
+ * HeldSecret is what a guest holds of a Secret.
+ *
+ * @generated from message hangar.guest.v1.HeldSecret
+ */
+export type HeldSecret = Message<"hangar.guest.v1.HeldSecret"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * The content HMAC of the values it last took, which its files hold;
+   * empty before the process has started.
+   *
+   * @generated from field: string content_hmac = 2;
+   */
+  contentHmac: string;
+
+  /**
+   * The content HMAC of the values its process's env was started with;
+   * empty when no env var takes one, or before the process has started.
+   *
+   * @generated from field: string env_hmac = 3;
+   */
+  envHmac: string;
+};
+
+/**
+ * Describes the message hangar.guest.v1.HeldSecret.
+ * Use `create(HeldSecretSchema)` to create a new message.
+ */
+export const HeldSecretSchema: GenMessage<HeldSecret> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 12);
 
 /**
  * @generated from message hangar.guest.v1.MemoryUsageRequest
@@ -336,7 +595,7 @@ export type MemoryUsageRequest = Message<"hangar.guest.v1.MemoryUsageRequest"> &
  * Use `create(MemoryUsageRequestSchema)` to create a new message.
  */
 export const MemoryUsageRequestSchema: GenMessage<MemoryUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 5);
+  messageDesc(file_hangar_guest_v1_guest, 13);
 
 /**
  * @generated from message hangar.guest.v1.MemoryUsageResponse
@@ -361,7 +620,7 @@ export type MemoryUsageResponse = Message<"hangar.guest.v1.MemoryUsageResponse">
  * Use `create(MemoryUsageResponseSchema)` to create a new message.
  */
 export const MemoryUsageResponseSchema: GenMessage<MemoryUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 6);
+  messageDesc(file_hangar_guest_v1_guest, 14);
 
 /**
  * @generated from message hangar.guest.v1.TailnetStatusRequest
@@ -374,7 +633,7 @@ export type TailnetStatusRequest = Message<"hangar.guest.v1.TailnetStatusRequest
  * Use `create(TailnetStatusRequestSchema)` to create a new message.
  */
 export const TailnetStatusRequestSchema: GenMessage<TailnetStatusRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 7);
+  messageDesc(file_hangar_guest_v1_guest, 15);
 
 /**
  * @generated from message hangar.guest.v1.TailnetStatusResponse
@@ -409,7 +668,7 @@ export type TailnetStatusResponse = Message<"hangar.guest.v1.TailnetStatusRespon
  * Use `create(TailnetStatusResponseSchema)` to create a new message.
  */
 export const TailnetStatusResponseSchema: GenMessage<TailnetStatusResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 8);
+  messageDesc(file_hangar_guest_v1_guest, 16);
 
 /**
  * @generated from message hangar.guest.v1.SetTailnetRequest
@@ -428,7 +687,7 @@ export type SetTailnetRequest = Message<"hangar.guest.v1.SetTailnetRequest"> & {
  * Use `create(SetTailnetRequestSchema)` to create a new message.
  */
 export const SetTailnetRequestSchema: GenMessage<SetTailnetRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 9);
+  messageDesc(file_hangar_guest_v1_guest, 17);
 
 /**
  * @generated from message hangar.guest.v1.SetTailnetResponse
@@ -441,7 +700,7 @@ export type SetTailnetResponse = Message<"hangar.guest.v1.SetTailnetResponse"> &
  * Use `create(SetTailnetResponseSchema)` to create a new message.
  */
 export const SetTailnetResponseSchema: GenMessage<SetTailnetResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 10);
+  messageDesc(file_hangar_guest_v1_guest, 18);
 
 /**
  * @generated from message hangar.guest.v1.JoinTailnetRequest
@@ -458,7 +717,7 @@ export type JoinTailnetRequest = Message<"hangar.guest.v1.JoinTailnetRequest"> &
  * Use `create(JoinTailnetRequestSchema)` to create a new message.
  */
 export const JoinTailnetRequestSchema: GenMessage<JoinTailnetRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 11);
+  messageDesc(file_hangar_guest_v1_guest, 19);
 
 /**
  * @generated from message hangar.guest.v1.JoinTailnetResponse
@@ -471,7 +730,7 @@ export type JoinTailnetResponse = Message<"hangar.guest.v1.JoinTailnetResponse">
  * Use `create(JoinTailnetResponseSchema)` to create a new message.
  */
 export const JoinTailnetResponseSchema: GenMessage<JoinTailnetResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 12);
+  messageDesc(file_hangar_guest_v1_guest, 20);
 
 /**
  * @generated from message hangar.guest.v1.VolumeUsageRequest
@@ -490,7 +749,7 @@ export type VolumeUsageRequest = Message<"hangar.guest.v1.VolumeUsageRequest"> &
  * Use `create(VolumeUsageRequestSchema)` to create a new message.
  */
 export const VolumeUsageRequestSchema: GenMessage<VolumeUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 13);
+  messageDesc(file_hangar_guest_v1_guest, 21);
 
 /**
  * @generated from message hangar.guest.v1.VolumeUsageResponse
@@ -526,7 +785,7 @@ export type VolumeUsageResponse = Message<"hangar.guest.v1.VolumeUsageResponse">
  * Use `create(VolumeUsageResponseSchema)` to create a new message.
  */
 export const VolumeUsageResponseSchema: GenMessage<VolumeUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 14);
+  messageDesc(file_hangar_guest_v1_guest, 22);
 
 /**
  * @generated from message hangar.guest.v1.GrowVolumeRequest
@@ -545,7 +804,7 @@ export type GrowVolumeRequest = Message<"hangar.guest.v1.GrowVolumeRequest"> & {
  * Use `create(GrowVolumeRequestSchema)` to create a new message.
  */
 export const GrowVolumeRequestSchema: GenMessage<GrowVolumeRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 15);
+  messageDesc(file_hangar_guest_v1_guest, 23);
 
 /**
  * @generated from message hangar.guest.v1.GrowVolumeResponse
@@ -564,7 +823,7 @@ export type GrowVolumeResponse = Message<"hangar.guest.v1.GrowVolumeResponse"> &
  * Use `create(GrowVolumeResponseSchema)` to create a new message.
  */
 export const GrowVolumeResponseSchema: GenMessage<GrowVolumeResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 16);
+  messageDesc(file_hangar_guest_v1_guest, 24);
 
 /**
  * @generated from message hangar.guest.v1.RootUsageRequest
@@ -577,7 +836,7 @@ export type RootUsageRequest = Message<"hangar.guest.v1.RootUsageRequest"> & {
  * Use `create(RootUsageRequestSchema)` to create a new message.
  */
 export const RootUsageRequestSchema: GenMessage<RootUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 17);
+  messageDesc(file_hangar_guest_v1_guest, 25);
 
 /**
  * @generated from message hangar.guest.v1.RootUsageResponse
@@ -616,7 +875,7 @@ export type RootUsageResponse = Message<"hangar.guest.v1.RootUsageResponse"> & {
  * Use `create(RootUsageResponseSchema)` to create a new message.
  */
 export const RootUsageResponseSchema: GenMessage<RootUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 18);
+  messageDesc(file_hangar_guest_v1_guest, 26);
 
 /**
  * @generated from message hangar.guest.v1.GrowRootRequest
@@ -629,7 +888,7 @@ export type GrowRootRequest = Message<"hangar.guest.v1.GrowRootRequest"> & {
  * Use `create(GrowRootRequestSchema)` to create a new message.
  */
 export const GrowRootRequestSchema: GenMessage<GrowRootRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 19);
+  messageDesc(file_hangar_guest_v1_guest, 27);
 
 /**
  * @generated from message hangar.guest.v1.GrowRootResponse
@@ -648,7 +907,7 @@ export type GrowRootResponse = Message<"hangar.guest.v1.GrowRootResponse"> & {
  * Use `create(GrowRootResponseSchema)` to create a new message.
  */
 export const GrowRootResponseSchema: GenMessage<GrowRootResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 20);
+  messageDesc(file_hangar_guest_v1_guest, 28);
 
 /**
  * @generated from message hangar.guest.v1.SetIPv6Request
@@ -668,7 +927,7 @@ export type SetIPv6Request = Message<"hangar.guest.v1.SetIPv6Request"> & {
  * Use `create(SetIPv6RequestSchema)` to create a new message.
  */
 export const SetIPv6RequestSchema: GenMessage<SetIPv6Request> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 21);
+  messageDesc(file_hangar_guest_v1_guest, 29);
 
 /**
  * @generated from message hangar.guest.v1.SetIPv6Response
@@ -681,7 +940,7 @@ export type SetIPv6Response = Message<"hangar.guest.v1.SetIPv6Response"> & {
  * Use `create(SetIPv6ResponseSchema)` to create a new message.
  */
 export const SetIPv6ResponseSchema: GenMessage<SetIPv6Response> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 22);
+  messageDesc(file_hangar_guest_v1_guest, 30);
 
 /**
  * @generated from message hangar.guest.v1.StopRequest
@@ -700,7 +959,7 @@ export type StopRequest = Message<"hangar.guest.v1.StopRequest"> & {
  * Use `create(StopRequestSchema)` to create a new message.
  */
 export const StopRequestSchema: GenMessage<StopRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 23);
+  messageDesc(file_hangar_guest_v1_guest, 31);
 
 /**
  * @generated from message hangar.guest.v1.StopResponse
@@ -713,7 +972,7 @@ export type StopResponse = Message<"hangar.guest.v1.StopResponse"> & {
  * Use `create(StopResponseSchema)` to create a new message.
  */
 export const StopResponseSchema: GenMessage<StopResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 24);
+  messageDesc(file_hangar_guest_v1_guest, 32);
 
 /**
  * @generated from message hangar.guest.v1.PingRequest
@@ -726,7 +985,7 @@ export type PingRequest = Message<"hangar.guest.v1.PingRequest"> & {
  * Use `create(PingRequestSchema)` to create a new message.
  */
 export const PingRequestSchema: GenMessage<PingRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 25);
+  messageDesc(file_hangar_guest_v1_guest, 33);
 
 /**
  * @generated from message hangar.guest.v1.PingResponse
@@ -752,7 +1011,7 @@ export type PingResponse = Message<"hangar.guest.v1.PingResponse"> & {
  * Use `create(PingResponseSchema)` to create a new message.
  */
 export const PingResponseSchema: GenMessage<PingResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 26);
+  messageDesc(file_hangar_guest_v1_guest, 34);
 
 /**
  * @generated from message hangar.guest.v1.ExecRequest
@@ -803,7 +1062,7 @@ export type ExecRequest = Message<"hangar.guest.v1.ExecRequest"> & {
  * Use `create(ExecRequestSchema)` to create a new message.
  */
 export const ExecRequestSchema: GenMessage<ExecRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 27);
+  messageDesc(file_hangar_guest_v1_guest, 35);
 
 /**
  * ExecStart starts the process.
@@ -836,7 +1095,7 @@ export type ExecStart = Message<"hangar.guest.v1.ExecStart"> & {
  * Use `create(ExecStartSchema)` to create a new message.
  */
 export const ExecStartSchema: GenMessage<ExecStart> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 28);
+  messageDesc(file_hangar_guest_v1_guest, 36);
 
 /**
  * @generated from message hangar.guest.v1.StdinClose
@@ -849,7 +1108,7 @@ export type StdinClose = Message<"hangar.guest.v1.StdinClose"> & {
  * Use `create(StdinCloseSchema)` to create a new message.
  */
 export const StdinCloseSchema: GenMessage<StdinClose> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 29);
+  messageDesc(file_hangar_guest_v1_guest, 37);
 
 /**
  * @generated from message hangar.guest.v1.WindowSize
@@ -871,7 +1130,7 @@ export type WindowSize = Message<"hangar.guest.v1.WindowSize"> & {
  * Use `create(WindowSizeSchema)` to create a new message.
  */
 export const WindowSizeSchema: GenMessage<WindowSize> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 30);
+  messageDesc(file_hangar_guest_v1_guest, 38);
 
 /**
  * @generated from message hangar.guest.v1.ExecResponse
@@ -908,7 +1167,7 @@ export type ExecResponse = Message<"hangar.guest.v1.ExecResponse"> & {
  * Use `create(ExecResponseSchema)` to create a new message.
  */
 export const ExecResponseSchema: GenMessage<ExecResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 31);
+  messageDesc(file_hangar_guest_v1_guest, 39);
 
 /**
  * ExecExit says how the process ended.
@@ -936,7 +1195,7 @@ export type ExecExit = Message<"hangar.guest.v1.ExecExit"> & {
  * Use `create(ExecExitSchema)` to create a new message.
  */
 export const ExecExitSchema: GenMessage<ExecExit> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 32);
+  messageDesc(file_hangar_guest_v1_guest, 40);
 
 /**
  * TailnetState is where a guest's tailnet join stands.
@@ -1148,6 +1407,37 @@ export const GuestAgentService: GenService<{
     methodKind: "unary";
     input: typeof MemoryUsageRequestSchema;
     output: typeof MemoryUsageResponseSchema;
+  },
+  /**
+   * SetSecrets gives the guest the values of Secrets its boot disk names.
+   * One delivery may take several calls, each but the last with more set:
+   * the guest keeps them in memory and takes the delivery whole with the
+   * last. Before the process starts, it keeps what it is given until it
+   * has every Secret and key the boot disk names, then writes the files,
+   * sets the env and starts the process. Once it runs, a delivery rewrites
+   * the files of the Secrets it gives, swapping /run/secrets/..data once,
+   * so a reader sees every file as before it or every file as after, and
+   * changes no env. A Secret or key the boot disk does not name is
+   * INVALID_ARGUMENT, and nothing of the delivery is taken, the calls
+   * before it with more set included. The guest never logs a value.
+   *
+   * @generated from rpc hangar.guest.v1.GuestAgentService.SetSecrets
+   */
+  setSecrets: {
+    methodKind: "unary";
+    input: typeof SetSecretsRequestSchema;
+    output: typeof SetSecretsResponseSchema;
+  },
+  /**
+   * SecretsStatus says what the guest holds of its Secrets, and whether
+   * it has started its process.
+   *
+   * @generated from rpc hangar.guest.v1.GuestAgentService.SecretsStatus
+   */
+  secretsStatus: {
+    methodKind: "unary";
+    input: typeof SecretsStatusRequestSchema;
+    output: typeof SecretsStatusResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hangar_guest_v1_guest, 0);

@@ -882,8 +882,8 @@ func (h *Hypervisor) tailscaleDisk(spec driver.VMSpec) string {
 
 // bootDisk is the boot disk of spec: what to run, or the export a file
 // share's server starts with, the network, the hostname, the resolvers,
-// the machine's uid, the tailnet it joins, and the device of
-// tailscaleDisk, the tailscale disk it is attached, if any.
+// the machine's uid, the tailnet it joins, the Secrets it reads, and the
+// device of tailscaleDisk, the tailscale disk it is attached, if any.
 func (h *Hypervisor) bootDisk(spec driver.VMSpec, tailscaleDisk string) ([]byte, error) {
 	cfg := &guestv1.BootConfig{
 		Process: &guestv1.Process{
@@ -937,6 +937,14 @@ func (h *Hypervisor) bootDisk(spec driver.VMSpec, tailscaleDisk string) ([]byte,
 	}
 	if ts := spec.Tailscale; ts != nil {
 		cfg.Tailscale = &guestv1.Tailscale{Hostname: ts.Hostname, AcceptRoutes: ts.AcceptRoutes}
+	}
+	// Names alone: the guest is given the values over the agent, and the
+	// disk's magic keeps a hangar-init from before secrets from booting it.
+	for _, f := range spec.SecretFiles {
+		cfg.Secrets = append(cfg.Secrets, &guestv1.SecretFile{Source: f.Source, Target: f.Target, Key: f.Key, Uid: f.UID, Gid: f.GID, Mode: f.Mode})
+	}
+	for _, e := range spec.SecretEnv {
+		cfg.SecretEnv = append(cfg.SecretEnv, &guestv1.SecretEnv{Name: e.Name, Secret: e.Secret, Key: e.Key})
 	}
 	if tailscaleDisk != "" {
 		// After its volumes, as chArgs attaches it.

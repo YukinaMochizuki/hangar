@@ -67,23 +67,47 @@ func errno(err error) string {
 	return err.Error()
 }
 
-func try(cid, port uint32) string {
-	fd, err := unix.Socket(unix.AF_VSOCK, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
-	if err != nil {
-		return "socket " + errno(err)
-	}
-	connected := make(chan error, 1)
-	go func() { connected <- unix.Connect(fd, &unix.SockaddrVM{CID: cid, Port: port}) }()
-	select {
-	case err := <-connected:
+// maxInterrupted bounds the connects a signal interrupts before the probe
+// says so.
+const maxInterrupted = 5
+
+// dial connects a new vsock socket to cid:port, returning it, or what
+// failed. A connect a signal interrupted is made again, on a new socket:
+// vsock's connect has a timeout of its own, so the kernel answers a
+// signal arriving during it with EINTR rather than restarting it, and the
+// Go runtime sends its threads signals of its own, SIGURG to preempt a
+// goroutine, which may land on this one's thread as it enters connect.
+func dial(cid, port uint32) (int, string) {
+	for attempt := 1; ; attempt++ {
+		fd, err := unix.Socket(unix.AF_VSOCK, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
 		if err != nil {
-			_ = unix.Close(fd)
-			return "connect " + errno(err)
+			return -1, "socket " + errno(err)
 		}
-	case <-time.After(10 * time.Second):
-		// The kernel's own connect timeout is 2s; the fd is left to the
-		// stuck goroutine.
-		return "connect hung"
+		connected := make(chan error, 1)
+		go func() { connected <- unix.Connect(fd, &unix.SockaddrVM{CID: cid, Port: port}) }()
+		select {
+		case err := <-connected:
+			if errors.Is(err, unix.EINTR) && attempt < maxInterrupted {
+				_ = unix.Close(fd)
+				continue
+			}
+			if err != nil {
+				_ = unix.Close(fd)
+				return -1, "connect " + errno(err)
+			}
+			return fd, ""
+		case <-time.After(10 * time.Second):
+			// The kernel's own connect timeout is 2s; the fd is left to the
+			// stuck goroutine.
+			return -1, "connect hung"
+		}
+	}
+}
+
+func try(cid, port uint32) string {
+	fd, failed := dial(cid, port)
+	if failed != "" {
+		return failed
 	}
 	// Non-blocking, so the runtime polls it and deadlines work.
 	if err := unix.SetNonblock(fd, true); err != nil {
