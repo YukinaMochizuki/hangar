@@ -1,6 +1,6 @@
 #
 # Automatically generated file; DO NOT EDIT.
-# Linux/x86_64 6.18.60 Kernel Configuration
+# Linux/x86_64 6.18.70 Kernel Configuration
 #
 CONFIG_CC_IS_GCC=y
 CONFIG_AS_IS_GNU=y
@@ -269,8 +269,13 @@ CONFIG_PERF_EVENTS=y
 #
 # CONFIG_KEXEC is not set
 # CONFIG_KEXEC_FILE is not set
-# CONFIG_KEXEC_HANDOVER is not set
 # end of Kexec and crash features
+
+#
+# Live Update and Kexec HandOver
+#
+# CONFIG_KEXEC_HANDOVER is not set
+# end of Live Update and Kexec HandOver
 # end of General setup
 
 CONFIG_64BIT=y
@@ -728,6 +733,7 @@ CONFIG_ARCH_WANT_PMD_MKWRITE=y
 CONFIG_HAVE_ARCH_SOFT_DIRTY=y
 CONFIG_HAVE_MOD_ARCH_SPECIFIC=y
 CONFIG_MODULES_USE_ELF_RELA=y
+CONFIG_ARCH_HAS_EXECMEM_ROX=y
 CONFIG_HAVE_IRQ_EXIT_ON_IRQ_STACK=y
 CONFIG_HAVE_SOFTIRQ_ON_OWN_STACK=y
 CONFIG_SOFTIRQ_ON_OWN_STACK=y
