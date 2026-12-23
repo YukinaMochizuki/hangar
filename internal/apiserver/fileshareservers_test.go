@@ -405,6 +405,8 @@ func TestAShareStatusIsDerived(t *testing.T) {
 	old.Spec.Volumes = []*computev1alpha1.ContainerVolume{shareVol("data", "/old")}
 	applyCtr(t, s, user, old)
 	waitShare(t, s, system, "data", "used by three", func(fs *storagev1alpha1.FileShare) bool { return len(fs.GetStatus().GetUsers()) == 3 })
+	// Placed, so its deletion waits for its node to let go.
+	waitMachine(t, s, system, machineName("old"), "placed", func(m *computev1alpha1.Machine) bool { return m.GetSpec().GetNode() != "" })
 	if _, err := s.backend(registry.Container).Delete(user, resource.Key{Project: "web", Name: "old"}, nil); err != nil {
 		t.Fatal(err)
 	}
