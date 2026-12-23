@@ -342,11 +342,16 @@ test_converges_and_is_idempotent() {
 	[ "$(stat -c '%U %a' /var/lib/hangar/state/ssh-ca)" = "hangar 600" ] || fail "bootstrap left the SSH CA's key $(stat -c '%U %a' /var/lib/hangar/state/ssh-ca)"
 	since=$(date '+%Y-%m-%d %H:%M:%S')
 	systemctl restart hangar-apiserver
-	sleep 2
-	journalctl -u hangar-apiserver --since "$since" | grep -q 'loaded the SSH CA' || fail "the apiserver did not load the SSH CA"
-	journalctl -u hangar-apiserver --since "$since" | grep -q 'PRIVATE' && fail "the apiserver logged the SSH CA's key"
-	# Read from a file: grep -q ending the pipe early would kill verify.sh
-	# with SIGPIPE, and pipefail fail the check.
+	# Each check reads from a file: grep -q ending a pipe early kills what
+	# writes into it with SIGPIPE, and pipefail then fails a check that
+	# holds, or passes one that must fail.
+	for _ in $(seq 1 30); do
+		journalctl -u hangar-apiserver --since "$since" >"$work/ca-journal.log"
+		grep -q 'loaded the SSH CA' "$work/ca-journal.log" && break
+		sleep 1
+	done
+	grep -q 'loaded the SSH CA' "$work/ca-journal.log" || fail "the apiserver did not load the SSH CA"
+	grep -q 'PRIVATE' "$work/ca-journal.log" && fail "the apiserver logged the SSH CA's key"
 	"$host_dir/verify.sh" >"$work/ca-verify.log" || true
 	grep -q '^PASS SSH CA key /var/lib/hangar/state/ssh-ca, hangar.s, mode 600 (hangar ssh)$' "$work/ca-verify.log" ||
 		fail "verify does not check the SSH CA"
@@ -360,8 +365,9 @@ test_converges_and_is_idempotent() {
 	before=$(sha256sum "$kek")
 	"$host_dir/bootstrap.sh" >/dev/null 2>&1
 	[ "$(sha256sum "$kek")" = "$before" ] || fail "a later run replaced the KEK"
-	journalctl -u hangar-apiserver --since "$since" | grep -q 'loaded the key-encryption key' || fail "the apiserver did not load the KEK"
-	journalctl -u hangar-apiserver --since "$since" | grep -qF "$(cut -d' ' -f2 "$kek")" && fail "the apiserver logged the KEK"
+	journalctl -u hangar-apiserver --since "$since" >"$work/kek-journal.log"
+	grep -q 'loaded the key-encryption key' "$work/kek-journal.log" || fail "the apiserver did not load the KEK"
+	grep -qF "$(cut -d' ' -f2 "$kek")" "$work/kek-journal.log" && fail "the apiserver logged the KEK"
 	"$host_dir/verify.sh" >"$work/kek-verify.log" || true
 	grep -q "^PASS secrets key-encryption key $kek, hangar.s, mode 600$" "$work/kek-verify.log" ||
 		fail "verify does not check the KEK"
@@ -405,8 +411,8 @@ metadata: {name: tb-root-again}
 spec: {subject: {user: again@example.com}, role: platform.root, scope: {platform: {}}}
 EOF
 	admin_cli delete rolebinding tb-root-again >/dev/null
-	journalctl -u hangar-apiserver --since "$since" --no-pager |
-		grep -q 'msg="admin socket request" method=POST path=/hangar.iam.v1alpha1.RoleBindingService/ApplyRoleBinding uid=0 pid=[0-9]* principal=local:root@testbed' ||
+	journalctl -u hangar-apiserver --since "$since" --no-pager >"$work/admin-journal.log"
+	grep -q 'msg="admin socket request" method=POST path=/hangar.iam.v1alpha1.RoleBindingService/ApplyRoleBinding uid=0 pid=[0-9]* principal=local:root@testbed' "$work/admin-journal.log" ||
 		fail "the apply is not in the apiserver's log as local:root@testbed"
 
 	step "anyone else is kept out by the socket's mode, and by the apiserver if not"
@@ -910,7 +916,8 @@ EOF
 	done
 	[ "$(door_curl 127.0.0.1 api.cp.test /healthz)" = "ok
  200" ] || fail "no API after a restart"
-	journalctl -u hangar-edge --since "$since" --no-pager -o cat | grep -q 'obtaining certificate' && fail "the restarted edge asked the CA again"
+	journalctl -u hangar-edge --since "$since" --no-pager -o cat >"$work/edge-journal.log"
+	grep -q 'obtaining certificate' "$work/edge-journal.log" && fail "the restarted edge asked the CA again"
 
 	step "public endpoints without the front door are refused: the edge serves nowhere else"
 	front_door_env endpoints
@@ -938,19 +945,23 @@ EOF
 	ip -6 route del 2001:db8:0:ff::/64 dev tb-uplink
 }
 
+# installed_sums prints the sha256 of every file a release installs, those
+# in a directory of its own (the swtpm bundle) included.
+installed_sums() { find /usr/local/bin/hangar-* /usr/local/lib/hangar -type f -exec sha256sum {} + | sort -k2; }
+
 test_refuses_tampered_release() {
 	step "a release whose files do not match its SHA256SUMS is refused, and nothing installed"
 	local bad=$work/release-tampered before node_pid
 	rm -rf "$bad"
 	cp -r "$release" "$bad"
 	printf x >>"$bad/hangar-node"
-	before=$(sha256sum /usr/local/bin/hangar-* /usr/local/lib/hangar/*)
+	before=$(installed_sums)
 	node_pid=$(main_pid hangar-node)
 	if "$host_dir/bootstrap.sh" --release "$bad" >/dev/null 2>"$work/tampered.log"; then
 		fail "bootstrap installed a tampered release"
 	fi
 	grep -q 'checksum mismatch' "$work/tampered.log" || fail "unexpected refusal: $(cat "$work/tampered.log")"
-	[ "$(sha256sum /usr/local/bin/hangar-* /usr/local/lib/hangar/*)" = "$before" ] || fail "a refused release changed what is installed"
+	[ "$(installed_sums)" = "$before" ] || fail "a refused release changed what is installed"
 	[ "$(main_pid hangar-node)" = "$node_pid" ] || fail "a refused release restarted the node"
 	sed -i '/  hangar$/d' "$bad/SHA256SUMS"
 	if "$host_dir/bootstrap.sh" --release "$bad" >/dev/null 2>"$work/tampered.log"; then
@@ -1171,11 +1182,11 @@ test_verify_catches_service_drift() {
 		fail "verify passed on a drifted host"
 	fi
 	# images, vms, natlog, release checksums, upgrade files, timers, units
-	# running, socket, loopback listener, node Ready; and, the apiserver
-	# being stopped, the monitoring step's four checks that reach it: its
-	# /metrics, MonitoringService, and Prometheus's scrapes of every target
-	# and of the apiserver.
-	[ "$(grep -c '^FAIL' "$work/drift2.log")" = 14 ] || fail "expected 14 FAIL lines: $(cat "$work/drift2.log")"
+	# running, auth mode, host memory pool, loopback listener, node Ready;
+	# and, the apiserver being stopped, the monitoring step's four checks
+	# that reach it: its /metrics, MonitoringService, and Prometheus's
+	# scrapes of every target and of the apiserver.
+	[ "$(grep -c '^FAIL' "$work/drift2.log")" = 15 ] || fail "expected 15 FAIL lines: $(cat "$work/drift2.log")"
 	"$host_dir/bootstrap.sh" --release "$release" >/dev/null
 	"$host_dir/verify.sh" >"$work/drift2.log" || fail "bootstrap did not repair the drift: $(grep FAIL "$work/drift2.log")"
 	[ "$("$host_dir/bootstrap.sh")" = "changes: 0" ] || fail "not converged after the repair"
@@ -1240,7 +1251,7 @@ test_verify_catches_drift() {
 sshd_run() { env "$@" "$host_dir/bootstrap.sh" --only sshd >"$work/sshd-run.log" 2>&1; }
 
 test_sshd() {
-	local dropin=/etc/ssh/sshd_config.d/10-hangar.conf u=${SUDO_USER:-ubuntu} line effective
+	local dropin=/etc/ssh/sshd_config.d/10-hangar.conf u=${SUDO_USER:-ubuntu} line effective others
 	step "sshd takes the drop-in: keys only, no root, the test's user alone"
 	effective=$(sshd -T -C "user=$u,host=localhost,addr=127.0.0.1")
 	for line in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'permitrootlogin no' \
@@ -1333,7 +1344,10 @@ EOF
 	useradd -r -m -d /var/tmp/tb-other -s /bin/sh tb-other
 	install -d -o tb-other -m 0700 /var/tmp/tb-other/.ssh
 	printf 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl tb\n' >/var/tmp/tb-other/.ssh/authorized_keys
-	sed 's|^HANGAR_SSH_USERS=.*|HANGAR_SSH_USERS=tb-other|' "$env_file" >"$work/sshd-other.env"
+	# Everyone else the env file lets in stays in, so the list leaves out $u
+	# alone on a VM with more than one login user.
+	others=$(sed -n 's/^HANGAR_SSH_USERS=//p' "$env_file" | tr -d '"' | tr ' ' '\n' | awk -v u="$u" 'NF && $0 != u' | paste -sd' ' -)
+	sed "s|^HANGAR_SSH_USERS=.*|HANGAR_SSH_USERS=\"tb-other${others:+ $others}\"|" "$env_file" >"$work/sshd-other.env"
 	cp "$dropin" "$work/sshd-before.conf"
 	env -u SUDO_USER "$host_dir/bootstrap.sh" --env "$work/sshd-other.env" --only sshd --dry-run >"$work/sshd-run.log" 2>&1 ||
 		fail "the dry run failed: $(cat "$work/sshd-run.log")"

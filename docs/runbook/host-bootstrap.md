@@ -1651,7 +1651,8 @@ runbook says; a broken one of ours is replaced; a file sshd was not
 reloaded with is reloaded; and the run refuses `root` in the list or
 `HANGAR_SSH_DROP_USERS` in the host env file, a user whose keys are all
 in `authorized_keys2`, and, with no `SUDO_USER` as under `systemd-run`,
-a list leaving out a user who can log in today, which its dry run says a
+a list leaving out a user who can log in today (the test's user, every
+other one kept), which its dry run says a
 real run refuses, `HANGAR_SSH_DROP_USERS` naming that user overrides,
 naming them, and naming someone else does not. The env file lists every
 user with a key in `~/.ssh/authorized_keys` on the VM, as the step
