@@ -3,6 +3,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -242,7 +243,12 @@ func hasUsableLinkLocal(addrs []netlink.Addr) bool {
 	return false
 }
 
-const probeTimeout = 3 * time.Second
+const (
+	probeTimeout = 3 * time.Second
+	// udpResend is how long a datagram has to be answered before another
+	// is sent.
+	udpResend = 250 * time.Millisecond
+)
 
 func probe(target string) error {
 	proto, rest, _ := strings.Cut(target, ":")
@@ -265,6 +271,9 @@ func probe(target string) error {
 // an answer.
 var dnsQuery = []byte{0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0, 6, 'h', 'a', 'n', 'g', 'a', 'r', 0, 0, 1, 0, 1}
 
+// probeUDP sends again while nothing answers: the controls' udpsvd can lose
+// or refuse one of two datagrams sent at once. It returns a refusal if no
+// answer follows.
 func probeUDP(hostPort string) error {
 	c, err := net.DialTimeout("udp", hostPort, probeTimeout)
 	if err != nil {
@@ -275,19 +284,32 @@ func probeUDP(hostPort string) error {
 	if _, port, _ := net.SplitHostPort(hostPort); port == "53" {
 		msg = dnsQuery
 	}
-	_ = c.SetDeadline(time.Now().Add(probeTimeout))
-	if _, err := c.Write(msg); err != nil {
-		return err
-	}
 	buf := make([]byte, 1500)
-	n, err := c.Read(buf)
-	if err != nil {
-		return err
+	var refused error
+	for end := time.Now().Add(probeTimeout); ; {
+		next := time.Now().Add(udpResend)
+		_ = c.SetDeadline(next)
+		var n int
+		_, err := c.Write(msg)
+		if err == nil {
+			n, err = c.Read(buf)
+		}
+		var ne net.Error
+		switch {
+		case err == nil && n == 0:
+			return errors.New("an empty answer")
+		case err == nil:
+			return nil
+		case errors.Is(err, unix.ECONNREFUSED):
+			refused = err
+			time.Sleep(time.Until(next))
+		case !errors.As(err, &ne) || !ne.Timeout():
+			return cmp.Or(refused, err)
+		}
+		if !time.Now().Before(end) {
+			return cmp.Or(refused, err)
+		}
 	}
-	if n == 0 {
-		return errors.New("an empty answer")
-	}
-	return nil
 }
 
 // icmpSeq tells apart the echoes of probes run at once, which share an id.
