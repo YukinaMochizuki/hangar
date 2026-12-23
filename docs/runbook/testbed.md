@@ -78,6 +78,12 @@ and old ones can be deleted. `HANGAR_TESTBED_KERNEL`,
 `HANGAR_TESTBED_CMDLINE` point the guest tests at other artifacts or another
 kernel command line.
 
+Each package has 90 minutes (`-timeout 90m`, in `e2e-host` and in
+`e2e-host-vms` and `e2e-host-flow`). On a 16-vCPU testbed `test/testbed/flow`
+takes some 41 minutes and `test/testbed/vms` some 39, the cloud image tests
+minutes each, and the whole `make e2e-host` some 95; a slower host takes
+longer.
+
 The network and flow tests turn IPv6 forwarding on and leave it on, as
 they do IPv4's; with it on, the testbed's own uplink takes no more router
 advertisements, which matters only to a testbed that relies on them.
