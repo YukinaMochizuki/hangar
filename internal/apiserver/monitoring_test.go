@@ -248,8 +248,9 @@ func TestNodeUsageNeedsNoPrometheus(t *testing.T) {
 // refused whatever the configuration.
 func TestMonitoringUnavailable(t *testing.T) {
 	t.Parallel()
-	gone := httptest.NewServer(http.NotFoundHandler())
-	gone.Close()
+	// No listener is given port 1. The port of a server closed here could go
+	// to another test's server, which would answer.
+	const unreachable = "http://127.0.0.1:1"
 	failing, failingAM := newFakeProm(t), newFakeAlertmanager(t)
 	failing.status, failingAM.status = http.StatusServiceUnavailable, http.StatusInternalServerError
 	// It reads the request first: the server notices the client going only
@@ -261,7 +262,7 @@ func TestMonitoringUnavailable(t *testing.T) {
 	t.Cleanup(hanging.Close)
 	for name, opt := range map[string]envOption{
 		"unset":       func(*apiserver.Config) {},
-		"unreachable": withMonitoring(gone.URL, gone.URL),
+		"unreachable": withMonitoring(unreachable, unreachable),
 		"failing":     withMonitoring(failing.URL, failingAM.URL),
 		"too slow": func(c *apiserver.Config) {
 			c.Monitoring = apiserver.MonitoringConfig{PrometheusURL: hanging.URL, AlertmanagerURL: hanging.URL, Timeout: 50 * time.Millisecond}
