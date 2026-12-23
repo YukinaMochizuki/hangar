@@ -111,6 +111,15 @@ func connects(t *testing.T, proj, ct, host, port string) (bool, string) {
 	return code == 0, fmt.Sprintf("tcp %s:%s from %s: exit %d: %s", host, port, ct, code, out)
 }
 
+// refused says whether the container ran nc to host:port and it made no
+// TCP connection within 3 s: a failed exec is not a refusal.
+func refused(t *testing.T, proj, ct, host, port string) (bool, string) {
+	t.Helper()
+	out, code := sh(t, proj, ct, fmt.Sprintf("nc -w 3 %s %s </dev/null; echo nc exit $?", host, port))
+	ok := code == 0 && strings.Contains(out, "nc exit ") && !strings.Contains(out, "nc exit 0")
+	return ok, fmt.Sprintf("tcp %s:%s from %s: exit %d: %s", host, port, ct, code, out)
+}
+
 // udpAnswered says whether a datagram the container sends to host:port is
 // answered within 2 s.
 func udpAnswered(t *testing.T, proj, ct, host, port string) (bool, string) {
@@ -481,6 +490,9 @@ spec: {tenant: %s}
 
 	t.Run("revocation", func(t *testing.T) {
 		booted := c.machine("alpha").GetStatus().GetBootTime().AsTime()
+		// The server is told before the firewall cuts: alpha's rules to it
+		// stay up to 15 s after the removal (docs/decisions/file-shares.md).
+		removed, cutBy := time.Now(), 20*time.Second
 		c.applyYAML(ctYAML("alpha", idleScript, ""))
 		eventually(t, 3*time.Minute, "alpha started again without its share", func() (bool, string) {
 			m := c.machine("alpha")
@@ -490,8 +502,21 @@ spec: {tenant: %s}
 		if out := mustSh(t, "alpha", "cat /proc/mounts"); strings.Contains(out, " nfs4 ") {
 			t.Errorf("alpha, its declaration removed, still mounts a share:\n%s", out)
 		}
-		if ok, last := connects(t, "", "alpha", at, "2049"); ok {
-			t.Errorf("alpha, its declaration removed, reaches the server's 2049: %s", last)
+		if open, _ := connects(t, "", "alpha", at, "2049"); open {
+			if ok, last := mountsByHand(t, "", "alpha", at); ok {
+				t.Errorf("alpha, its declaration removed, mounts the share before the firewall cuts it: %s", last)
+			}
+		}
+		for {
+			cut, last := refused(t, "", "alpha", at, "2049")
+			if cut {
+				t.Logf("alpha cut from the server's 2049 %s after its declaration was removed", time.Since(removed).Round(100*time.Millisecond))
+				break
+			}
+			if time.Since(removed) > cutBy {
+				t.Fatalf("alpha, its declaration removed, still reaches the server's 2049 %s on: %s", cutBy, last)
+			}
+			time.Sleep(200 * time.Millisecond)
 		}
 		if ok, last := mountsByHand(t, "", "alpha", at); ok {
 			t.Errorf("alpha, its declaration removed, mounts the share: %s", last)
