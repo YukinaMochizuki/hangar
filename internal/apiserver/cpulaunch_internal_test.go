@@ -160,6 +160,11 @@ func TestAnExpiredBalanceTakesANewGrant(t *testing.T) {
 		fakeClock(s).Advance(time.Minute)
 		checkpoint(t, s, system, name, s.clock.Now())
 		applyCtr(t, s, alice, burstableIn(name, stopped))
+		// Reconciled as running after the clock moves on, it would be
+		// decided again.
+		waitMachine(t, s, system, machineName(name), "stopped", func(m *computev1alpha1.Machine) bool {
+			return m.GetSpec().GetRunState() == computev1alpha1.MachineRunState_MACHINE_RUN_STATE_STOPPED
+		})
 	}
 	fakeClock(s).Advance(balanceKeep + time.Hour)
 	since := func(name string) *computev1alpha1.CPULaunchDecision {
