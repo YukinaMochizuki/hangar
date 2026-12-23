@@ -57,7 +57,7 @@ func creditWorld(t *testing.T, checkpoint time.Duration) *world {
 
 // spendUntilHeld waits for machine's launch credits written and its VM
 // let go, which starts held until they are, then keeps its vCPUs busy and
-// spends 15 CPU-minutes at once, past a 2-vCPU 20% machine's launch
+// spends 15 CPU-minutes at a time, past a 2-vCPU 20% machine's launch
 // credits, until its node holds it to its baseline, 400 millicores. It
 // returns the machine's uid.
 func (w *world) spendUntilHeld(machine string) string {
@@ -70,10 +70,12 @@ func (w *world) spendUntilHeld(machine string) string {
 	if err := w.host.SpinCPU(uid, 1); err != nil {
 		w.t.Fatal(err)
 	}
-	if err := w.host.RunCPU(uid, 15*time.Minute); err != nil {
-		w.t.Fatal(err)
-	}
 	testutil.Eventually(w.t, "the VM held to its baseline", func() (bool, string) {
+		// Spent again until held: a stall over two polls drops the span the
+		// minutes are in.
+		if err := w.host.RunCPU(uid, 15*time.Minute); err != nil {
+			w.t.Fatal(err)
+		}
 		return w.host.CPULimit(uid) == 400, fmt.Sprintf("held to %d millicores", w.host.CPULimit(uid))
 	})
 	return uid
