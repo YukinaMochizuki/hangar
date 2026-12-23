@@ -312,7 +312,9 @@ spec: {tenant: %s, limits: {disk: 2Gi}}
 }
 
 // TestAnUploadsBoundsOnTheHost: on an agent whose --inspect-timeout is
-// shorter than a converter VM's boot, reading a file fails the image as
+// shorter than a converter VM's boot (100ms: past its unit's start, some
+// 15ms, before its agent answers, some 150ms, on a fast host), reading a
+// file fails the image as
 // ConvertFailed, saying so, its converter VM ended with no unit left and
 // no base made; on an agent without the converter initramfs, the node says
 // it takes no uploads, and an upload is refused as it is made.
@@ -328,7 +330,7 @@ func TestAnUploadsBoundsOnTheHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("inspect timeout", func(t *testing.T) {
-		c := startClusterWith(t, func(c *cluster) { c.nodeArgs = []string{"--inspect-timeout", "1s"} })
+		c := startClusterWith(t, func(c *cluster) { c.nodeArgs = []string{"--inspect-timeout", "100ms"} })
 		defer func() { _, _ = c.tryCLI(nil, "delete", "cimg", "slow") }()
 		if out, err := c.tryCLIStderr("image", "upload", raw, "--name", "slow"); err != nil {
 			t.Fatalf("uploading: %v: %s", err, out)
@@ -339,9 +341,12 @@ func TestAnUploadsBoundsOnTheHost(t *testing.T) {
 			return computeapi.CustomImageFailed(ci), fmt.Sprint(ci.GetStatus())
 		})
 		r := conditions.Find(ci.GetStatus().GetConditions(), computeapi.CustomImageReady)
-		t.Logf("with --inspect-timeout 1s: %s: %s", r.GetReason(), r.GetMessage())
-		if r.GetReason() != computeapi.ReasonConvertFailed || !strings.Contains(r.GetMessage(), "reading the file took longer than 1s") {
+		t.Logf("with --inspect-timeout 100ms: %s: %s", r.GetReason(), r.GetMessage())
+		if r.GetReason() != computeapi.ReasonConvertFailed || !strings.Contains(r.GetMessage(), "reading the file took longer than 100ms") {
 			t.Errorf("Ready %s %s; want ConvertFailed, reading the file past its bound", r.GetReason(), r.GetMessage())
+		}
+		if !strings.Contains(r.GetMessage(), "the converter VM's agent did not answer") {
+			t.Errorf("Ready %s; want the bound cutting the converter VM's boot, its unit started", r.GetMessage())
 		}
 		eventually(t, time.Minute, "the converter VM's unit gone", func() (bool, string) {
 			out, _ := exec.Command("systemctl", "list-units", "--all", "--no-legend", "hangar-vm-convert-*").CombinedOutput()

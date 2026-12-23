@@ -75,8 +75,7 @@ spec: {ipv4Cidr: 10.1.0.0/24}
 	}
 	m := c.machine("t-db")
 	db, _, _ := strings.Cut(m.GetSpec().GetInterfaces()[0].GetIpv4(), "/")
-	// The containers' own project: with dev auth, signing up points the CLI
-	// at the admin's personal project rather than project.
+	// The containers' own project.
 	zone := m.GetMetadata().GetProject() + ".hangar.internal"
 	for _, name := range []string{"db." + zone, "db"} {
 		eventually(t, 30*time.Second, "t-app resolving "+name, func() (bool, string) {

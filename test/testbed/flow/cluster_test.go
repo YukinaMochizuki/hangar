@@ -246,8 +246,14 @@ func (c *cluster) setUp() {
 	t := c.t
 	t.Helper()
 	if c.devAuth() {
-		c.cli("config", "set-context", "testbed", "--endpoint", "http://"+c.apiAddr(), "--auth", "dev", "--user", admin, "--project", project)
+		setContext := func() {
+			c.cli("config", "set-context", "testbed", "--endpoint", "http://"+c.apiAddr(), "--auth", "dev", "--user", admin, "--project", project)
+		}
+		setContext()
 		c.signUpAdmin()
+		// Signing up opened the admin a tenant and project of their own and
+		// made it the context's; the tests work in project.
+		setContext()
 	} else {
 		c.cli("config", "set-context", "testbed", "--endpoint", "unix://"+c.adminSocket(), "--auth", "local", "--project", project)
 	}
