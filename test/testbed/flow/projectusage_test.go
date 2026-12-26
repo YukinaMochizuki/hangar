@@ -3,10 +3,14 @@
 package flow
 
 import (
+	"bufio"
 	"fmt"
 	"math"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -19,6 +23,7 @@ import (
 	storagev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/storage/v1alpha1"
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
 	"github.com/YukinaMochizuki/hangar/test/testbed/internal/diskimgtest"
+	"github.com/YukinaMochizuki/hangar/test/testbed/internal/vmtest"
 )
 
 // loadScript works for half of each second or so, writes 4 MiB to a disk
@@ -298,4 +303,191 @@ spec:
 	c.cli("delete", "vm", "busyvm")
 	c.cli("delete", "container", "sink")
 	c.cli("wait", "vm", "busyvm", "--for=delete", "--timeout=3m")
+}
+
+// cpuOf is the CPU time process pid used, in seconds.
+func cpuOf(t *testing.T, pid int) float64 {
+	t.Helper()
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := strings.Fields(string(b[strings.LastIndexByte(string(b), ')')+1:]))
+	user, _ := strconv.ParseFloat(f[11], 64)
+	system, _ := strconv.ParseFloat(f[12], 64)
+	return (user + system) / 100
+}
+
+// apiWakes is how often the thread of the Cloud Hypervisor pid that serves
+// its API woke: about as often, a few times for each, as it was asked
+// anything.
+func apiWakes(t *testing.T, pid int) float64 {
+	t.Helper()
+	tasks, _ := filepath.Glob(fmt.Sprintf("/proc/%d/task/*", pid))
+	for _, task := range tasks {
+		comm, _ := os.ReadFile(filepath.Join(task, "comm"))
+		if strings.TrimSpace(string(comm)) != "http-server" {
+			continue
+		}
+		status, _ := os.ReadFile(filepath.Join(task, "status"))
+		for line := range strings.Lines(string(status)) {
+			if v, ok := strings.CutPrefix(line, "voluntary_ctxt_switches:"); ok {
+				n, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
+				return n
+			}
+		}
+	}
+	t.Fatalf("Cloud Hypervisor %d has no thread serving its API", pid)
+	return 0
+}
+
+// TestWatchingAProjectSamplesItFast: a watch of a project without the
+// setting gets a sample every ten seconds and has no machine asked more
+// often. With it, the open watch gets one every two seconds, and the
+// project's machines alone are asked as often, until the watch is killed,
+// closing nothing: then they are asked every ten seconds again. What
+// sampling costs each way is logged.
+func TestWatchingAProjectSamplesItFast(t *testing.T) {
+	if installed {
+		t.Skip("measures the agent it starts")
+	}
+	const machines = 6
+	c := startCluster(t)
+	proj, _ := get(c, "project", project, &tenancyv1alpha1.Project{})
+	other := project + "-calm"
+	projectYAML := func(name, fast string) string {
+		return fmt.Sprintf("apiVersion: tenancy.hangarlab.cloud/v1alpha1\nkind: Project\nmetadata: {name: %s}\nspec: {tenant: %s%s}\n", name, proj.GetSpec().GetTenant(), fast)
+	}
+	c.applyYAML(projectYAML(other, ""))
+	names := []string{}
+	for i := range machines {
+		names = append(names, fmt.Sprintf("idle-%d", i))
+		c.applyYAML(ctYAML(names[i], "exec sleep inf", ""))
+	}
+	c.applyYAML(strings.Replace(ctYAML("calm", "exec sleep inf", ""), "metadata: {name: calm}", "metadata: {name: calm, project: "+other+"}", 1))
+	var vmms []int
+	for _, name := range names {
+		c.waitReady(name, 3*time.Minute)
+		vmms = append(vmms, chPID(t, c.machine(name).GetMetadata().GetUid()))
+	}
+	c.cli("wait", "container", "calm", "--project", other, "--for=condition=Ready", "--timeout=3m")
+	var calm int
+	for _, uid := range hangarUnits(t) {
+		if pid := chPID(t, uid); pid != 0 && !slices.Contains(vmms, pid) {
+			calm = pid
+		}
+	}
+	if calm == 0 {
+		t.Fatal("the other project's VMM is not found")
+	}
+
+	// measure is how often a second the VMMs were woken to answer their
+	// API, over a while, and logs what sampling cost.
+	const window = time.Minute
+	agent := c.nodePID(t)
+	measure := func(what string) (watched, unwatched float64) {
+		t.Helper()
+		read := func() (agentCPU, vmmCPU, wakes, calmWakes float64) {
+			for _, pid := range vmms {
+				vmmCPU += cpuOf(t, pid)
+				wakes += apiWakes(t, pid)
+			}
+			return cpuOf(t, agent), vmmCPU, wakes, apiWakes(t, calm)
+		}
+		a0, v0, w0, c0 := read()
+		time.Sleep(window)
+		a1, v1, w1, c1 := read()
+		s := window.Seconds()
+		t.Logf("%s, %d containers idle: the agent used %.4f CPUs, and each VMM with its guest %.4f; each VMM's API woke %.2f times a second, the other project's %.2f",
+			what, machines, (a1-a0)/s, (v1-v0)/s/machines, (w1-w0)/s/machines, (c1-c0)/s)
+		return (w1 - w0) / s / machines, (c1 - c0) / s
+	}
+	watch := func() (cmd *exec.Cmd, msgs chan *tenancyv1alpha1.WatchProjectUsageResponse) {
+		t.Helper()
+		cmd = exec.Command(vmtest.Artifacts().CLI, "project", "usage", project, "--watch", "-o", "json")
+		cmd.Env = append(os.Environ(), "HANGAR_CONFIG="+filepath.Join(workDir, "cli.yaml"))
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = cmd.Process.Kill() })
+		msgs = make(chan *tenancyv1alpha1.WatchProjectUsageResponse, 1000)
+		go func() {
+			defer close(msgs)
+			lines := bufio.NewScanner(out)
+			lines.Buffer(nil, 32<<20)
+			for lines.Scan() {
+				m := &tenancyv1alpha1.WatchProjectUsageResponse{}
+				if protojson.Unmarshal(lines.Bytes(), m) == nil {
+					msgs <- m
+				}
+			}
+		}()
+		return cmd, msgs
+	}
+	// spacing is the mean time between the samples of the messages that came
+	// so far, but for the first few, each stating every.
+	spacing := func(msgs chan *tenancyv1alpha1.WatchProjectUsageResponse, every time.Duration) time.Duration {
+		t.Helper()
+		var times []time.Time
+		for len(msgs) > 0 {
+			m := <-msgs
+			l := m.GetUsage().GetLatest()
+			if m.GetInterval().AsDuration() != every || l == nil {
+				t.Fatalf("a message every %v with a latest of %v, want every %v", m.GetInterval().AsDuration(), l, every)
+			}
+			if at := l.GetTime().AsTime(); len(times) == 0 || at.After(times[len(times)-1]) {
+				times = append(times, at)
+			}
+		}
+		if len(times) < 5 {
+			t.Fatalf("%d samples", len(times))
+		}
+		times = times[2:]
+		return times[len(times)-1].Sub(times[0]) / time.Duration(len(times)-1)
+	}
+	about := func(what string, got, want, within float64) {
+		t.Helper()
+		if math.Abs(got-want) > within*want {
+			t.Errorf("%s: %v, want about %v", what, got, want)
+		}
+	}
+
+	slow, slowCalm := measure("with nobody watching")
+	cmd, msgs := watch()
+	sameSlow, _ := measure("watched without the setting")
+	about("the API's wakes watched without the setting", sameSlow, slow, 0.3)
+	about("the seconds between samples without the setting", spacing(msgs, 10*time.Second).Seconds(), 10, 0.1)
+
+	c.applyYAML(projectYAML(project, ", fastUsageSampling: true"))
+	eventually(t, 15*time.Second, "the open watch sped up", func() (bool, string) {
+		if len(msgs) == 0 {
+			return false, "no message"
+		}
+		return (<-msgs).GetInterval().AsDuration() == 2*time.Second, ""
+	})
+	fast, fastCalm := measure("watched with the setting")
+	about("the seconds between samples with the setting", spacing(msgs, 2*time.Second).Seconds(), 2, 0.1)
+	if fast < 3*slow {
+		t.Errorf("the watched machines' API woke %v times a second, and %v with nobody watching; want it asked every two seconds", fast, slow)
+	}
+	about("the other project's API's wakes", fastCalm, slowCalm, 0.3)
+
+	// Killed, it closes nothing.
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait()
+	// Past the ten seconds its last ask has the node sample fast for.
+	time.Sleep(15 * time.Second)
+	after, _ := measure("after the watch was killed")
+	about("the API's wakes after the watch was killed", after, slow, 0.3)
+	c.applyYAML(projectYAML(project, ", fastUsageSampling: false"))
+	for _, name := range names {
+		c.cli("delete", "container", name)
+	}
+	c.cli("delete", "project", other)
 }

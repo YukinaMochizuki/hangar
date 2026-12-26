@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -195,8 +194,7 @@ type machineUsage struct {
 // boot starts vm's counters over if it booted since it was last sampled,
 // and lets its guest be asked again what the one before could not say.
 func (m *machineUsage) boot(vm driver.VM) {
-	project, _, _ := strings.Cut(vm.Machine, "/")
-	m.project, m.vcpus, m.memoryLimit, m.hostMemory, m.pool = project, vm.VCPUs, uint64(max(vm.MemoryMiB, 0))<<20, vm.Firmware, vm.Pool
+	m.project, m.vcpus, m.memoryLimit, m.hostMemory, m.pool = projectOf(vm), vm.VCPUs, uint64(max(vm.MemoryMiB, 0))<<20, vm.Firmware, vm.Pool
 	if m.started.Equal(vm.Started) {
 		return
 	}
@@ -375,18 +373,23 @@ type machineReading struct {
 	statsCannot, guestCannot, guestQuiet, vmmQuiet bool
 }
 
-// sampleUsage samples each running machine's usage, off the host lock, a
-// few at once, and forgets the machines no longer running. A container's
-// guest that let a call run out its time is not asked anything until it
-// answers again (guestReady), nor one that let the sampler's own call run
-// out its time, for usageQuiet.
+// sampleUsage samples each running machine's usage.
 func (a *Agent) sampleUsage(ctx context.Context) {
+	a.sampleInto(ctx, a.usages, a.cfg.UsagePoll, func(driver.VM) bool { return true })
+}
+
+// sampleInto samples into u, every poll, each running machine of
+// those in says, off the host lock, a few at once, and has it forget any
+// other. A container's guest that let a call run out its time is not asked
+// anything until it answers again (guestReady), nor one that let u's own
+// sampler's call run out its time, for usageQuiet. It says whether it did.
+func (a *Agent) sampleInto(ctx context.Context, u *usages, poll time.Duration, in func(driver.VM) bool) bool {
 	vms, err := a.cfg.Drivers.Hypervisor.VMs(ctx)
 	if err != nil {
 		a.cfg.Log.Debug("listing VMs to sample their usage", "error", err)
-		return
+		return false
 	}
-	vms = slices.DeleteFunc(vms, func(vm driver.VM) bool { return vm.State != driver.VMRunning || vm.FileShareServer })
+	vms = slices.DeleteFunc(vms, func(vm driver.VM) bool { return vm.State != driver.VMRunning || vm.FileShareServer || !in(vm) })
 	a.host.Lock()
 	slow := map[string]bool{}
 	for uid := range a.guests.slow {
@@ -394,21 +397,22 @@ func (a *Agent) sampleUsage(ctx context.Context) {
 	}
 	a.host.Unlock()
 	at := a.cfg.Clock.Now()
-	readings := a.usages.begin(at, vms, slow)
+	readings := u.begin(at, vms, slow)
 	var wg sync.WaitGroup
 	asks := make(chan struct{}, usageAsks)
 	for i := range readings {
 		asks <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-asks }()
-			a.readMachine(ctx, &readings[i])
+			a.readMachine(ctx, &readings[i], u.guestTimeout)
 		})
 	}
 	wg.Wait()
 	if ctx.Err() != nil {
-		return
+		return false
 	}
-	a.usages.record(at, readings, a.cfg.UsagePoll)
+	u.record(at, readings, poll)
+	return true
 }
 
 // begin forgets the machines not in vms, the running ones, and says what
@@ -436,9 +440,9 @@ func (u *usages) begin(at time.Time, vms []driver.VM, slow map[string]bool) []ma
 }
 
 // readMachine reads into r what its machine's host, VMM and guest say, the
-// latter two asked at once, so one that is frozen whole takes the time of
-// one.
-func (a *Agent) readMachine(ctx context.Context, r *machineReading) {
+// latter two at once and given timeout each, so one that is frozen whole
+// takes the time of one.
+func (a *Agent) readMachine(ctx context.Context, r *machineReading, timeout time.Duration) {
 	uid := r.vm.MachineUID
 	if used, err := a.cfg.Drivers.Hypervisor.Usage(ctx, uid); err != nil {
 		a.cfg.Log.Debug("reading the machine's usage", "machine_uid", uid, "error", err)
@@ -453,7 +457,7 @@ func (a *Agent) readMachine(ctx context.Context, r *machineReading) {
 	defer wg.Wait()
 	if r.askVMM {
 		wg.Go(func() {
-			vctx, cancel := context.WithTimeout(ctx, a.usages.guestTimeout)
+			vctx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			moved, err := a.cfg.Drivers.Hypervisor.Throughput(vctx, uid)
 			if err != nil {
@@ -467,7 +471,7 @@ func (a *Agent) readMachine(ctx context.Context, r *machineReading) {
 	if !r.askStats && !r.askMemory {
 		return
 	}
-	gctx, cancel := context.WithTimeout(ctx, a.usages.guestTimeout)
+	gctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	st, err := driver.GuestStats{}, error(nil)
 	if r.askStats {

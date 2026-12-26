@@ -112,9 +112,15 @@ type ProjectSpec struct {
 	// tenant's plan sets, may not be set. Only someone who may apply
 	// the tenant's projects at the tenant changes it, so a project's own
 	// owner cannot raise it.
-	Limits        *Limits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Limits *Limits `protobuf:"bytes,3,opt,name=limits,proto3" json:"limits,omitempty"`
+	// Whether watching the project's usage (WatchProjectUsage, hangar project
+	// usage --watch) samples its machines about every two seconds rather than
+	// ten, while someone watches. Only platform administrators change it, as
+	// it costs the nodes more; unset keeps what is stored, and is off for a
+	// project that never had it.
+	FastUsageSampling *bool `protobuf:"varint,4,opt,name=fast_usage_sampling,json=fastUsageSampling,proto3,oneof" json:"fast_usage_sampling,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ProjectSpec) Reset() {
@@ -166,6 +172,13 @@ func (x *ProjectSpec) GetLimits() *Limits {
 		return x.Limits
 	}
 	return nil
+}
+
+func (x *ProjectSpec) GetFastUsageSampling() bool {
+	if x != nil && x.FastUsageSampling != nil {
+		return *x.FastUsageSampling
+	}
+	return false
 }
 
 // ProjectStatus is the observed state of a project.
@@ -914,11 +927,13 @@ const file_hangar_tenancy_v1alpha1_project_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1a.hangar.meta.v1.ObjectMetaR\bmetadata\x128\n" +
 	"\x04spec\x18\x04 \x01(\v2$.hangar.tenancy.v1alpha1.ProjectSpecR\x04spec\x12>\n" +
 	"\x06status\x18\x05 \x01(\v2&.hangar.tenancy.v1alpha1.ProjectStatusR\x06status:\x1f\x8a\xb5\x18\x1b\n" +
-	"\aProject\x12\bprojects\x1a\x04proj \x02\"\x89\x01\n" +
+	"\aProject\x12\bprojects\x1a\x04proj \x02\"\xd6\x01\n" +
 	"\vProjectSpec\x12\x1e\n" +
 	"\x06tenant\x18\x01 \x01(\tB\x06\x8a\xb5\x18\x02\b\x01R\x06tenant\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x127\n" +
-	"\x06limits\x18\x03 \x01(\v2\x1f.hangar.tenancy.v1alpha1.LimitsR\x06limits\"\xa9\x02\n" +
+	"\x06limits\x18\x03 \x01(\v2\x1f.hangar.tenancy.v1alpha1.LimitsR\x06limits\x123\n" +
+	"\x13fast_usage_sampling\x18\x04 \x01(\bH\x00R\x11fastUsageSampling\x88\x01\x01B\x16\n" +
+	"\x14_fast_usage_sampling\"\xa9\x02\n" +
 	"\rProjectStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
 	"\n" +
@@ -1057,6 +1072,7 @@ func file_hangar_tenancy_v1alpha1_project_proto_init() {
 		return
 	}
 	file_hangar_tenancy_v1alpha1_plan_proto_init()
+	file_hangar_tenancy_v1alpha1_project_proto_msgTypes[1].OneofWrappers = []any{}
 	file_hangar_tenancy_v1alpha1_project_proto_msgTypes[11].OneofWrappers = []any{}
 	file_hangar_tenancy_v1alpha1_project_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}

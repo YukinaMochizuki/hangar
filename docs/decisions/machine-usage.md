@@ -39,14 +39,14 @@ each VM's unit, and, for what a guest uses of its memory, the guest itself.
 - **Memory depends on the kind.** A container's is what its guest says it
   uses, MemTotal less MemAvailable of its `/proc/meminfo`, asked of
   hangar-init (`Stats`, or `MemoryUsage` in a guest from before it): it is
-  what the tenant's processes take, cache the guest could free not counted. A guest that cannot say, from before it
-  could, gives no memory value, and is asked again only in its next boot;
-  one that does not answer in time is not asked again for a minute, so a
-  hung guest does not hold up the samples of the others. A virtual
-  machine's is its unit's `memory.current` on the host, since the platform
-  has no agent in its guest: it includes the guest's page cache and the
-  VMM's own overhead, and seldom shrinks. That is accepted, and the answer
-  says which of the two it is.
+  what the tenant's processes take, cache the guest could free not counted.
+  A guest that cannot say, from before it could, gives no memory value, and
+  is asked again only in its next boot; one that does not answer in time is
+  not asked again for a minute, so a hung guest does not hold up the samples
+  of the others. A virtual machine's is its unit's `memory.current` on the
+  host, since the platform has no agent in its guest: it includes the
+  guest's page cache and the VMM's own overhead, and seldom shrinks. That is
+  accepted, and the answer says which of the two it is.
 - **The answer says how far the machine is squeezed**: what its balloon
   holds now, `balloon_bytes`, read from Cloud Hypervisor as it is asked,
   not sampled, as a machine's memory pool changes it every few seconds

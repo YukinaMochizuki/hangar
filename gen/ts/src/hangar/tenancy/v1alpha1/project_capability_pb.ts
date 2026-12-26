@@ -4,8 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { MachineMemoryKind } from "../../compute/v1alpha1/machine_capability_pb";
 import { file_hangar_compute_v1alpha1_machine_capability } from "../../compute/v1alpha1/machine_capability_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/tenancy/v1alpha1/project_capability.proto.
  */
 export const file_hangar_tenancy_v1alpha1_project_capability: GenFile = /*@__PURE__*/
-  fileDesc("CjBoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9wcm9qZWN0X2NhcGFiaWxpdHkucHJvdG8SF2hhbmdhci50ZW5hbmN5LnYxYWxwaGExIlEKE1Byb2plY3RVc2FnZVJlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAimgIKFFByb2plY3RVc2FnZVJlc3BvbnNlEjoKBnBvaW50cxgBIAMoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVBvaW50EjoKBmxhdGVzdBgCIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVBvaW50EjkKCG1hY2hpbmVzGAMgAygLMicuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdE1hY2hpbmUSOQoFb3RoZXIYBCABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VQb2ludBIUCgxub2Rlc191bnJlYWQYBSABKAUi6QoKEVByb2plY3RVc2FnZVBvaW50EigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCG1hY2hpbmVzGAIgASgFEjgKBGNwdXMYAyABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBI5CgV2Y3B1cxgEIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkUKEWd1ZXN0X3VzZWRfbWVtb3J5GAUgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSSwoXZ3Vlc3RfdXNlZF9tZW1vcnlfbGltaXQYBiABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJEChBob3N0X2hlbGRfbWVtb3J5GAcgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSSgoWaG9zdF9oZWxkX21lbW9yeV9saW1pdBgIIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkMKD2Rpc2tfcmVhZF9ieXRlcxgJIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkQKEGRpc2tfd3JpdGVfYnl0ZXMYCiABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJBCg1kaXNrX3JlYWRfb3BzGAsgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQgoOZGlza193cml0ZV9vcHMYDCABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJJChVuZXR3b3JrX3JlY2VpdmVfYnl0ZXMYDSABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJKChZuZXR3b3JrX3RyYW5zbWl0X2J5dGVzGA4gASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQwoPZmlsZXN5c3RlbV91c2VkGA8gASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQwoPZmlsZXN5c3RlbV9zaXplGBAgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQAoMc3RvcmFnZV91c2VkGBEgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQAoMc3RvcmFnZV9zaXplGBIgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQAoMY3B1X3ByZXNzdXJlGBMgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQwoPbWVtb3J5X3ByZXNzdXJlGBQgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSPwoLaW9fcHJlc3N1cmUYFSABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbCJiChFQcm9qZWN0VXNhZ2VUb3RhbBISCgV2YWx1ZRgBIAEoAUgAiAEBEhgKEG1hY2hpbmVzX21pc3NpbmcYAiABKAUSFQoNbm9kZXNfbWlzc2luZxgDIAEoBUIICgZfdmFsdWUilAIKDlByb2plY3RNYWNoaW5lEgwKBGtpbmQYASABKAkSDAoEbmFtZRgCIAEoCRINCgV2Y3B1cxgDIAEoBRIaChJtZW1vcnlfbGltaXRfYnl0ZXMYBCABKAMSPwoLbWVtb3J5X2tpbmQYBSABKA4yKi5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5NYWNoaW5lTWVtb3J5S2luZBI8CgZwb2ludHMYBiADKAsyLC5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0TWFjaGluZVBvaW50EjwKBmxhdGVzdBgHIAEoCzIsLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RNYWNoaW5lUG9pbnQihAMKE1Byb2plY3RNYWNoaW5lUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoDY3B1GAIgASgBSACIAQESGQoMbWVtb3J5X2J5dGVzGAMgASgDSAGIAQESOwoEZGlzaxgEIAEoCzItLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RNYWNoaW5lRGlza0lPEkEKB25ldHdvcmsYBSABKAsyMC5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0TWFjaGluZU5ldHdvcmtJTxJBCghwcmVzc3VyZRgGIAEoCzIvLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RNYWNoaW5lUHJlc3N1cmUSOgoFZGlza3MYByADKAsyKy5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0TWFjaGluZURpc2tCBgoEX2NwdUIPCg1fbWVtb3J5X2J5dGVzImQKFFByb2plY3RNYWNoaW5lRGlza0lPEhIKCnJlYWRfYnl0ZXMYASABKAESEwoLd3JpdGVfYnl0ZXMYAiABKAESEAoIcmVhZF9vcHMYAyABKAESEQoJd3JpdGVfb3BzGAQgASgBIkgKF1Byb2plY3RNYWNoaW5lTmV0d29ya0lPEhUKDXJlY2VpdmVfYnl0ZXMYASABKAESFgoOdHJhbnNtaXRfYnl0ZXMYAiABKAEiQQoWUHJvamVjdE1hY2hpbmVQcmVzc3VyZRILCgNjcHUYASABKAESDgoGbWVtb3J5GAIgASgBEgoKAmlvGAMgASgBIocBChJQcm9qZWN0TWFjaGluZURpc2sSDAoEZGlzaxgBIAEoCRI7CgRraW5kGAIgASgOMi0uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdERpc2tTcGFjZUtpbmQSEgoKdXNlZF9ieXRlcxgDIAEoAxISCgpzaXplX2J5dGVzGAQgASgDKowBChRQcm9qZWN0RGlza1NwYWNlS2luZBInCiNQUk9KRUNUX0RJU0tfU1BBQ0VfS0lORF9VTlNQRUNJRklFRBAAEiYKIlBST0pFQ1RfRElTS19TUEFDRV9LSU5EX0ZJTEVTWVNURU0QARIjCh9QUk9KRUNUX0RJU0tfU1BBQ0VfS0lORF9TVE9SQUdFEAIyhwEKGFByb2plY3RDYXBhYmlsaXR5U2VydmljZRJrCgxQcm9qZWN0VXNhZ2USLC5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VSZXF1ZXN0Gi0uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlUmVzcG9uc2VChQIKG2NvbS5oYW5nYXIudGVuYW5jeS52MWFscGhhMUIWUHJvamVjdENhcGFiaWxpdHlQcm90b1ABWlBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci90ZW5hbmN5L3YxYWxwaGExO3RlbmFuY3l2MWFscGhhMaICA0hUWKoCF0hhbmdhci5UZW5hbmN5LlYxYWxwaGExygIXSGFuZ2FyXFRlbmFuY3lcVjFhbHBoYTHiAiNIYW5nYXJcVGVuYW5jeVxWMWFscGhhMVxHUEJNZXRhZGF0YeoCGUhhbmdhcjo6VGVuYW5jeTo6VjFhbHBoYTFiBnByb3RvMw", [file_google_protobuf_timestamp, file_hangar_compute_v1alpha1_machine_capability]);
+  fileDesc("CjBoYW5nYXIvdGVuYW5jeS92MWFscGhhMS9wcm9qZWN0X2NhcGFiaWxpdHkucHJvdG8SF2hhbmdhci50ZW5hbmN5LnYxYWxwaGExIlEKE1Byb2plY3RVc2FnZVJlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAimgIKFFByb2plY3RVc2FnZVJlc3BvbnNlEjoKBnBvaW50cxgBIAMoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVBvaW50EjoKBmxhdGVzdBgCIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVBvaW50EjkKCG1hY2hpbmVzGAMgAygLMicuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdE1hY2hpbmUSOQoFb3RoZXIYBCABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VQb2ludBIUCgxub2Rlc191bnJlYWQYBSABKAUiKwoYV2F0Y2hQcm9qZWN0VXNhZ2VSZXF1ZXN0Eg8KB3Byb2plY3QYASABKAkihgEKGVdhdGNoUHJvamVjdFVzYWdlUmVzcG9uc2USPAoFdXNhZ2UYASABKAsyLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VSZXNwb25zZRIrCghpbnRlcnZhbBgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiLpCgoRUHJvamVjdFVzYWdlUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIbWFjaGluZXMYAiABKAUSOAoEY3B1cxgDIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEjkKBXZjcHVzGAQgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSRQoRZ3Vlc3RfdXNlZF9tZW1vcnkYBSABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJLChdndWVzdF91c2VkX21lbW9yeV9saW1pdBgGIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkQKEGhvc3RfaGVsZF9tZW1vcnkYByABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJKChZob3N0X2hlbGRfbWVtb3J5X2xpbWl0GAggASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSQwoPZGlza19yZWFkX2J5dGVzGAkgASgLMiouaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdFVzYWdlVG90YWwSRAoQZGlza193cml0ZV9ieXRlcxgKIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkEKDWRpc2tfcmVhZF9vcHMYCyABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJCCg5kaXNrX3dyaXRlX29wcxgMIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkkKFW5ldHdvcmtfcmVjZWl2ZV9ieXRlcxgNIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsEkoKFm5ldHdvcmtfdHJhbnNtaXRfYnl0ZXMYDiABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJDCg9maWxlc3lzdGVtX3VzZWQYDyABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJDCg9maWxlc3lzdGVtX3NpemUYECABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJACgxzdG9yYWdlX3VzZWQYESABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJACgxzdG9yYWdlX3NpemUYEiABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJACgxjcHVfcHJlc3N1cmUYEyABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBJDCg9tZW1vcnlfcHJlc3N1cmUYFCABKAsyKi5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VUb3RhbBI/Cgtpb19wcmVzc3VyZRgVIAEoCzIqLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVRvdGFsImIKEVByb2plY3RVc2FnZVRvdGFsEhIKBXZhbHVlGAEgASgBSACIAQESGAoQbWFjaGluZXNfbWlzc2luZxgCIAEoBRIVCg1ub2Rlc19taXNzaW5nGAMgASgFQggKBl92YWx1ZSKUAgoOUHJvamVjdE1hY2hpbmUSDAoEa2luZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBXZjcHVzGAMgASgFEhoKEm1lbW9yeV9saW1pdF9ieXRlcxgEIAEoAxI/CgttZW1vcnlfa2luZBgFIAEoDjIqLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLk1hY2hpbmVNZW1vcnlLaW5kEjwKBnBvaW50cxgGIAMoCzIsLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RNYWNoaW5lUG9pbnQSPAoGbGF0ZXN0GAcgASgLMiwuaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdE1hY2hpbmVQb2ludCKEAwoTUHJvamVjdE1hY2hpbmVQb2ludBIoCgR0aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCgNjcHUYAiABKAFIAIgBARIZCgxtZW1vcnlfYnl0ZXMYAyABKANIAYgBARI7CgRkaXNrGAQgASgLMi0uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdE1hY2hpbmVEaXNrSU8SQQoHbmV0d29yaxgFIAEoCzIwLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RNYWNoaW5lTmV0d29ya0lPEkEKCHByZXNzdXJlGAYgASgLMi8uaGFuZ2FyLnRlbmFuY3kudjFhbHBoYTEuUHJvamVjdE1hY2hpbmVQcmVzc3VyZRI6CgVkaXNrcxgHIAMoCzIrLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RNYWNoaW5lRGlza0IGCgRfY3B1Qg8KDV9tZW1vcnlfYnl0ZXMiZAoUUHJvamVjdE1hY2hpbmVEaXNrSU8SEgoKcmVhZF9ieXRlcxgBIAEoARITCgt3cml0ZV9ieXRlcxgCIAEoARIQCghyZWFkX29wcxgDIAEoARIRCgl3cml0ZV9vcHMYBCABKAEiSAoXUHJvamVjdE1hY2hpbmVOZXR3b3JrSU8SFQoNcmVjZWl2ZV9ieXRlcxgBIAEoARIWCg50cmFuc21pdF9ieXRlcxgCIAEoASJBChZQcm9qZWN0TWFjaGluZVByZXNzdXJlEgsKA2NwdRgBIAEoARIOCgZtZW1vcnkYAiABKAESCgoCaW8YAyABKAEihwEKElByb2plY3RNYWNoaW5lRGlzaxIMCgRkaXNrGAEgASgJEjsKBGtpbmQYAiABKA4yLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0RGlza1NwYWNlS2luZBISCgp1c2VkX2J5dGVzGAMgASgDEhIKCnNpemVfYnl0ZXMYBCABKAMqjAEKFFByb2plY3REaXNrU3BhY2VLaW5kEicKI1BST0pFQ1RfRElTS19TUEFDRV9LSU5EX1VOU1BFQ0lGSUVEEAASJgoiUFJPSkVDVF9ESVNLX1NQQUNFX0tJTkRfRklMRVNZU1RFTRABEiMKH1BST0pFQ1RfRElTS19TUEFDRV9LSU5EX1NUT1JBR0UQAjKFAgoYUHJvamVjdENhcGFiaWxpdHlTZXJ2aWNlEmsKDFByb2plY3RVc2FnZRIsLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLlByb2plY3RVc2FnZVJlcXVlc3QaLS5oYW5nYXIudGVuYW5jeS52MWFscGhhMS5Qcm9qZWN0VXNhZ2VSZXNwb25zZRJ8ChFXYXRjaFByb2plY3RVc2FnZRIxLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLldhdGNoUHJvamVjdFVzYWdlUmVxdWVzdBoyLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExLldhdGNoUHJvamVjdFVzYWdlUmVzcG9uc2UwAUKFAgobY29tLmhhbmdhci50ZW5hbmN5LnYxYWxwaGExQhZQcm9qZWN0Q2FwYWJpbGl0eVByb3RvUAFaUGdpdGh1Yi5jb20vWXVraW5hTW9jaGl6dWtpL2hhbmdhci9nZW4vZ28vaGFuZ2FyL3RlbmFuY3kvdjFhbHBoYTE7dGVuYW5jeXYxYWxwaGExogIDSFRYqgIXSGFuZ2FyLlRlbmFuY3kuVjFhbHBoYTHKAhdIYW5nYXJcVGVuYW5jeVxWMWFscGhhMeICI0hhbmdhclxUZW5hbmN5XFYxYWxwaGExXEdQQk1ldGFkYXRh6gIZSGFuZ2FyOjpUZW5hbmN5OjpWMWFscGhhMWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_timestamp, file_hangar_compute_v1alpha1_machine_capability]);
 
 /**
  * @generated from message hangar.tenancy.v1alpha1.ProjectUsageRequest
@@ -96,6 +96,51 @@ export type ProjectUsageResponse = Message<"hangar.tenancy.v1alpha1.ProjectUsage
  */
 export const ProjectUsageResponseSchema: GenMessage<ProjectUsageResponse> = /*@__PURE__*/
   messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 1);
+
+/**
+ * @generated from message hangar.tenancy.v1alpha1.WatchProjectUsageRequest
+ */
+export type WatchProjectUsageRequest = Message<"hangar.tenancy.v1alpha1.WatchProjectUsageRequest"> & {
+  /**
+   * @generated from field: string project = 1;
+   */
+  project: string;
+};
+
+/**
+ * Describes the message hangar.tenancy.v1alpha1.WatchProjectUsageRequest.
+ * Use `create(WatchProjectUsageRequestSchema)` to create a new message.
+ */
+export const WatchProjectUsageRequestSchema: GenMessage<WatchProjectUsageRequest> = /*@__PURE__*/
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 2);
+
+/**
+ * @generated from message hangar.tenancy.v1alpha1.WatchProjectUsageResponse
+ */
+export type WatchProjectUsageResponse = Message<"hangar.tenancy.v1alpha1.WatchProjectUsageResponse"> & {
+  /**
+   * The usage, its points only those no message before had. The minutes a
+   * node was not read in stay without it: once nodes_unread is back to
+   * zero, ProjectUsage has them whole.
+   *
+   * @generated from field: hangar.tenancy.v1alpha1.ProjectUsageResponse usage = 1;
+   */
+  usage?: ProjectUsageResponse | undefined;
+
+  /**
+   * How often the watch answers now, and the nodes sample what latest says.
+   *
+   * @generated from field: google.protobuf.Duration interval = 2;
+   */
+  interval?: Duration | undefined;
+};
+
+/**
+ * Describes the message hangar.tenancy.v1alpha1.WatchProjectUsageResponse.
+ * Use `create(WatchProjectUsageResponseSchema)` to create a new message.
+ */
+export const WatchProjectUsageResponseSchema: GenMessage<WatchProjectUsageResponse> = /*@__PURE__*/
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 3);
 
 /**
  * ProjectUsagePoint is a project's totals at one time, or over the minute
@@ -240,7 +285,7 @@ export type ProjectUsagePoint = Message<"hangar.tenancy.v1alpha1.ProjectUsagePoi
  * Use `create(ProjectUsagePointSchema)` to create a new message.
  */
 export const ProjectUsagePointSchema: GenMessage<ProjectUsagePoint> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 2);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 4);
 
 /**
  * ProjectUsageTotal is one value of a project's, and what it leaves out.
@@ -282,7 +327,7 @@ export type ProjectUsageTotal = Message<"hangar.tenancy.v1alpha1.ProjectUsageTot
  * Use `create(ProjectUsageTotalSchema)` to create a new message.
  */
 export const ProjectUsageTotalSchema: GenMessage<ProjectUsageTotal> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 3);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 5);
 
 /**
  * ProjectMachine is a running machine's usage.
@@ -345,7 +390,7 @@ export type ProjectMachine = Message<"hangar.tenancy.v1alpha1.ProjectMachine"> &
  * Use `create(ProjectMachineSchema)` to create a new message.
  */
 export const ProjectMachineSchema: GenMessage<ProjectMachine> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 4);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 6);
 
 /**
  * ProjectMachinePoint is a machine's usage at one time, or over the minute
@@ -405,7 +450,7 @@ export type ProjectMachinePoint = Message<"hangar.tenancy.v1alpha1.ProjectMachin
  * Use `create(ProjectMachinePointSchema)` to create a new message.
  */
 export const ProjectMachinePointSchema: GenMessage<ProjectMachinePoint> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 5);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 7);
 
 /**
  * ProjectMachineDiskIO is what a machine read from and wrote to its disks,
@@ -440,7 +485,7 @@ export type ProjectMachineDiskIO = Message<"hangar.tenancy.v1alpha1.ProjectMachi
  * Use `create(ProjectMachineDiskIOSchema)` to create a new message.
  */
 export const ProjectMachineDiskIOSchema: GenMessage<ProjectMachineDiskIO> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 6);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 8);
 
 /**
  * ProjectMachineNetworkIO is what a machine received and sent on its
@@ -466,7 +511,7 @@ export type ProjectMachineNetworkIO = Message<"hangar.tenancy.v1alpha1.ProjectMa
  * Use `create(ProjectMachineNetworkIOSchema)` to create a new message.
  */
 export const ProjectMachineNetworkIOSchema: GenMessage<ProjectMachineNetworkIO> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 7);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 9);
 
 /**
  * ProjectMachinePressure is the share of the time, from 0 to 1, at least
@@ -497,7 +542,7 @@ export type ProjectMachinePressure = Message<"hangar.tenancy.v1alpha1.ProjectMac
  * Use `create(ProjectMachinePressureSchema)` to create a new message.
  */
 export const ProjectMachinePressureSchema: GenMessage<ProjectMachinePressure> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 8);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 10);
 
 /**
  * ProjectMachineDisk is what is used of one of a machine's disks.
@@ -533,7 +578,7 @@ export type ProjectMachineDisk = Message<"hangar.tenancy.v1alpha1.ProjectMachine
  * Use `create(ProjectMachineDiskSchema)` to create a new message.
  */
 export const ProjectMachineDiskSchema: GenMessage<ProjectMachineDisk> = /*@__PURE__*/
-  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 9);
+  messageDesc(file_hangar_tenancy_v1alpha1_project_capability, 11);
 
 /**
  * ProjectDiskSpaceKind is what a disk's space figures count.
@@ -596,6 +641,24 @@ export const ProjectCapabilityService: GenService<{
     methodKind: "unary";
     input: typeof ProjectUsageRequestSchema;
     output: typeof ProjectUsageResponseSchema;
+  },
+  /**
+   * WatchProjectUsage answers as ProjectUsage does, again at each interval:
+   * the first message has the whole kept hour, each later one the latest
+   * sample and the minutes finished since the one before. The interval is
+   * ten seconds, or two in a project whose spec.fast_usage_sampling is set,
+   * whose machines the nodes then sample as often for as long as anyone
+   * watches; a change of the setting changes the interval of the watches
+   * open. It needs what ProjectUsage needs, and ends once the caller has it
+   * no longer. Each watch holds one of the tenant's machine_calls for each
+   * node.
+   *
+   * @generated from rpc hangar.tenancy.v1alpha1.ProjectCapabilityService.WatchProjectUsage
+   */
+  watchProjectUsage: {
+    methodKind: "server_streaming";
+    input: typeof WatchProjectUsageRequestSchema;
+    output: typeof WatchProjectUsageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_hangar_tenancy_v1alpha1_project_capability, 0);

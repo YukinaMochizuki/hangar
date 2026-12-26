@@ -34,6 +34,12 @@ message ProjectSpec {
   // the tenant's projects at the tenant changes it, so a project's own
   // owner cannot raise it.
   Limits limits = 3;
+  // Whether watching the project's usage (WatchProjectUsage, hangar project
+  // usage --watch) samples its machines about every two seconds rather than
+  // ten, while someone watches. Only platform administrators change it, as
+  // it costs the nodes more; unset keeps what is stored, and is off for a
+  // project that never had it.
+  optional bool fast_usage_sampling = 4;
 }
 
 // ProjectStatus is the observed state of a project.

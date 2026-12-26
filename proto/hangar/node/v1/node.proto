@@ -157,6 +157,11 @@ message ProjectUsageRequest {
   // Leaves out the points of minutes that began at this time or before;
   // unset leaves out none.
   google.protobuf.Timestamp since = 2;
+  // Has the node sample the project's machines about every two seconds too,
+  // for the ten seconds after each call that says so, and answer that
+  // sampler's last pass as the latest once it has made two. Points are as
+  // without it.
+  bool fast = 3;
 }
 
 message ProjectUsageResponse {

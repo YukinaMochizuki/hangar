@@ -173,7 +173,9 @@ credentials. The node is a separate root process on the same host.
     when it let the stream in (`auth.Recheck`). For a watch, that is
     platform membership and, for a watch of one project, the right to
     watch there. For an exec, an SSH tunnel or a log followed, it is
-    membership and the machine's capability. For a chunk of a custom
+    membership and the machine's capability. For a watch of a project's
+    usage, it is membership and the get of containers or virtual machines
+    there. For a chunk of a custom
     image's upload, a `PUT` held as a stream is, it is the right to apply
     the image. That catches the
     RoleBinding that granted access being deleted, and membership

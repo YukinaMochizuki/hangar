@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package hangar.tenancy.v1alpha1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "hangar/compute/v1alpha1/machine_capability.proto";
 
@@ -19,6 +20,16 @@ service ProjectCapabilityService {
   // time fails nothing: the totals say what they leave out. See
   // docs/decisions/project-usage.md.
   rpc ProjectUsage(ProjectUsageRequest) returns (ProjectUsageResponse);
+  // WatchProjectUsage answers as ProjectUsage does, again at each interval:
+  // the first message has the whole kept hour, each later one the latest
+  // sample and the minutes finished since the one before. The interval is
+  // ten seconds, or two in a project whose spec.fast_usage_sampling is set,
+  // whose machines the nodes then sample as often for as long as anyone
+  // watches; a change of the setting changes the interval of the watches
+  // open. It needs what ProjectUsage needs, and ends once the caller has it
+  // no longer. Each watch holds one of the tenant's machine_calls for each
+  // node.
+  rpc WatchProjectUsage(WatchProjectUsageRequest) returns (stream WatchProjectUsageResponse);
 }
 
 message ProjectUsageRequest {
@@ -48,6 +59,19 @@ message ProjectUsageResponse {
   // on in the last hour, could not be read, as one not connected; one they
   // are on now counts too while it has no sample lately.
   int32 nodes_unread = 5;
+}
+
+message WatchProjectUsageRequest {
+  string project = 1;
+}
+
+message WatchProjectUsageResponse {
+  // The usage, its points only those no message before had. The minutes a
+  // node was not read in stay without it: once nodes_unread is back to
+  // zero, ProjectUsage has them whole.
+  ProjectUsageResponse usage = 1;
+  // How often the watch answers now, and the nodes sample what latest says.
+  google.protobuf.Duration interval = 2;
 }
 
 // ProjectUsagePoint is a project's totals at one time, or over the minute

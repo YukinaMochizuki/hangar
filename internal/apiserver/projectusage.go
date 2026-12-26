@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	nodev1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/node/v1"
@@ -47,42 +46,60 @@ type projectCapabilities struct{ s *Server }
 // (docs/decisions/project-usage.md).
 func (h projectCapabilities) ProjectUsage(ctx context.Context, req *connect.Request[tenancyv1alpha1.ProjectUsageRequest]) (*connect.Response[tenancyv1alpha1.ProjectUsageResponse], error) {
 	s := h.s
-	b := s.backend(registry.Project)
-	p, err := b.begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	key := resource.Key{Name: req.Msg.GetProject()}
-	if err := b.checkKey(key); err != nil {
-		return nil, err
-	}
+	name := req.Msg.GetProject()
 	since := req.Msg.GetSince()
 	if since != nil {
 		if err := since.CheckValid(); err != nil {
 			return nil, invalid("since: %v", err)
 		}
 	}
-	if !s.readsMachinesOf(p, key.Name) {
-		return nil, denied("%s may not get containers or virtual machines in project %q", p, key.Name)
-	}
-	// Only a caller over every project gets this far for one that does not
-	// exist, and is told so.
-	project, err := s.get(ctx, registry.Project, key)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	if project == nil {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("project %q not found", key.Name))
-	}
-	view, err := s.projectView(ctx, key.Name)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	view.nodes, err = s.askProjectUsage(ctx, p, project.(*tenancyv1alpha1.Project).GetSpec().GetTenant(), key.Name, since)
+	p, project, err := s.projectToRead(ctx, name)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(view.answer(func(kind string) bool { return s.readsKindIn(p, kind, key.Name) })), nil
+	view, err := s.projectView(ctx, name)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	view.nodes, err = s.askProjectUsage(ctx, p, project.GetSpec().GetTenant(), &nodev1.ProjectUsageRequest{Project: name, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(view.answer(func(kind string) bool { return s.readsKindIn(p, kind, name) })), nil
+}
+
+// mayReadProjectUsage says who asks, if they may read the project's usage.
+func (s *Server) mayReadProjectUsage(ctx context.Context, project string) (auth.Principal, error) {
+	b := s.backend(registry.Project)
+	p, err := b.begin(ctx)
+	if err != nil {
+		return p, err
+	}
+	if err := b.checkKey(resource.Key{Name: project}); err != nil {
+		return p, err
+	}
+	if !s.readsKindIn(p, registry.Container.Kind, project) && !s.readsKindIn(p, registry.VirtualMachine.Kind, project) {
+		return p, denied("%s may not get containers or virtual machines in project %q", p, project)
+	}
+	return p, nil
+}
+
+// projectToRead is the project, for a caller who may read its usage.
+func (s *Server) projectToRead(ctx context.Context, name string) (auth.Principal, *tenancyv1alpha1.Project, error) {
+	p, err := s.mayReadProjectUsage(ctx, name)
+	if err != nil {
+		return p, nil, err
+	}
+	project, err := s.get(ctx, registry.Project, resource.Key{Name: name})
+	if err != nil {
+		return p, nil, apiError(err)
+	}
+	if project == nil {
+		// Only a caller over every project gets this far for one that does
+		// not exist.
+		return p, nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("project %q not found", name))
+	}
+	return p, project.(*tenancyv1alpha1.Project), nil
 }
 
 // readsKindIn says whether p may get the objects of kind in project; those
@@ -90,12 +107,6 @@ func (h projectCapabilities) ProjectUsage(ctx context.Context, req *connect.Requ
 func (s *Server) readsKindIn(p auth.Principal, kind, project string) bool {
 	r, ok := poolKinds[kind]
 	return ok && s.backend(r).allowed(p, authz.Get, authz.Target{Project: project})
-}
-
-// readsMachinesOf says whether p may get Containers or VirtualMachines in
-// project.
-func (s *Server) readsMachinesOf(p auth.Principal, project string) bool {
-	return s.readsKindIn(p, registry.Container.Kind, project) || s.readsKindIn(p, registry.VirtualMachine.Kind, project)
 }
 
 // projectNodes remembers when each node last reported on a machine or a Disk
@@ -240,38 +251,53 @@ func (s *Server) projectView(ctx context.Context, project string) (*projectUsage
 	return v, nil
 }
 
-// askProjectUsage asks every node what it keeps of project, as p: one with
-// nothing of it now may keep what a machine deleted since used. A node that
-// fails to say, as one not connected or that takes no more calls, is left
-// out; the error is that p, or the tenant, may open none.
-func (s *Server) askProjectUsage(ctx context.Context, p auth.Principal, tenant, project string, since *timestamppb.Timestamp) (map[string]*nodev1.ProjectUsageResponse, error) {
-	what := "project " + project + "'s usage"
+// usageOfProject names a read of project's usage in a call's errors.
+func usageOfProject(project string) string { return "project " + project + "'s usage" }
+
+// askProjectUsage asks every node for req, as p, each by a call of its own.
+func (s *Server) askProjectUsage(ctx context.Context, p auth.Principal, tenant string, req *nodev1.ProjectUsageRequest) (map[string]*nodev1.ProjectUsageResponse, error) {
+	what := usageOfProject(req.GetProject())
 	maxCalls, err := s.machineCallsOf(ctx, tenant, what)
 	if err != nil {
 		return nil, apiError(err)
 	}
+	// Never more at once than the tenant may hold open.
+	return s.askNodesProjectUsage(ctx, req.GetProject(), min(projectUsageAsks, maxCalls), func(node string) (*nodev1.ProjectUsageResponse, error) {
+		call, err := s.callNode(ctx, p, tenant, node, what)
+		if err != nil {
+			return nil, err
+		}
+		defer call.release()
+		return call.projectUsage(ctx, req, s.projectUsageTimeout)
+	})
+}
+
+// askNodesProjectUsage asks every node what it keeps of project, by ask,
+// atOnce of them at once: one with nothing of it now may keep what a
+// machine deleted since used. A node that fails to say, as one not
+// connected or that takes no more calls, is left out; the error is that the
+// caller, or the tenant, may open no more.
+func (s *Server) askNodesProjectUsage(ctx context.Context, project string, atOnce int, ask func(node string) (*nodev1.ProjectUsageResponse, error)) (map[string]*nodev1.ProjectUsageResponse, error) {
 	var (
 		wg   sync.WaitGroup
 		mu   sync.Mutex
 		read = map[string]*nodev1.ProjectUsageResponse{}
 		// refused are the nodes there was no call left for.
 		refused []string
-		// Never more at once than the tenant may hold open.
-		slots = make(chan struct{}, min(projectUsageAsks, maxCalls))
+		slots   = make(chan struct{}, atOnce)
 	)
-	ask := func(node string) error {
-		used, err := s.askNodeProjectUsage(ctx, p, tenant, project, node, what, since)
+	askOne := func(node string) error {
+		used, err := ask(node)
 		mu.Lock()
 		defer mu.Unlock()
-		var spent *callsSpentError
-		switch {
-		case err == nil:
+		if err == nil {
 			read[node] = used
-		case errors.As(err, &spent):
+			return nil
+		}
+		s.log.Debug("reading a project's usage from a node", "project", project, "node", node, "error", err)
+		if spent := (*callsSpentError)(nil); errors.As(err, &spent) {
 			refused = append(refused, node)
 			return err
-		default:
-			s.log.Debug("reading a project's usage from a node", "project", project, "node", node, "error", err)
 		}
 		return nil
 	}
@@ -279,31 +305,27 @@ func (s *Server) askProjectUsage(ctx context.Context, p auth.Principal, tenant, 
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			_ = ask(node)
+			_ = askOne(node)
 		})
 	}
 	wg.Wait()
 	// Those above may have taken each other's last calls: with them done,
 	// one is enough for the rest in turn.
 	for _, node := range slices.Clone(refused) {
-		if err := ask(node); err != nil {
+		if err := askOne(node); err != nil {
 			return read, cmp.Or(ctx.Err(), err)
 		}
 	}
 	return read, ctx.Err()
 }
 
-func (s *Server) askNodeProjectUsage(ctx context.Context, p auth.Principal, tenant, project, node, what string, since *timestamppb.Timestamp) (*nodev1.ProjectUsageResponse, error) {
-	call, err := s.callNode(ctx, p, tenant, node, what)
-	if err != nil {
-		return nil, err
-	}
-	defer call.release()
-	ctx, cancel := context.WithTimeout(ctx, s.projectUsageTimeout)
+// projectUsage asks the node for req, given timeout.
+func (c *nodeCall) projectUsage(ctx context.Context, req *nodev1.ProjectUsageRequest, timeout time.Duration) (*nodev1.ProjectUsageResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	used, err := call.reading(maxProjectUsageMessage).ProjectUsage(ctx, connect.NewRequest(&nodev1.ProjectUsageRequest{Project: project, Since: since}))
+	used, err := c.reading(maxProjectUsageMessage).ProjectUsage(ctx, connect.NewRequest(req))
 	if err != nil {
-		return nil, call.failed(err)
+		return nil, c.failed(err)
 	}
 	return used.Msg, nil
 }
