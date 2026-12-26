@@ -609,6 +609,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		wg.Go(func() { a.rootLoop(ctx) })
 		wg.Go(func() { a.tailnetLoop(ctx) })
 		wg.Go(func() { a.usageLoop(ctx) })
+		wg.Go(func() { a.spaceLoop(ctx) })
 		wg.Go(func() { a.creditLoop(ctx) })
 		wg.Go(func() { a.creditWriteLoop(ctx) })
 		wg.Go(func() { a.squeezeLoop(ctx) })

@@ -89,7 +89,9 @@ boot (`workload-secrets.md`).
 - **The node asks the agent what the guest uses of its memory.**
   `MemoryUsage` answers MemTotal and MemAvailable of `/proc/meminfo`, for a
   container's usage graph (`machine-usage.md`). Like the root's usage, it is
-  what the guest asserts, and shown to its own tenant alone.
+  what the guest asserts, and shown to its own tenant alone. `Stats` answers
+  it together with how long the guest's tasks waited for CPU, memory and IO,
+  and how full its filesystems are now (`project-usage.md`).
 - **Output goes to the virtio console, framed** (`internal/guest/console`):
   every write of the container's stdout and stderr, hangar-init's own
   messages, and, last, how the process ended. Cloud Hypervisor hands the

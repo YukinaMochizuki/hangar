@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/node/v1/node.proto.
  */
 export const file_hangar_node_v1_node: GenFile = /*@__PURE__*/
-  fileDesc("ChloYW5nYXIvbm9kZS92MS9ub2RlLnByb3RvEg5oYW5nYXIubm9kZS52MSJaChdMaXN0RmlsZVNoYXJlRGlyUmVxdWVzdBITCgttYWNoaW5lX3VpZBgBIAEoCRIMCgRwYXRoGAIgAygMEg0KBWFmdGVyGAMgASgMEg0KBWxpbWl0GAQgASgNIlwKGExpc3RGaWxlU2hhcmVEaXJSZXNwb25zZRIyCgdlbnRyaWVzGAEgAygLMiEuaGFuZ2FyLm5vZGUudjEuRmlsZVNoYXJlRGlyRW50cnkSDAoEbW9yZRgCIAEoCCKRAQoRRmlsZVNoYXJlRGlyRW50cnkSDAoEbmFtZRgBIAEoDBIvCgR0eXBlGAIgASgOMiEuaGFuZ2FyLm5vZGUudjEuRmlsZVNoYXJlRmlsZVR5cGUSDAoEc2l6ZRgDIAEoBBIvCgttb2RpZnlfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiKgoTTWFjaGluZVVzYWdlUmVxdWVzdBITCgttYWNoaW5lX3VpZBgBIAEoCSLlAwoUTWFjaGluZVVzYWdlUmVzcG9uc2USMwoNbWVtb3J5X3NvdXJjZRgBIAEoDjIcLmhhbmdhci5ub2RlLnYxLk1lbW9yeVNvdXJjZRIqCgZwb2ludHMYAiADKAsyGi5oYW5nYXIubm9kZS52MS5Vc2FnZVBvaW50EioKBmxhdGVzdBgDIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlUG9pbnQSGgoNYmFsbG9vbl9ieXRlcxgEIAEoBEgAiAEBEhwKD2NwdV9wb29sX3Nsb3dlZBgFIAEoAUgBiAEBEh8KEmNwdV9wb29sX21pbGxpX2NwdRgGIAEoA0gCiAEBEhkKDGNwdV9iYXNlbGluZRgHIAEoBUgDiAEBEhgKC2NwdV9jcmVkaXRzGAggASgBSASIAQESGwoOY3B1X2NyZWRpdF9jYXAYCSABKAFIBYgBARIVCghjcHVfaGVsZBgKIAEoCEgGiAEBQhAKDl9iYWxsb29uX2J5dGVzQhIKEF9jcHVfcG9vbF9zbG93ZWRCFQoTX2NwdV9wb29sX21pbGxpX2NwdUIPCg1fY3B1X2Jhc2VsaW5lQg4KDF9jcHVfY3JlZGl0c0IRCg9fY3B1X2NyZWRpdF9jYXBCCwoJX2NwdV9oZWxkIiMKE0NQVVBvb2xVc2FnZVJlcXVlc3QSDAoEcG9vbBgBIAEoCSLtAQoUQ1BVUG9vbFVzYWdlUmVzcG9uc2USEwoGc2xvd2VkGAEgASgBSACIAQESFgoJbWlsbGlfY3B1GAIgASgDSAGIAQESLgoHbWludXRlcxgDIAMoCzIdLmhhbmdhci5ub2RlLnYxLkNQVVBvb2xNaW51dGUSLwoLc2FtcGxlX3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KB21lbWJlcnMYBSADKAsyHS5oYW5nYXIubm9kZS52MS5DUFVQb29sTWVtYmVyQgkKB19zbG93ZWRCDAoKX21pbGxpX2NwdSJvCg1DUFVQb29sTWludXRlEigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnNsb3dlZBgCIAEoARIWCgltaWxsaV9jcHUYAyABKANIAIgBAUIMCgpfbWlsbGlfY3B1IkoKDUNQVVBvb2xNZW1iZXISEwoLbWFjaGluZV91aWQYASABKAkSFgoJbWlsbGlfY3B1GAIgASgDSACIAQFCDAoKX21pbGxpX2NwdSImChZNZW1vcnlQb29sVXNhZ2VSZXF1ZXN0EgwKBHBvb2wYASABKAkifQoXTWVtb3J5UG9vbFVzYWdlUmVzcG9uc2USLwoLc2FtcGxlX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKB21lbWJlcnMYAiADKAsyIC5oYW5nYXIubm9kZS52MS5NZW1vcnlQb29sTWVtYmVyIvMBChBNZW1vcnlQb29sTWVtYmVyEhMKC21hY2hpbmVfdWlkGAEgASgJEhcKCnNpemVfYnl0ZXMYAiABKARIAIgBARI+ChpiYWxsb29uX3VucmVzcG9uc2l2ZV9zaW5jZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNgoSbGFzdF9vb21fa2lsbF90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZCgxpbl91c2VfYnl0ZXMYBSABKARIAYgBAUINCgtfc2l6ZV9ieXRlc0IPCg1faW5fdXNlX2J5dGVzIm8KClVzYWdlUG9pbnQSKAoEdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCwoDY3B1GAIgASgBEhkKDG1lbW9yeV9ieXRlcxgDIAEoBEgAiAEBQg8KDV9tZW1vcnlfYnl0ZXMihQEKC0xvZ3NSZXF1ZXN0EhMKC21hY2hpbmVfdWlkGAEgASgJEg4KBmZvbGxvdxgCIAEoCBIXCgp0YWlsX2xpbmVzGAMgASgDSACIAQESKQoFc2luY2UYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQg0KC190YWlsX2xpbmVzIjoKDExvZ3NSZXNwb25zZRIqCgdyZWNvcmRzGAEgAygLMhkuaGFuZ2FyLm5vZGUudjEuTG9nUmVjb3JkIrUBCglMb2dSZWNvcmQSDAoEYm9vdBgBIAEoAxIpCgZzdHJlYW0YAiABKA4yGS5oYW5nYXIubm9kZS52MS5Mb2dTdHJlYW0SKAoEdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoEZGF0YRgEIAEoDEgAEioKBGV4aXQYBSABKAsyGi5oYW5nYXIubm9kZS52MS5FeGl0U3RhdHVzSABCCQoHY29udGVudCIqCgpFeGl0U3RhdHVzEgwKBGNvZGUYASABKAUSDgoGc2lnbmFsGAIgASgFIswBCgtFeGVjUmVxdWVzdBIqCgVzdGFydBgBIAEoCzIZLmhhbmdhci5ub2RlLnYxLkV4ZWNTdGFydEgAEg8KBXN0ZGluGAIgASgMSAASNQoLc3RkaW5fY2xvc2UYAyABKAsyHi5oYW5nYXIubm9kZS52MS5FeGVjU3RkaW5DbG9zZUgAEiwKBnJlc2l6ZRgEIAEoCzIaLmhhbmdhci5ub2RlLnYxLldpbmRvd1NpemVIABIQCgZzaWduYWwYBSABKAVIAEIJCgdtZXNzYWdlIqQBCglFeGVjU3RhcnQSEwoLbWFjaGluZV91aWQYASABKAkSDAoEYXJncxgCIAMoCRILCgNlbnYYAyADKAkSEwoLd29ya2luZ19kaXIYBCABKAkSDAoEdXNlchgFIAEoCRILCgN0dHkYBiABKAgSKAoEc2l6ZRgHIAEoCzIaLmhhbmdhci5ub2RlLnYxLldpbmRvd1NpemUSDQoFc3RkaW4YCCABKAgiEAoORXhlY1N0ZGluQ2xvc2UiKAoKV2luZG93U2l6ZRIMCgRyb3dzGAEgASgNEgwKBGNvbHMYAiABKA0iaQoMRXhlY1Jlc3BvbnNlEhAKBnN0ZG91dBgBIAEoDEgAEhAKBnN0ZGVychgCIAEoDEgAEioKBGV4aXQYAyABKAsyGi5oYW5nYXIubm9kZS52MS5FeGl0U3RhdHVzSABCCQoHbWVzc2FnZSI+CgpTU0hSZXF1ZXN0EhUKC21hY2hpbmVfdWlkGAEgASgJSAASDgoEZGF0YRgCIAEoDEgAQgkKB21lc3NhZ2UiGwoLU1NIUmVzcG9uc2USDAoEZGF0YRgBIAEoDCJiChJQb3J0Rm9yd2FyZFJlcXVlc3QSMQoFc3RhcnQYASABKAsyIC5oYW5nYXIubm9kZS52MS5Qb3J0Rm9yd2FyZFN0YXJ0SAASDgoEZGF0YRgCIAEoDEgAQgkKB21lc3NhZ2UiNQoQUG9ydEZvcndhcmRTdGFydBITCgttYWNoaW5lX3VpZBgBIAEoCRIMCgRwb3J0GAIgASgFIiMKE1BvcnRGb3J3YXJkUmVzcG9uc2USDAoEZGF0YRgBIAEoDCJjChhVcGxvYWRDdXN0b21JbWFnZVJlcXVlc3QSLAoFY2h1bmsYASABKAsyGy5oYW5nYXIubm9kZS52MS5VcGxvYWRDaHVua0gAEg4KBGRhdGEYAiABKAxIAEIJCgdtZXNzYWdlIlAKC1VwbG9hZENodW5rEhEKCWltYWdlX3VpZBgBIAEoCRIOCgZvZmZzZXQYAiABKAMSDgoGbGVuZ3RoGAMgASgDEg4KBnNoYTI1NhgEIAEoCSIzChlVcGxvYWRDdXN0b21JbWFnZVJlc3BvbnNlEhYKDnJlY2VpdmVkX2J5dGVzGAEgASgDIjAKG0dldEN1c3RvbUltYWdlVXBsb2FkUmVxdWVzdBIRCglpbWFnZV91aWQYASABKAkiNgocR2V0Q3VzdG9tSW1hZ2VVcGxvYWRSZXNwb25zZRIWCg5yZWNlaXZlZF9ieXRlcxgBIAEoAyKKAQoOQ29uc29sZVJlcXVlc3QSLQoFc3RhcnQYASABKAsyHC5oYW5nYXIubm9kZS52MS5Db25zb2xlU3RhcnRIABIPCgVpbnB1dBgCIAEoDEgAEi0KBnJlc2l6ZRgDIAEoCzIbLmhhbmdhci5ub2RlLnYxLkNvbnNvbGVTaXplSABCCQoHbWVzc2FnZSJFCgxDb25zb2xlU3RhcnQSEwoLbWFjaGluZV91aWQYASABKAkSEQoJcmVhZF9vbmx5GAIgASgIEg0KBWZvcmNlGAMgASgIIiwKC0NvbnNvbGVTaXplEg8KB2NvbHVtbnMYASABKA0SDAoEcm93cxgCIAEoDSJuCg9Db25zb2xlUmVzcG9uc2USEAoGb3V0cHV0GAEgASgMSAASLQoFc3RhdGUYAiABKAsyHC5oYW5nYXIubm9kZS52MS5Db25zb2xlU3RhdGVIABIPCgVlbmRlZBgDIAEoCUgAQgkKB21lc3NhZ2UiSAoMQ29uc29sZVN0YXRlEg0KBWlucHV0GAEgASgIEikKBHNpemUYAiABKAsyGy5oYW5nYXIubm9kZS52MS5Db25zb2xlU2l6ZSrBAQoRRmlsZVNoYXJlRmlsZVR5cGUSJAogRklMRV9TSEFSRV9GSUxFX1RZUEVfVU5TUEVDSUZJRUQQABIgChxGSUxFX1NIQVJFX0ZJTEVfVFlQRV9SRUdVTEFSEAESIgoeRklMRV9TSEFSRV9GSUxFX1RZUEVfRElSRUNUT1JZEAISIAocRklMRV9TSEFSRV9GSUxFX1RZUEVfU1lNTElOSxADEh4KGkZJTEVfU0hBUkVfRklMRV9UWVBFX09USEVSEAQqaAoMTWVtb3J5U291cmNlEh0KGU1FTU9SWV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIcChhNRU1PUllfU09VUkNFX0dVRVNUX1VTRUQQARIbChdNRU1PUllfU09VUkNFX0hPU1RfSEVMRBACKn8KCUxvZ1N0cmVhbRIaChZMT0dfU1RSRUFNX1VOU1BFQ0lGSUVEEAASFQoRTE9HX1NUUkVBTV9TVERPVVQQARIVChFMT0dfU1RSRUFNX1NUREVSUhACEhMKD0xPR19TVFJFQU1fSU5JVBADEhMKD0xPR19TVFJFQU1fRVhJVBAEMukHCgtOb2RlU2VydmljZRJDCgRMb2dzEhsuaGFuZ2FyLm5vZGUudjEuTG9nc1JlcXVlc3QaHC5oYW5nYXIubm9kZS52MS5Mb2dzUmVzcG9uc2UwARJFCgRFeGVjEhsuaGFuZ2FyLm5vZGUudjEuRXhlY1JlcXVlc3QaHC5oYW5nYXIubm9kZS52MS5FeGVjUmVzcG9uc2UoATABEkIKA1NTSBIaLmhhbmdhci5ub2RlLnYxLlNTSFJlcXVlc3QaGy5oYW5nYXIubm9kZS52MS5TU0hSZXNwb25zZSgBMAESWgoLUG9ydEZvcndhcmQSIi5oYW5nYXIubm9kZS52MS5Qb3J0Rm9yd2FyZFJlcXVlc3QaIy5oYW5nYXIubm9kZS52MS5Qb3J0Rm9yd2FyZFJlc3BvbnNlKAEwARJOCgdDb25zb2xlEh4uaGFuZ2FyLm5vZGUudjEuQ29uc29sZVJlcXVlc3QaHy5oYW5nYXIubm9kZS52MS5Db25zb2xlUmVzcG9uc2UoATABEmoKEVVwbG9hZEN1c3RvbUltYWdlEiguaGFuZ2FyLm5vZGUudjEuVXBsb2FkQ3VzdG9tSW1hZ2VSZXF1ZXN0GikuaGFuZ2FyLm5vZGUudjEuVXBsb2FkQ3VzdG9tSW1hZ2VSZXNwb25zZSgBEnEKFEdldEN1c3RvbUltYWdlVXBsb2FkEisuaGFuZ2FyLm5vZGUudjEuR2V0Q3VzdG9tSW1hZ2VVcGxvYWRSZXF1ZXN0GiwuaGFuZ2FyLm5vZGUudjEuR2V0Q3VzdG9tSW1hZ2VVcGxvYWRSZXNwb25zZRJZCgxNYWNoaW5lVXNhZ2USIy5oYW5nYXIubm9kZS52MS5NYWNoaW5lVXNhZ2VSZXF1ZXN0GiQuaGFuZ2FyLm5vZGUudjEuTWFjaGluZVVzYWdlUmVzcG9uc2USWQoMQ1BVUG9vbFVzYWdlEiMuaGFuZ2FyLm5vZGUudjEuQ1BVUG9vbFVzYWdlUmVxdWVzdBokLmhhbmdhci5ub2RlLnYxLkNQVVBvb2xVc2FnZVJlc3BvbnNlEmIKD01lbW9yeVBvb2xVc2FnZRImLmhhbmdhci5ub2RlLnYxLk1lbW9yeVBvb2xVc2FnZVJlcXVlc3QaJy5oYW5nYXIubm9kZS52MS5NZW1vcnlQb29sVXNhZ2VSZXNwb25zZRJlChBMaXN0RmlsZVNoYXJlRGlyEicuaGFuZ2FyLm5vZGUudjEuTGlzdEZpbGVTaGFyZURpclJlcXVlc3QaKC5oYW5nYXIubm9kZS52MS5MaXN0RmlsZVNoYXJlRGlyUmVzcG9uc2VCuQEKEmNvbS5oYW5nYXIubm9kZS52MUIJTm9kZVByb3RvUAFaPmdpdGh1Yi5jb20vWXVraW5hTW9jaGl6dWtpL2hhbmdhci9nZW4vZ28vaGFuZ2FyL25vZGUvdjE7bm9kZXYxogIDSE5YqgIOSGFuZ2FyLk5vZGUuVjHKAg5IYW5nYXJcTm9kZVxWMeICGkhhbmdhclxOb2RlXFYxXEdQQk1ldGFkYXRh6gIQSGFuZ2FyOjpOb2RlOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChloYW5nYXIvbm9kZS92MS9ub2RlLnByb3RvEg5oYW5nYXIubm9kZS52MSJaChdMaXN0RmlsZVNoYXJlRGlyUmVxdWVzdBITCgttYWNoaW5lX3VpZBgBIAEoCRIMCgRwYXRoGAIgAygMEg0KBWFmdGVyGAMgASgMEg0KBWxpbWl0GAQgASgNIlwKGExpc3RGaWxlU2hhcmVEaXJSZXNwb25zZRIyCgdlbnRyaWVzGAEgAygLMiEuaGFuZ2FyLm5vZGUudjEuRmlsZVNoYXJlRGlyRW50cnkSDAoEbW9yZRgCIAEoCCKRAQoRRmlsZVNoYXJlRGlyRW50cnkSDAoEbmFtZRgBIAEoDBIvCgR0eXBlGAIgASgOMiEuaGFuZ2FyLm5vZGUudjEuRmlsZVNoYXJlRmlsZVR5cGUSDAoEc2l6ZRgDIAEoBBIvCgttb2RpZnlfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiKgoTTWFjaGluZVVzYWdlUmVxdWVzdBITCgttYWNoaW5lX3VpZBgBIAEoCSLlAwoUTWFjaGluZVVzYWdlUmVzcG9uc2USMwoNbWVtb3J5X3NvdXJjZRgBIAEoDjIcLmhhbmdhci5ub2RlLnYxLk1lbW9yeVNvdXJjZRIqCgZwb2ludHMYAiADKAsyGi5oYW5nYXIubm9kZS52MS5Vc2FnZVBvaW50EioKBmxhdGVzdBgDIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlUG9pbnQSGgoNYmFsbG9vbl9ieXRlcxgEIAEoBEgAiAEBEhwKD2NwdV9wb29sX3Nsb3dlZBgFIAEoAUgBiAEBEh8KEmNwdV9wb29sX21pbGxpX2NwdRgGIAEoA0gCiAEBEhkKDGNwdV9iYXNlbGluZRgHIAEoBUgDiAEBEhgKC2NwdV9jcmVkaXRzGAggASgBSASIAQESGwoOY3B1X2NyZWRpdF9jYXAYCSABKAFIBYgBARIVCghjcHVfaGVsZBgKIAEoCEgGiAEBQhAKDl9iYWxsb29uX2J5dGVzQhIKEF9jcHVfcG9vbF9zbG93ZWRCFQoTX2NwdV9wb29sX21pbGxpX2NwdUIPCg1fY3B1X2Jhc2VsaW5lQg4KDF9jcHVfY3JlZGl0c0IRCg9fY3B1X2NyZWRpdF9jYXBCCwoJX2NwdV9oZWxkIlEKE1Byb2plY3RVc2FnZVJlcXVlc3QSDwoHcHJvamVjdBgBIAEoCRIpCgVzaW5jZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi4gEKFFByb2plY3RVc2FnZVJlc3BvbnNlEi0KCWdhdGhlcmluZxgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoGcG9pbnRzGAIgAygLMiEuaGFuZ2FyLm5vZGUudjEuUHJvamVjdFVzYWdlUG9pbnQSMQoGbGF0ZXN0GAMgASgLMiEuaGFuZ2FyLm5vZGUudjEuUHJvamVjdFVzYWdlUG9pbnQSNQoIbWFjaGluZXMYBCADKAsyIy5oYW5nYXIubm9kZS52MS5Qcm9qZWN0TWFjaGluZVVzYWdlIqUIChFQcm9qZWN0VXNhZ2VQb2ludBIoCgR0aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghtYWNoaW5lcxgCIAEoBRIoCgRjcHVzGAMgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBIpCgV2Y3B1cxgEIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlVG90YWwSMAoMZ3Vlc3RfbWVtb3J5GAUgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBI2ChJndWVzdF9tZW1vcnlfbGltaXQYBiABKAsyGi5oYW5nYXIubm9kZS52MS5Vc2FnZVRvdGFsEi8KC2hvc3RfbWVtb3J5GAcgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBI1ChFob3N0X21lbW9yeV9saW1pdBgIIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlVG90YWwSMwoPZGlza19yZWFkX2J5dGVzGAkgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBI0ChBkaXNrX3dyaXRlX2J5dGVzGAogASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBIxCg1kaXNrX3JlYWRfb3BzGAsgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBIyCg5kaXNrX3dyaXRlX29wcxgMIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlVG90YWwSOQoVbmV0d29ya19yZWNlaXZlX2J5dGVzGA0gASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBI6ChZuZXR3b3JrX3RyYW5zbWl0X2J5dGVzGA4gASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBIzCg9maWxlc3lzdGVtX3VzZWQYDyABKAsyGi5oYW5nYXIubm9kZS52MS5Vc2FnZVRvdGFsEjMKD2ZpbGVzeXN0ZW1fc2l6ZRgQIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlVG90YWwSMAoMc3RvcmFnZV91c2VkGBEgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBIwCgxzdG9yYWdlX3NpemUYEiABKAsyGi5oYW5nYXIubm9kZS52MS5Vc2FnZVRvdGFsEjAKDGNwdV9wcmVzc3VyZRgTIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlVG90YWwSMwoPbWVtb3J5X3ByZXNzdXJlGBQgASgLMhouaGFuZ2FyLm5vZGUudjEuVXNhZ2VUb3RhbBIvCgtpb19wcmVzc3VyZRgVIAEoCzIaLmhhbmdhci5ub2RlLnYxLlVzYWdlVG90YWwiVQoKVXNhZ2VUb3RhbBISCgV2YWx1ZRgBIAEoAUgAiAEBEhgKEG1hY2hpbmVzX21pc3NpbmcYAiABKAUSDwoHY291bnRlZBgDIAEoBUIICgZfdmFsdWUi6gEKE1Byb2plY3RNYWNoaW5lVXNhZ2USEwoLbWFjaGluZV91aWQYASABKAkSDQoFdmNwdXMYAiABKAUSFAoMbWVtb3J5X2xpbWl0GAMgASgEEjMKDW1lbW9yeV9zb3VyY2UYBCABKA4yHC5oYW5nYXIubm9kZS52MS5NZW1vcnlTb3VyY2USMQoGcG9pbnRzGAUgAygLMiEuaGFuZ2FyLm5vZGUudjEuTWFjaGluZVVzYWdlUG9pbnQSMQoGbGF0ZXN0GAYgASgLMiEuaGFuZ2FyLm5vZGUudjEuTWFjaGluZVVzYWdlUG9pbnQi/wIKEU1hY2hpbmVVc2FnZVBvaW50EigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKA2NwdRgCIAEoAUgAiAEBEhkKDG1lbW9yeV9ieXRlcxgDIAEoBEgBiAEBEiwKBGRpc2sYBCABKAsyHi5oYW5nYXIubm9kZS52MS5EaXNrVGhyb3VnaHB1dBIyCgduZXR3b3JrGAUgASgLMiEuaGFuZ2FyLm5vZGUudjEuTmV0d29ya1Rocm91Z2hwdXQSMQoIcHJlc3N1cmUYBiABKAsyHy5oYW5nYXIubm9kZS52MS5NYWNoaW5lUHJlc3N1cmUSLwoFZGlza3MYByADKAsyIC5oYW5nYXIubm9kZS52MS5NYWNoaW5lRGlza1NwYWNlEhsKE2ZpbGVzeXN0ZW1zX21pc3NpbmcYCCABKAgSFwoPc3RvcmFnZV9taXNzaW5nGAkgASgIQgYKBF9jcHVCDwoNX21lbW9yeV9ieXRlcyJeCg5EaXNrVGhyb3VnaHB1dBISCgpyZWFkX2J5dGVzGAEgASgBEhMKC3dyaXRlX2J5dGVzGAIgASgBEhAKCHJlYWRfb3BzGAMgASgBEhEKCXdyaXRlX29wcxgEIAEoASJCChFOZXR3b3JrVGhyb3VnaHB1dBIVCg1yZWNlaXZlX2J5dGVzGAEgASgBEhYKDnRyYW5zbWl0X2J5dGVzGAIgASgBIjoKD01hY2hpbmVQcmVzc3VyZRILCgNjcHUYASABKAESDgoGbWVtb3J5GAIgASgBEgoKAmlvGAMgASgBInEKEE1hY2hpbmVEaXNrU3BhY2USEAoIZGlza191aWQYASABKAkSLwoGc291cmNlGAIgASgOMh8uaGFuZ2FyLm5vZGUudjEuRGlza1NwYWNlU291cmNlEgwKBHVzZWQYAyABKAQSDAoEc2l6ZRgEIAEoBCIjChNDUFVQb29sVXNhZ2VSZXF1ZXN0EgwKBHBvb2wYASABKAki7QEKFENQVVBvb2xVc2FnZVJlc3BvbnNlEhMKBnNsb3dlZBgBIAEoAUgAiAEBEhYKCW1pbGxpX2NwdRgCIAEoA0gBiAEBEi4KB21pbnV0ZXMYAyADKAsyHS5oYW5nYXIubm9kZS52MS5DUFVQb29sTWludXRlEi8KC3NhbXBsZV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgdtZW1iZXJzGAUgAygLMh0uaGFuZ2FyLm5vZGUudjEuQ1BVUG9vbE1lbWJlckIJCgdfc2xvd2VkQgwKCl9taWxsaV9jcHUibwoNQ1BVUG9vbE1pbnV0ZRIoCgR0aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZzbG93ZWQYAiABKAESFgoJbWlsbGlfY3B1GAMgASgDSACIAQFCDAoKX21pbGxpX2NwdSJKCg1DUFVQb29sTWVtYmVyEhMKC21hY2hpbmVfdWlkGAEgASgJEhYKCW1pbGxpX2NwdRgCIAEoA0gAiAEBQgwKCl9taWxsaV9jcHUiJgoWTWVtb3J5UG9vbFVzYWdlUmVxdWVzdBIMCgRwb29sGAEgASgJIn0KF01lbW9yeVBvb2xVc2FnZVJlc3BvbnNlEi8KC3NhbXBsZV90aW1lGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCgdtZW1iZXJzGAIgAygLMiAuaGFuZ2FyLm5vZGUudjEuTWVtb3J5UG9vbE1lbWJlciLzAQoQTWVtb3J5UG9vbE1lbWJlchITCgttYWNoaW5lX3VpZBgBIAEoCRIXCgpzaXplX2J5dGVzGAIgASgESACIAQESPgoaYmFsbG9vbl91bnJlc3BvbnNpdmVfc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEmxhc3Rfb29tX2tpbGxfdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoMaW5fdXNlX2J5dGVzGAUgASgESAGIAQFCDQoLX3NpemVfYnl0ZXNCDwoNX2luX3VzZV9ieXRlcyJvCgpVc2FnZVBvaW50EigKBHRpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA2NwdRgCIAEoARIZCgxtZW1vcnlfYnl0ZXMYAyABKARIAIgBAUIPCg1fbWVtb3J5X2J5dGVzIoUBCgtMb2dzUmVxdWVzdBITCgttYWNoaW5lX3VpZBgBIAEoCRIOCgZmb2xsb3cYAiABKAgSFwoKdGFpbF9saW5lcxgDIAEoA0gAiAEBEikKBXNpbmNlGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEINCgtfdGFpbF9saW5lcyI6CgxMb2dzUmVzcG9uc2USKgoHcmVjb3JkcxgBIAMoCzIZLmhhbmdhci5ub2RlLnYxLkxvZ1JlY29yZCK1AQoJTG9nUmVjb3JkEgwKBGJvb3QYASABKAMSKQoGc3RyZWFtGAIgASgOMhkuaGFuZ2FyLm5vZGUudjEuTG9nU3RyZWFtEigKBHRpbWUYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBGRhdGEYBCABKAxIABIqCgRleGl0GAUgASgLMhouaGFuZ2FyLm5vZGUudjEuRXhpdFN0YXR1c0gAQgkKB2NvbnRlbnQiKgoKRXhpdFN0YXR1cxIMCgRjb2RlGAEgASgFEg4KBnNpZ25hbBgCIAEoBSLMAQoLRXhlY1JlcXVlc3QSKgoFc3RhcnQYASABKAsyGS5oYW5nYXIubm9kZS52MS5FeGVjU3RhcnRIABIPCgVzdGRpbhgCIAEoDEgAEjUKC3N0ZGluX2Nsb3NlGAMgASgLMh4uaGFuZ2FyLm5vZGUudjEuRXhlY1N0ZGluQ2xvc2VIABIsCgZyZXNpemUYBCABKAsyGi5oYW5nYXIubm9kZS52MS5XaW5kb3dTaXplSAASEAoGc2lnbmFsGAUgASgFSABCCQoHbWVzc2FnZSKkAQoJRXhlY1N0YXJ0EhMKC21hY2hpbmVfdWlkGAEgASgJEgwKBGFyZ3MYAiADKAkSCwoDZW52GAMgAygJEhMKC3dvcmtpbmdfZGlyGAQgASgJEgwKBHVzZXIYBSABKAkSCwoDdHR5GAYgASgIEigKBHNpemUYByABKAsyGi5oYW5nYXIubm9kZS52MS5XaW5kb3dTaXplEg0KBXN0ZGluGAggASgIIhAKDkV4ZWNTdGRpbkNsb3NlIigKCldpbmRvd1NpemUSDAoEcm93cxgBIAEoDRIMCgRjb2xzGAIgASgNImkKDEV4ZWNSZXNwb25zZRIQCgZzdGRvdXQYASABKAxIABIQCgZzdGRlcnIYAiABKAxIABIqCgRleGl0GAMgASgLMhouaGFuZ2FyLm5vZGUudjEuRXhpdFN0YXR1c0gAQgkKB21lc3NhZ2UiPgoKU1NIUmVxdWVzdBIVCgttYWNoaW5lX3VpZBgBIAEoCUgAEg4KBGRhdGEYAiABKAxIAEIJCgdtZXNzYWdlIhsKC1NTSFJlc3BvbnNlEgwKBGRhdGEYASABKAwiYgoSUG9ydEZvcndhcmRSZXF1ZXN0EjEKBXN0YXJ0GAEgASgLMiAuaGFuZ2FyLm5vZGUudjEuUG9ydEZvcndhcmRTdGFydEgAEg4KBGRhdGEYAiABKAxIAEIJCgdtZXNzYWdlIjUKEFBvcnRGb3J3YXJkU3RhcnQSEwoLbWFjaGluZV91aWQYASABKAkSDAoEcG9ydBgCIAEoBSIjChNQb3J0Rm9yd2FyZFJlc3BvbnNlEgwKBGRhdGEYASABKAwiYwoYVXBsb2FkQ3VzdG9tSW1hZ2VSZXF1ZXN0EiwKBWNodW5rGAEgASgLMhsuaGFuZ2FyLm5vZGUudjEuVXBsb2FkQ2h1bmtIABIOCgRkYXRhGAIgASgMSABCCQoHbWVzc2FnZSJQCgtVcGxvYWRDaHVuaxIRCglpbWFnZV91aWQYASABKAkSDgoGb2Zmc2V0GAIgASgDEg4KBmxlbmd0aBgDIAEoAxIOCgZzaGEyNTYYBCABKAkiMwoZVXBsb2FkQ3VzdG9tSW1hZ2VSZXNwb25zZRIWCg5yZWNlaXZlZF9ieXRlcxgBIAEoAyIwChtHZXRDdXN0b21JbWFnZVVwbG9hZFJlcXVlc3QSEQoJaW1hZ2VfdWlkGAEgASgJIjYKHEdldEN1c3RvbUltYWdlVXBsb2FkUmVzcG9uc2USFgoOcmVjZWl2ZWRfYnl0ZXMYASABKAMiigEKDkNvbnNvbGVSZXF1ZXN0Ei0KBXN0YXJ0GAEgASgLMhwuaGFuZ2FyLm5vZGUudjEuQ29uc29sZVN0YXJ0SAASDwoFaW5wdXQYAiABKAxIABItCgZyZXNpemUYAyABKAsyGy5oYW5nYXIubm9kZS52MS5Db25zb2xlU2l6ZUgAQgkKB21lc3NhZ2UiRQoMQ29uc29sZVN0YXJ0EhMKC21hY2hpbmVfdWlkGAEgASgJEhEKCXJlYWRfb25seRgCIAEoCBINCgVmb3JjZRgDIAEoCCIsCgtDb25zb2xlU2l6ZRIPCgdjb2x1bW5zGAEgASgNEgwKBHJvd3MYAiABKA0ibgoPQ29uc29sZVJlc3BvbnNlEhAKBm91dHB1dBgBIAEoDEgAEi0KBXN0YXRlGAIgASgLMhwuaGFuZ2FyLm5vZGUudjEuQ29uc29sZVN0YXRlSAASDwoFZW5kZWQYAyABKAlIAEIJCgdtZXNzYWdlIkgKDENvbnNvbGVTdGF0ZRINCgVpbnB1dBgBIAEoCBIpCgRzaXplGAIgASgLMhsuaGFuZ2FyLm5vZGUudjEuQ29uc29sZVNpemUqwQEKEUZpbGVTaGFyZUZpbGVUeXBlEiQKIEZJTEVfU0hBUkVfRklMRV9UWVBFX1VOU1BFQ0lGSUVEEAASIAocRklMRV9TSEFSRV9GSUxFX1RZUEVfUkVHVUxBUhABEiIKHkZJTEVfU0hBUkVfRklMRV9UWVBFX0RJUkVDVE9SWRACEiAKHEZJTEVfU0hBUkVfRklMRV9UWVBFX1NZTUxJTksQAxIeChpGSUxFX1NIQVJFX0ZJTEVfVFlQRV9PVEhFUhAEKnUKD0Rpc2tTcGFjZVNvdXJjZRIhCh1ESVNLX1NQQUNFX1NPVVJDRV9VTlNQRUNJRklFRBAAEiAKHERJU0tfU1BBQ0VfU09VUkNFX0ZJTEVTWVNURU0QARIdChlESVNLX1NQQUNFX1NPVVJDRV9TVE9SQUdFEAIqaAoMTWVtb3J5U291cmNlEh0KGU1FTU9SWV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIcChhNRU1PUllfU09VUkNFX0dVRVNUX1VTRUQQARIbChdNRU1PUllfU09VUkNFX0hPU1RfSEVMRBACKn8KCUxvZ1N0cmVhbRIaChZMT0dfU1RSRUFNX1VOU1BFQ0lGSUVEEAASFQoRTE9HX1NUUkVBTV9TVERPVVQQARIVChFMT0dfU1RSRUFNX1NUREVSUhACEhMKD0xPR19TVFJFQU1fSU5JVBADEhMKD0xPR19TVFJFQU1fRVhJVBAEMsQICgtOb2RlU2VydmljZRJDCgRMb2dzEhsuaGFuZ2FyLm5vZGUudjEuTG9nc1JlcXVlc3QaHC5oYW5nYXIubm9kZS52MS5Mb2dzUmVzcG9uc2UwARJFCgRFeGVjEhsuaGFuZ2FyLm5vZGUudjEuRXhlY1JlcXVlc3QaHC5oYW5nYXIubm9kZS52MS5FeGVjUmVzcG9uc2UoATABEkIKA1NTSBIaLmhhbmdhci5ub2RlLnYxLlNTSFJlcXVlc3QaGy5oYW5nYXIubm9kZS52MS5TU0hSZXNwb25zZSgBMAESWgoLUG9ydEZvcndhcmQSIi5oYW5nYXIubm9kZS52MS5Qb3J0Rm9yd2FyZFJlcXVlc3QaIy5oYW5nYXIubm9kZS52MS5Qb3J0Rm9yd2FyZFJlc3BvbnNlKAEwARJOCgdDb25zb2xlEh4uaGFuZ2FyLm5vZGUudjEuQ29uc29sZVJlcXVlc3QaHy5oYW5nYXIubm9kZS52MS5Db25zb2xlUmVzcG9uc2UoATABEmoKEVVwbG9hZEN1c3RvbUltYWdlEiguaGFuZ2FyLm5vZGUudjEuVXBsb2FkQ3VzdG9tSW1hZ2VSZXF1ZXN0GikuaGFuZ2FyLm5vZGUudjEuVXBsb2FkQ3VzdG9tSW1hZ2VSZXNwb25zZSgBEnEKFEdldEN1c3RvbUltYWdlVXBsb2FkEisuaGFuZ2FyLm5vZGUudjEuR2V0Q3VzdG9tSW1hZ2VVcGxvYWRSZXF1ZXN0GiwuaGFuZ2FyLm5vZGUudjEuR2V0Q3VzdG9tSW1hZ2VVcGxvYWRSZXNwb25zZRJZCgxNYWNoaW5lVXNhZ2USIy5oYW5nYXIubm9kZS52MS5NYWNoaW5lVXNhZ2VSZXF1ZXN0GiQuaGFuZ2FyLm5vZGUudjEuTWFjaGluZVVzYWdlUmVzcG9uc2USWQoMUHJvamVjdFVzYWdlEiMuaGFuZ2FyLm5vZGUudjEuUHJvamVjdFVzYWdlUmVxdWVzdBokLmhhbmdhci5ub2RlLnYxLlByb2plY3RVc2FnZVJlc3BvbnNlElkKDENQVVBvb2xVc2FnZRIjLmhhbmdhci5ub2RlLnYxLkNQVVBvb2xVc2FnZVJlcXVlc3QaJC5oYW5nYXIubm9kZS52MS5DUFVQb29sVXNhZ2VSZXNwb25zZRJiCg9NZW1vcnlQb29sVXNhZ2USJi5oYW5nYXIubm9kZS52MS5NZW1vcnlQb29sVXNhZ2VSZXF1ZXN0GicuaGFuZ2FyLm5vZGUudjEuTWVtb3J5UG9vbFVzYWdlUmVzcG9uc2USZQoQTGlzdEZpbGVTaGFyZURpchInLmhhbmdhci5ub2RlLnYxLkxpc3RGaWxlU2hhcmVEaXJSZXF1ZXN0GiguaGFuZ2FyLm5vZGUudjEuTGlzdEZpbGVTaGFyZURpclJlc3BvbnNlQrkBChJjb20uaGFuZ2FyLm5vZGUudjFCCU5vZGVQcm90b1ABWj5naXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci9ub2RlL3YxO25vZGV2MaICA0hOWKoCDkhhbmdhci5Ob2RlLlYxygIOSGFuZ2FyXE5vZGVcVjHiAhpIYW5nYXJcTm9kZVxWMVxHUEJNZXRhZGF0YeoCEEhhbmdhcjo6Tm9kZTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message hangar.node.v1.ListFileShareDirRequest
@@ -223,6 +223,501 @@ export const MachineUsageResponseSchema: GenMessage<MachineUsageResponse> = /*@_
   messageDesc(file_hangar_node_v1_node, 4);
 
 /**
+ * @generated from message hangar.node.v1.ProjectUsageRequest
+ */
+export type ProjectUsageRequest = Message<"hangar.node.v1.ProjectUsageRequest"> & {
+  /**
+   * @generated from field: string project = 1;
+   */
+  project: string;
+
+  /**
+   * Leaves out the points of minutes that began at this time or before;
+   * unset leaves out none.
+   *
+   * @generated from field: google.protobuf.Timestamp since = 2;
+   */
+  since?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message hangar.node.v1.ProjectUsageRequest.
+ * Use `create(ProjectUsageRequestSchema)` to create a new message.
+ */
+export const ProjectUsageRequestSchema: GenMessage<ProjectUsageRequest> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 5);
+
+/**
+ * @generated from message hangar.node.v1.ProjectUsageResponse
+ */
+export type ProjectUsageResponse = Message<"hangar.node.v1.ProjectUsageResponse"> & {
+  /**
+   * The minute the node is sampling in: it answers no point for it, and
+   * those before it no longer change. Unset until the node has sampled
+   * once.
+   *
+   * @generated from field: google.protobuf.Timestamp gathering = 1;
+   */
+  gathering?: Timestamp | undefined;
+
+  /**
+   * The project's totals on this node, a point for each minute of the last
+   * hour the node sampled in, oldest first.
+   *
+   * @generated from field: repeated hangar.node.v1.ProjectUsagePoint points = 2;
+   */
+  points: ProjectUsagePoint[];
+
+  /**
+   * The totals of the last pass of the sampler; unset once it is more than
+   * three polls old.
+   *
+   * @generated from field: hangar.node.v1.ProjectUsagePoint latest = 3;
+   */
+  latest?: ProjectUsagePoint | undefined;
+
+  /**
+   * The project's machines running at the last pass, by uid.
+   *
+   * @generated from field: repeated hangar.node.v1.ProjectMachineUsage machines = 4;
+   */
+  machines: ProjectMachineUsage[];
+};
+
+/**
+ * Describes the message hangar.node.v1.ProjectUsageResponse.
+ * Use `create(ProjectUsageResponseSchema)` to create a new message.
+ */
+export const ProjectUsageResponseSchema: GenMessage<ProjectUsageResponse> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 6);
+
+/**
+ * ProjectUsagePoint is a project's totals on a node at one time, or over
+ * the minute from it: a minute's are its samples' mean by time, but for
+ * disk space, the last sample's, and pressure.
+ *
+ * @generated from message hangar.node.v1.ProjectUsagePoint
+ */
+export type ProjectUsagePoint = Message<"hangar.node.v1.ProjectUsagePoint"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp time = 1;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * The project's running machines, FileShares' servers not counted; the
+   * most at once in a minute.
+   *
+   * @generated from field: int32 machines = 2;
+   */
+  machines: number;
+
+  /**
+   * The CPUs in use, and the running machines' vCPUs.
+   *
+   * @generated from field: hangar.node.v1.UsageTotal cpus = 3;
+   */
+  cpus?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal vcpus = 4;
+   */
+  vcpus?: UsageTotal | undefined;
+
+  /**
+   * The memory in use and the machines' own, in bytes, apart by what it
+   * counts (MemorySource).
+   *
+   * @generated from field: hangar.node.v1.UsageTotal guest_memory = 5;
+   */
+  guestMemory?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal guest_memory_limit = 6;
+   */
+  guestMemoryLimit?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal host_memory = 7;
+   */
+  hostMemory?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal host_memory_limit = 8;
+   */
+  hostMemoryLimit?: UsageTotal | undefined;
+
+  /**
+   * What the machines read from and wrote to their disks, in bytes and in
+   * operations a second.
+   *
+   * @generated from field: hangar.node.v1.UsageTotal disk_read_bytes = 9;
+   */
+  diskReadBytes?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal disk_write_bytes = 10;
+   */
+  diskWriteBytes?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal disk_read_ops = 11;
+   */
+  diskReadOps?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal disk_write_ops = 12;
+   */
+  diskWriteOps?: UsageTotal | undefined;
+
+  /**
+   * What the machines received and sent, in bytes a second.
+   *
+   * @generated from field: hangar.node.v1.UsageTotal network_receive_bytes = 13;
+   */
+  networkReceiveBytes?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal network_transmit_bytes = 14;
+   */
+  networkTransmitBytes?: UsageTotal | undefined;
+
+  /**
+   * Disk space used and its size, in bytes, apart by what it counts
+   * (DiskSpaceSource): in running containers' filesystems, and on every
+   * other disk of the project's on this node.
+   *
+   * @generated from field: hangar.node.v1.UsageTotal filesystem_used = 15;
+   */
+  filesystemUsed?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal filesystem_size = 16;
+   */
+  filesystemSize?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal storage_used = 17;
+   */
+  storageUsed?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal storage_size = 18;
+   */
+  storageSize?: UsageTotal | undefined;
+
+  /**
+   * The most any one machine waited, from 0 to 1 of the time: over the
+   * minute, the highest of the machines' own.
+   *
+   * @generated from field: hangar.node.v1.UsageTotal cpu_pressure = 19;
+   */
+  cpuPressure?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal memory_pressure = 20;
+   */
+  memoryPressure?: UsageTotal | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.UsageTotal io_pressure = 21;
+   */
+  ioPressure?: UsageTotal | undefined;
+};
+
+/**
+ * Describes the message hangar.node.v1.ProjectUsagePoint.
+ * Use `create(ProjectUsagePointSchema)` to create a new message.
+ */
+export const ProjectUsagePointSchema: GenMessage<ProjectUsagePoint> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 7);
+
+/**
+ * UsageTotal is one value of a project's on a node.
+ *
+ * @generated from message hangar.node.v1.UsageTotal
+ */
+export type UsageTotal = Message<"hangar.node.v1.UsageTotal"> & {
+  /**
+   * Unset when it is known of none of the machines it counts; zero when
+   * there are none.
+   *
+   * @generated from field: optional double value = 1;
+   */
+  value?: number | undefined;
+
+  /**
+   * How many running machines the value leaves out, their own not known;
+   * in a minute, the most at once.
+   *
+   * @generated from field: int32 machines_missing = 2;
+   */
+  machinesMissing: number;
+
+  /**
+   * How many machines, or disks, the value counts; in a minute, the most
+   * at once. A value of none is zero for want of anything to count, which
+   * says nothing of what another node leaves out.
+   *
+   * @generated from field: int32 counted = 3;
+   */
+  counted: number;
+};
+
+/**
+ * Describes the message hangar.node.v1.UsageTotal.
+ * Use `create(UsageTotalSchema)` to create a new message.
+ */
+export const UsageTotalSchema: GenMessage<UsageTotal> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 8);
+
+/**
+ * ProjectMachineUsage is what a running machine used.
+ *
+ * @generated from message hangar.node.v1.ProjectMachineUsage
+ */
+export type ProjectMachineUsage = Message<"hangar.node.v1.ProjectMachineUsage"> & {
+  /**
+   * @generated from field: string machine_uid = 1;
+   */
+  machineUid: string;
+
+  /**
+   * @generated from field: int32 vcpus = 2;
+   */
+  vcpus: number;
+
+  /**
+   * The machine's memory, in bytes, and what the points' memory counts.
+   *
+   * @generated from field: uint64 memory_limit = 3;
+   */
+  memoryLimit: bigint;
+
+  /**
+   * @generated from field: hangar.node.v1.MemorySource memory_source = 4;
+   */
+  memorySource: MemorySource;
+
+  /**
+   * As ProjectUsageResponse's, of the minutes the node sampled the machine
+   * in since it last started running.
+   *
+   * @generated from field: repeated hangar.node.v1.MachineUsagePoint points = 5;
+   */
+  points: MachineUsagePoint[];
+
+  /**
+   * The last pass's sample; unset once it is more than three polls old.
+   *
+   * @generated from field: hangar.node.v1.MachineUsagePoint latest = 6;
+   */
+  latest?: MachineUsagePoint | undefined;
+};
+
+/**
+ * Describes the message hangar.node.v1.ProjectMachineUsage.
+ * Use `create(ProjectMachineUsageSchema)` to create a new message.
+ */
+export const ProjectMachineUsageSchema: GenMessage<ProjectMachineUsage> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 9);
+
+/**
+ * MachineUsagePoint is a machine's usage at one time, or over the minute
+ * from it. A value the node could not tell is unset.
+ *
+ * @generated from message hangar.node.v1.MachineUsagePoint
+ */
+export type MachineUsagePoint = Message<"hangar.node.v1.MachineUsagePoint"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp time = 1;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * As UsagePoint's.
+   *
+   * @generated from field: optional double cpu = 2;
+   */
+  cpu?: number | undefined;
+
+  /**
+   * @generated from field: optional uint64 memory_bytes = 3;
+   */
+  memoryBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.DiskThroughput disk = 4;
+   */
+  disk?: DiskThroughput | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.NetworkThroughput network = 5;
+   */
+  network?: NetworkThroughput | undefined;
+
+  /**
+   * @generated from field: hangar.node.v1.MachinePressure pressure = 6;
+   */
+  pressure?: MachinePressure | undefined;
+
+  /**
+   * Its disks whose space is known.
+   *
+   * @generated from field: repeated hangar.node.v1.MachineDiskSpace disks = 7;
+   */
+  disks: MachineDiskSpace[];
+
+  /**
+   * In a last sample, whether any of its other disks, those not known, is
+   * one its guest answers for, and any one the storage does.
+   *
+   * @generated from field: bool filesystems_missing = 8;
+   */
+  filesystemsMissing: boolean;
+
+  /**
+   * @generated from field: bool storage_missing = 9;
+   */
+  storageMissing: boolean;
+};
+
+/**
+ * Describes the message hangar.node.v1.MachineUsagePoint.
+ * Use `create(MachineUsagePointSchema)` to create a new message.
+ */
+export const MachineUsagePointSchema: GenMessage<MachineUsagePoint> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 10);
+
+/**
+ * DiskThroughput is what a machine read from and wrote to its disks, all
+ * of them together, a second.
+ *
+ * @generated from message hangar.node.v1.DiskThroughput
+ */
+export type DiskThroughput = Message<"hangar.node.v1.DiskThroughput"> & {
+  /**
+   * @generated from field: double read_bytes = 1;
+   */
+  readBytes: number;
+
+  /**
+   * @generated from field: double write_bytes = 2;
+   */
+  writeBytes: number;
+
+  /**
+   * @generated from field: double read_ops = 3;
+   */
+  readOps: number;
+
+  /**
+   * @generated from field: double write_ops = 4;
+   */
+  writeOps: number;
+};
+
+/**
+ * Describes the message hangar.node.v1.DiskThroughput.
+ * Use `create(DiskThroughputSchema)` to create a new message.
+ */
+export const DiskThroughputSchema: GenMessage<DiskThroughput> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 11);
+
+/**
+ * NetworkThroughput is what a machine received and sent on its interfaces,
+ * all of them together, in bytes a second.
+ *
+ * @generated from message hangar.node.v1.NetworkThroughput
+ */
+export type NetworkThroughput = Message<"hangar.node.v1.NetworkThroughput"> & {
+  /**
+   * @generated from field: double receive_bytes = 1;
+   */
+  receiveBytes: number;
+
+  /**
+   * @generated from field: double transmit_bytes = 2;
+   */
+  transmitBytes: number;
+};
+
+/**
+ * Describes the message hangar.node.v1.NetworkThroughput.
+ * Use `create(NetworkThroughputSchema)` to create a new message.
+ */
+export const NetworkThroughputSchema: GenMessage<NetworkThroughput> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 12);
+
+/**
+ * MachinePressure is the share of the time, from 0 to 1, at least one of a
+ * guest's tasks waited for each resource, as the guest's own kernel says.
+ *
+ * @generated from message hangar.node.v1.MachinePressure
+ */
+export type MachinePressure = Message<"hangar.node.v1.MachinePressure"> & {
+  /**
+   * @generated from field: double cpu = 1;
+   */
+  cpu: number;
+
+  /**
+   * @generated from field: double memory = 2;
+   */
+  memory: number;
+
+  /**
+   * @generated from field: double io = 3;
+   */
+  io: number;
+};
+
+/**
+ * Describes the message hangar.node.v1.MachinePressure.
+ * Use `create(MachinePressureSchema)` to create a new message.
+ */
+export const MachinePressureSchema: GenMessage<MachinePressure> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 13);
+
+/**
+ * MachineDiskSpace is what is used of one of a machine's disks.
+ *
+ * @generated from message hangar.node.v1.MachineDiskSpace
+ */
+export type MachineDiskSpace = Message<"hangar.node.v1.MachineDiskSpace"> & {
+  /**
+   * The Disk's uid; empty for a container's root disk.
+   *
+   * @generated from field: string disk_uid = 1;
+   */
+  diskUid: string;
+
+  /**
+   * @generated from field: hangar.node.v1.DiskSpaceSource source = 2;
+   */
+  source: DiskSpaceSource;
+
+  /**
+   * In bytes.
+   *
+   * @generated from field: uint64 used = 3;
+   */
+  used: bigint;
+
+  /**
+   * @generated from field: uint64 size = 4;
+   */
+  size: bigint;
+};
+
+/**
+ * Describes the message hangar.node.v1.MachineDiskSpace.
+ * Use `create(MachineDiskSpaceSchema)` to create a new message.
+ */
+export const MachineDiskSpaceSchema: GenMessage<MachineDiskSpace> = /*@__PURE__*/
+  messageDesc(file_hangar_node_v1_node, 14);
+
+/**
  * @generated from message hangar.node.v1.CPUPoolUsageRequest
  */
 export type CPUPoolUsageRequest = Message<"hangar.node.v1.CPUPoolUsageRequest"> & {
@@ -239,7 +734,7 @@ export type CPUPoolUsageRequest = Message<"hangar.node.v1.CPUPoolUsageRequest"> 
  * Use `create(CPUPoolUsageRequestSchema)` to create a new message.
  */
 export const CPUPoolUsageRequestSchema: GenMessage<CPUPoolUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 5);
+  messageDesc(file_hangar_node_v1_node, 15);
 
 /**
  * @generated from message hangar.node.v1.CPUPoolUsageResponse
@@ -295,7 +790,7 @@ export type CPUPoolUsageResponse = Message<"hangar.node.v1.CPUPoolUsageResponse"
  * Use `create(CPUPoolUsageResponseSchema)` to create a new message.
  */
 export const CPUPoolUsageResponseSchema: GenMessage<CPUPoolUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 6);
+  messageDesc(file_hangar_node_v1_node, 16);
 
 /**
  * CPUPoolMinute is one minute of a CPU pool on a node.
@@ -333,7 +828,7 @@ export type CPUPoolMinute = Message<"hangar.node.v1.CPUPoolMinute"> & {
  * Use `create(CPUPoolMinuteSchema)` to create a new message.
  */
 export const CPUPoolMinuteSchema: GenMessage<CPUPoolMinute> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 7);
+  messageDesc(file_hangar_node_v1_node, 17);
 
 /**
  * CPUPoolMember is a VM running in a CPU pool's slice, as the usage
@@ -362,7 +857,7 @@ export type CPUPoolMember = Message<"hangar.node.v1.CPUPoolMember"> & {
  * Use `create(CPUPoolMemberSchema)` to create a new message.
  */
 export const CPUPoolMemberSchema: GenMessage<CPUPoolMember> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 8);
+  messageDesc(file_hangar_node_v1_node, 18);
 
 /**
  * @generated from message hangar.node.v1.MemoryPoolUsageRequest
@@ -381,7 +876,7 @@ export type MemoryPoolUsageRequest = Message<"hangar.node.v1.MemoryPoolUsageRequ
  * Use `create(MemoryPoolUsageRequestSchema)` to create a new message.
  */
 export const MemoryPoolUsageRequestSchema: GenMessage<MemoryPoolUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 9);
+  messageDesc(file_hangar_node_v1_node, 19);
 
 /**
  * @generated from message hangar.node.v1.MemoryPoolUsageResponse
@@ -407,7 +902,7 @@ export type MemoryPoolUsageResponse = Message<"hangar.node.v1.MemoryPoolUsageRes
  * Use `create(MemoryPoolUsageResponseSchema)` to create a new message.
  */
 export const MemoryPoolUsageResponseSchema: GenMessage<MemoryPoolUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 10);
+  messageDesc(file_hangar_node_v1_node, 20);
 
 /**
  * MemoryPoolMember is a running machine of a memory pool, as the squeeze
@@ -460,7 +955,7 @@ export type MemoryPoolMember = Message<"hangar.node.v1.MemoryPoolMember"> & {
  * Use `create(MemoryPoolMemberSchema)` to create a new message.
  */
 export const MemoryPoolMemberSchema: GenMessage<MemoryPoolMember> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 11);
+  messageDesc(file_hangar_node_v1_node, 21);
 
 /**
  * UsagePoint is a machine's usage at a time, or over the minute from it.
@@ -495,7 +990,7 @@ export type UsagePoint = Message<"hangar.node.v1.UsagePoint"> & {
  * Use `create(UsagePointSchema)` to create a new message.
  */
 export const UsagePointSchema: GenMessage<UsagePoint> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 12);
+  messageDesc(file_hangar_node_v1_node, 22);
 
 /**
  * @generated from message hangar.node.v1.LogsRequest
@@ -535,7 +1030,7 @@ export type LogsRequest = Message<"hangar.node.v1.LogsRequest"> & {
  * Use `create(LogsRequestSchema)` to create a new message.
  */
 export const LogsRequestSchema: GenMessage<LogsRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 13);
+  messageDesc(file_hangar_node_v1_node, 23);
 
 /**
  * @generated from message hangar.node.v1.LogsResponse
@@ -552,7 +1047,7 @@ export type LogsResponse = Message<"hangar.node.v1.LogsResponse"> & {
  * Use `create(LogsResponseSchema)` to create a new message.
  */
 export const LogsResponseSchema: GenMessage<LogsResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 14);
+  messageDesc(file_hangar_node_v1_node, 24);
 
 /**
  * LogRecord is one record of a console log. All but its boot is what the
@@ -605,7 +1100,7 @@ export type LogRecord = Message<"hangar.node.v1.LogRecord"> & {
  * Use `create(LogRecordSchema)` to create a new message.
  */
 export const LogRecordSchema: GenMessage<LogRecord> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 15);
+  messageDesc(file_hangar_node_v1_node, 25);
 
 /**
  * ExitStatus is how a container's process, or an exec's, ended.
@@ -631,7 +1126,7 @@ export type ExitStatus = Message<"hangar.node.v1.ExitStatus"> & {
  * Use `create(ExitStatusSchema)` to create a new message.
  */
 export const ExitStatusSchema: GenMessage<ExitStatus> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 16);
+  messageDesc(file_hangar_node_v1_node, 26);
 
 /**
  * @generated from message hangar.node.v1.ExecRequest
@@ -686,7 +1181,7 @@ export type ExecRequest = Message<"hangar.node.v1.ExecRequest"> & {
  * Use `create(ExecRequestSchema)` to create a new message.
  */
 export const ExecRequestSchema: GenMessage<ExecRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 17);
+  messageDesc(file_hangar_node_v1_node, 27);
 
 /**
  * ExecStart starts an exec's process. What it leaves empty is the
@@ -756,7 +1251,7 @@ export type ExecStart = Message<"hangar.node.v1.ExecStart"> & {
  * Use `create(ExecStartSchema)` to create a new message.
  */
 export const ExecStartSchema: GenMessage<ExecStart> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 18);
+  messageDesc(file_hangar_node_v1_node, 28);
 
 /**
  * @generated from message hangar.node.v1.ExecStdinClose
@@ -769,7 +1264,7 @@ export type ExecStdinClose = Message<"hangar.node.v1.ExecStdinClose"> & {
  * Use `create(ExecStdinCloseSchema)` to create a new message.
  */
 export const ExecStdinCloseSchema: GenMessage<ExecStdinClose> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 19);
+  messageDesc(file_hangar_node_v1_node, 29);
 
 /**
  * @generated from message hangar.node.v1.WindowSize
@@ -791,7 +1286,7 @@ export type WindowSize = Message<"hangar.node.v1.WindowSize"> & {
  * Use `create(WindowSizeSchema)` to create a new message.
  */
 export const WindowSizeSchema: GenMessage<WindowSize> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 20);
+  messageDesc(file_hangar_node_v1_node, 30);
 
 /**
  * @generated from message hangar.node.v1.ExecResponse
@@ -828,7 +1323,7 @@ export type ExecResponse = Message<"hangar.node.v1.ExecResponse"> & {
  * Use `create(ExecResponseSchema)` to create a new message.
  */
 export const ExecResponseSchema: GenMessage<ExecResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 21);
+  messageDesc(file_hangar_node_v1_node, 31);
 
 /**
  * @generated from message hangar.node.v1.SSHRequest
@@ -861,7 +1356,7 @@ export type SSHRequest = Message<"hangar.node.v1.SSHRequest"> & {
  * Use `create(SSHRequestSchema)` to create a new message.
  */
 export const SSHRequestSchema: GenMessage<SSHRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 22);
+  messageDesc(file_hangar_node_v1_node, 32);
 
 /**
  * @generated from message hangar.node.v1.SSHResponse
@@ -880,7 +1375,7 @@ export type SSHResponse = Message<"hangar.node.v1.SSHResponse"> & {
  * Use `create(SSHResponseSchema)` to create a new message.
  */
 export const SSHResponseSchema: GenMessage<SSHResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 23);
+  messageDesc(file_hangar_node_v1_node, 33);
 
 /**
  * @generated from message hangar.node.v1.PortForwardRequest
@@ -913,7 +1408,7 @@ export type PortForwardRequest = Message<"hangar.node.v1.PortForwardRequest"> & 
  * Use `create(PortForwardRequestSchema)` to create a new message.
  */
 export const PortForwardRequestSchema: GenMessage<PortForwardRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 24);
+  messageDesc(file_hangar_node_v1_node, 34);
 
 /**
  * PortForwardStart names what a port forward connects to.
@@ -939,7 +1434,7 @@ export type PortForwardStart = Message<"hangar.node.v1.PortForwardStart"> & {
  * Use `create(PortForwardStartSchema)` to create a new message.
  */
 export const PortForwardStartSchema: GenMessage<PortForwardStart> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 25);
+  messageDesc(file_hangar_node_v1_node, 35);
 
 /**
  * @generated from message hangar.node.v1.PortForwardResponse
@@ -958,7 +1453,7 @@ export type PortForwardResponse = Message<"hangar.node.v1.PortForwardResponse"> 
  * Use `create(PortForwardResponseSchema)` to create a new message.
  */
 export const PortForwardResponseSchema: GenMessage<PortForwardResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 26);
+  messageDesc(file_hangar_node_v1_node, 36);
 
 /**
  * @generated from message hangar.node.v1.UploadCustomImageRequest
@@ -991,7 +1486,7 @@ export type UploadCustomImageRequest = Message<"hangar.node.v1.UploadCustomImage
  * Use `create(UploadCustomImageRequestSchema)` to create a new message.
  */
 export const UploadCustomImageRequestSchema: GenMessage<UploadCustomImageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 27);
+  messageDesc(file_hangar_node_v1_node, 37);
 
 /**
  * UploadChunk says where a chunk of an upload goes.
@@ -1029,7 +1524,7 @@ export type UploadChunk = Message<"hangar.node.v1.UploadChunk"> & {
  * Use `create(UploadChunkSchema)` to create a new message.
  */
 export const UploadChunkSchema: GenMessage<UploadChunk> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 28);
+  messageDesc(file_hangar_node_v1_node, 38);
 
 /**
  * @generated from message hangar.node.v1.UploadCustomImageResponse
@@ -1046,7 +1541,7 @@ export type UploadCustomImageResponse = Message<"hangar.node.v1.UploadCustomImag
  * Use `create(UploadCustomImageResponseSchema)` to create a new message.
  */
 export const UploadCustomImageResponseSchema: GenMessage<UploadCustomImageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 29);
+  messageDesc(file_hangar_node_v1_node, 39);
 
 /**
  * @generated from message hangar.node.v1.GetCustomImageUploadRequest
@@ -1063,7 +1558,7 @@ export type GetCustomImageUploadRequest = Message<"hangar.node.v1.GetCustomImage
  * Use `create(GetCustomImageUploadRequestSchema)` to create a new message.
  */
 export const GetCustomImageUploadRequestSchema: GenMessage<GetCustomImageUploadRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 30);
+  messageDesc(file_hangar_node_v1_node, 40);
 
 /**
  * @generated from message hangar.node.v1.GetCustomImageUploadResponse
@@ -1080,7 +1575,7 @@ export type GetCustomImageUploadResponse = Message<"hangar.node.v1.GetCustomImag
  * Use `create(GetCustomImageUploadResponseSchema)` to create a new message.
  */
 export const GetCustomImageUploadResponseSchema: GenMessage<GetCustomImageUploadResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 31);
+  messageDesc(file_hangar_node_v1_node, 41);
 
 /**
  * ConsoleRequest is what a client of a firmware machine's interactive
@@ -1127,7 +1622,7 @@ export type ConsoleRequest = Message<"hangar.node.v1.ConsoleRequest"> & {
  * Use `create(ConsoleRequestSchema)` to create a new message.
  */
 export const ConsoleRequestSchema: GenMessage<ConsoleRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 32);
+  messageDesc(file_hangar_node_v1_node, 42);
 
 /**
  * ConsoleStart attaches a client to a machine's serial console.
@@ -1163,7 +1658,7 @@ export type ConsoleStart = Message<"hangar.node.v1.ConsoleStart"> & {
  * Use `create(ConsoleStartSchema)` to create a new message.
  */
 export const ConsoleStartSchema: GenMessage<ConsoleStart> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 33);
+  messageDesc(file_hangar_node_v1_node, 43);
 
 /**
  * ConsoleSize is a screen's size in character cells.
@@ -1187,7 +1682,7 @@ export type ConsoleSize = Message<"hangar.node.v1.ConsoleSize"> & {
  * Use `create(ConsoleSizeSchema)` to create a new message.
  */
 export const ConsoleSizeSchema: GenMessage<ConsoleSize> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 34);
+  messageDesc(file_hangar_node_v1_node, 44);
 
 /**
  * ConsoleResponse is what an attached client gets: its state first, then
@@ -1232,7 +1727,7 @@ export type ConsoleResponse = Message<"hangar.node.v1.ConsoleResponse"> & {
  * Use `create(ConsoleResponseSchema)` to create a new message.
  */
 export const ConsoleResponseSchema: GenMessage<ConsoleResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 35);
+  messageDesc(file_hangar_node_v1_node, 45);
 
 /**
  * ConsoleState is how a client is attached.
@@ -1260,7 +1755,7 @@ export type ConsoleState = Message<"hangar.node.v1.ConsoleState"> & {
  * Use `create(ConsoleStateSchema)` to create a new message.
  */
 export const ConsoleStateSchema: GenMessage<ConsoleState> = /*@__PURE__*/
-  messageDesc(file_hangar_node_v1_node, 36);
+  messageDesc(file_hangar_node_v1_node, 46);
 
 /**
  * @generated from enum hangar.node.v1.FileShareFileType
@@ -1301,6 +1796,41 @@ export const FileShareFileTypeSchema: GenEnum<FileShareFileType> = /*@__PURE__*/
   enumDesc(file_hangar_node_v1_node, 0);
 
 /**
+ * DiskSpaceSource is what a disk's space figures count.
+ *
+ * @generated from enum hangar.node.v1.DiskSpaceSource
+ */
+export enum DiskSpaceSource {
+  /**
+   * @generated from enum value: DISK_SPACE_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * What the guest's filesystem on it says is used, and its size: of the
+   * disks a running container mounts read-write.
+   *
+   * @generated from enum value: DISK_SPACE_SOURCE_FILESYSTEM = 1;
+   */
+  FILESYSTEM = 1,
+
+  /**
+   * The data the disk holds on its storage, before compression, its
+   * image's included, and the disk's size: of every other disk. What the
+   * guest deleted counts until it discards it.
+   *
+   * @generated from enum value: DISK_SPACE_SOURCE_STORAGE = 2;
+   */
+  STORAGE = 2,
+}
+
+/**
+ * Describes the enum hangar.node.v1.DiskSpaceSource.
+ */
+export const DiskSpaceSourceSchema: GenEnum<DiskSpaceSource> = /*@__PURE__*/
+  enumDesc(file_hangar_node_v1_node, 1);
+
+/**
  * MemorySource is what a machine's memory figures count.
  *
  * @generated from enum hangar.node.v1.MemorySource
@@ -1333,7 +1863,7 @@ export enum MemorySource {
  * Describes the enum hangar.node.v1.MemorySource.
  */
 export const MemorySourceSchema: GenEnum<MemorySource> = /*@__PURE__*/
-  enumDesc(file_hangar_node_v1_node, 1);
+  enumDesc(file_hangar_node_v1_node, 2);
 
 /**
  * LogStream says what a record carries.
@@ -1373,7 +1903,7 @@ export enum LogStream {
  * Describes the enum hangar.node.v1.LogStream.
  */
 export const LogStreamSchema: GenEnum<LogStream> = /*@__PURE__*/
-  enumDesc(file_hangar_node_v1_node, 2);
+  enumDesc(file_hangar_node_v1_node, 3);
 
 /**
  * NodeService is what the apiserver asks of a node agent about the
@@ -1489,6 +2019,20 @@ export const NodeService: GenService<{
     methodKind: "unary";
     input: typeof MachineUsageRequestSchema;
     output: typeof MachineUsageResponseSchema;
+  },
+  /**
+   * ProjectUsage says what a project's machines and disks on this node used
+   * over the last hour: the project's totals, which keep what a machine
+   * used before it stopped, and each running machine's own values. A
+   * project with nothing on this node has totals of no machines. See
+   * docs/decisions/project-usage.md.
+   *
+   * @generated from rpc hangar.node.v1.NodeService.ProjectUsage
+   */
+  projectUsage: {
+    methodKind: "unary";
+    input: typeof ProjectUsageRequestSchema;
+    output: typeof ProjectUsageResponseSchema;
   },
   /**
    * CPUPoolUsage says how often a CPU pool's limit held its VMs on this

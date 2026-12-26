@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -33,6 +35,38 @@ func (h *Hypervisor) Usage(_ context.Context, machineUID string) (driver.VMUsage
 		return driver.VMUsage{}, fmt.Errorf("machine %s has no running VM: %w", machineUID, err)
 	}
 	return u, err
+}
+
+// Throughput adds up the counters Cloud Hypervisor keeps of each of the
+// VM's devices, its boot's disks included.
+func (h *Hypervisor) Throughput(ctx context.Context, machineUID string) (driver.VMThroughput, error) {
+	if err := checkUID(machineUID); err != nil {
+		return driver.VMThroughput{}, err
+	}
+	// By device and counter: a disk's and an interface's are told apart by
+	// the counters they have, and the rest have neither's.
+	var counters map[string]map[string]json.Number
+	if err := h.chAPI(ctx, machineUID, http.MethodGet, "vm.counters", nil, &counters); err != nil {
+		return driver.VMThroughput{}, err
+	}
+	var t driver.VMThroughput
+	for dev, c := range counters {
+		for name, total := range map[string]*uint64{
+			"read_bytes": &t.DiskRead, "write_bytes": &t.DiskWritten, "read_ops": &t.DiskReads, "write_ops": &t.DiskWrites,
+			"rx_bytes": &t.NetReceived, "tx_bytes": &t.NetTransmitted,
+		} {
+			v, ok := c[name]
+			if !ok {
+				continue
+			}
+			n, err := strconv.ParseUint(v.String(), 10, 64)
+			if err != nil {
+				return driver.VMThroughput{}, fmt.Errorf("machine %s: %s of %s: %w", machineUID, name, dev, err)
+			}
+			*total += n
+		}
+	}
+	return t, nil
 }
 
 // readCgroupUsage reads cpu.stat's usage_usec and memory.current in the

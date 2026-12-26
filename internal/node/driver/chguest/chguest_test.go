@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -159,6 +161,40 @@ func TestMemoryUsageReachesTheNode(t *testing.T) {
 	old := guestOn(serveCH(t, agent.Port, &agent.Server{}, func() {}))
 	if _, err := old.MemoryUsage(t.Context(), "m1"); !errors.Is(err, driver.ErrGuestCannot) {
 		t.Errorf("a guest without StatMemory: %v, want ErrGuestCannot", err)
+	}
+}
+
+// TestStatsReachTheNode: what the guest's agent says it uses reaches the
+// node whole, pressure and filesystems it left out left out; a guest from
+// before it could is one that cannot.
+func TestStatsReachTheNode(t *testing.T) {
+	srv := &agent.Server{
+		StatMemory:   func() (agent.Memory, error) { return agent.Memory{Total: 1 << 30, Available: 3 << 28}, nil },
+		StatPressure: func() (agent.Pressure, error) { return agent.Pressure{CPU: 1500, Memory: 2, IO: math.MaxUint64}, nil },
+		StatFilesystems: func() []agent.Filesystem {
+			return []agent.Filesystem{{Size: 100, Used: 10}, {Device: "/dev/vdc", Size: 200, Used: 20}}
+		},
+	}
+	want := driver.GuestStats{
+		Memory:      driver.GuestMemory{Total: 1 << 30, Available: 3 << 28},
+		Pressure:    &driver.GuestPressure{CPU: 1500 * time.Microsecond, Memory: 2 * time.Microsecond, IO: math.MaxInt64 / time.Microsecond * time.Microsecond},
+		Filesystems: map[string]driver.FSUsage{"": {Size: 100, Used: 10}, "/dev/vdc": {Size: 200, Used: 20}},
+	}
+	g := guestOn(serveCH(t, agent.Port, srv, func() {}))
+	if st, err := g.Stats(t.Context(), "m1"); err != nil || !reflect.DeepEqual(st, want) {
+		t.Errorf("Stats: %+v %v, want %+v", st, err, want)
+	}
+	none := guestOn(serveCH(t, agent.Port, &agent.Server{
+		StatMemory:      srv.StatMemory,
+		StatPressure:    func() (agent.Pressure, error) { return agent.Pressure{}, errors.New("not counted") },
+		StatFilesystems: func() []agent.Filesystem { return nil },
+	}, func() {}))
+	if st, err := none.Stats(t.Context(), "m1"); err != nil || st.Pressure != nil || len(st.Filesystems) != 0 || st.Memory != want.Memory {
+		t.Errorf("Stats with memory alone: %+v %v", st, err)
+	}
+	old := guestOn(serveCH(t, agent.Port, &agent.Server{StatMemory: srv.StatMemory}, func() {}))
+	if _, err := old.Stats(t.Context(), "m1"); !errors.Is(err, driver.ErrGuestCannot) {
+		t.Errorf("a guest that says its memory alone: %v, want ErrGuestCannot", err)
 	}
 }
 

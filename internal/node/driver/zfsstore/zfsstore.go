@@ -1172,6 +1172,39 @@ func (s *Store) DeleteShareVolume(ctx context.Context, shareUID string) error {
 	return destroy(ctx, vol)
 }
 
+// Space reads logicalreferenced: what a volume holds, its clone's origin
+// included, before compression.
+func (s *Store) Space(ctx context.Context) (driver.Space, error) {
+	of := func(parent, prop string, name func(string) (string, error)) (map[string]driver.DiskSpace, error) {
+		rows, err := list(ctx, "volume", parent, "name", prop, "volsize", "logicalreferenced")
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]driver.DiskSpace{}
+		for _, row := range rows {
+			if vol, err := name(row[1]); err != nil || vol != row[0] {
+				continue // not ours
+			}
+			size, err1 := strconv.ParseInt(row[2], 10, 64)
+			used, err2 := strconv.ParseInt(row[3], 10, 64)
+			if err := errors.Join(err1, err2); err != nil {
+				return nil, fmt.Errorf("%s: %w", row[0], err)
+			}
+			out[row[1]] = driver.DiskSpace{Size: size, Used: used}
+		}
+		return out, nil
+	}
+	roots, err := of(s.roots(), propMachine, s.rootName)
+	if err != nil {
+		return driver.Space{}, err
+	}
+	volumes, err := of(s.disks(), propDisk, s.volumeName)
+	if err != nil {
+		return driver.Space{}, err
+	}
+	return driver.Space{Roots: roots, Volumes: volumes}, nil
+}
+
 func (s *Store) Capacity(ctx context.Context) (driver.Capacity, error) {
 	p, ok, err := props(ctx, s.cfg.Dataset, "used", "available")
 	if err == nil && !ok {

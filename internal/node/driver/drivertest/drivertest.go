@@ -735,6 +735,17 @@ func volumes(t *testing.T, h Host) {
 	if v2.Path == v1.Path {
 		t.Errorf("volumes share a device: %+v %+v", v1, v2)
 	}
+	// Each is listed with its size, and holds no more than that.
+	space, err := h.Storage.Space(ctx)
+	must(t, err)
+	for _, v := range []driver.Volume{grown, v2} {
+		if s, ok := space.Volumes[v.DiskUID]; !ok || s.Size != v.Size || s.Used < 0 || s.Used > v.Size {
+			t.Errorf("volume %+v holds %+v (%t)", v, s, ok)
+		}
+	}
+	if len(space.Volumes) != 2 || len(space.Roots) != 0 {
+		t.Errorf("space %+v, want two volumes'", space)
+	}
 	// Volumes are not root disks.
 	if roots, err := h.Storage.Roots(ctx); err != nil || len(roots) != 0 {
 		t.Errorf("roots %v %v", roots, err)

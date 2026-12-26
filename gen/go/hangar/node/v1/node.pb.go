@@ -84,6 +84,61 @@ func (FileShareFileType) EnumDescriptor() ([]byte, []int) {
 	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{0}
 }
 
+// DiskSpaceSource is what a disk's space figures count.
+type DiskSpaceSource int32
+
+const (
+	DiskSpaceSource_DISK_SPACE_SOURCE_UNSPECIFIED DiskSpaceSource = 0
+	// What the guest's filesystem on it says is used, and its size: of the
+	// disks a running container mounts read-write.
+	DiskSpaceSource_DISK_SPACE_SOURCE_FILESYSTEM DiskSpaceSource = 1
+	// The data the disk holds on its storage, before compression, its
+	// image's included, and the disk's size: of every other disk. What the
+	// guest deleted counts until it discards it.
+	DiskSpaceSource_DISK_SPACE_SOURCE_STORAGE DiskSpaceSource = 2
+)
+
+// Enum value maps for DiskSpaceSource.
+var (
+	DiskSpaceSource_name = map[int32]string{
+		0: "DISK_SPACE_SOURCE_UNSPECIFIED",
+		1: "DISK_SPACE_SOURCE_FILESYSTEM",
+		2: "DISK_SPACE_SOURCE_STORAGE",
+	}
+	DiskSpaceSource_value = map[string]int32{
+		"DISK_SPACE_SOURCE_UNSPECIFIED": 0,
+		"DISK_SPACE_SOURCE_FILESYSTEM":  1,
+		"DISK_SPACE_SOURCE_STORAGE":     2,
+	}
+)
+
+func (x DiskSpaceSource) Enum() *DiskSpaceSource {
+	p := new(DiskSpaceSource)
+	*p = x
+	return p
+}
+
+func (x DiskSpaceSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DiskSpaceSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_hangar_node_v1_node_proto_enumTypes[1].Descriptor()
+}
+
+func (DiskSpaceSource) Type() protoreflect.EnumType {
+	return &file_hangar_node_v1_node_proto_enumTypes[1]
+}
+
+func (x DiskSpaceSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DiskSpaceSource.Descriptor instead.
+func (DiskSpaceSource) EnumDescriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{1}
+}
+
 // MemorySource is what a machine's memory figures count.
 type MemorySource int32
 
@@ -123,11 +178,11 @@ func (x MemorySource) String() string {
 }
 
 func (MemorySource) Descriptor() protoreflect.EnumDescriptor {
-	return file_hangar_node_v1_node_proto_enumTypes[1].Descriptor()
+	return file_hangar_node_v1_node_proto_enumTypes[2].Descriptor()
 }
 
 func (MemorySource) Type() protoreflect.EnumType {
-	return &file_hangar_node_v1_node_proto_enumTypes[1]
+	return &file_hangar_node_v1_node_proto_enumTypes[2]
 }
 
 func (x MemorySource) Number() protoreflect.EnumNumber {
@@ -136,7 +191,7 @@ func (x MemorySource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MemorySource.Descriptor instead.
 func (MemorySource) EnumDescriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{1}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{2}
 }
 
 // LogStream says what a record carries.
@@ -180,11 +235,11 @@ func (x LogStream) String() string {
 }
 
 func (LogStream) Descriptor() protoreflect.EnumDescriptor {
-	return file_hangar_node_v1_node_proto_enumTypes[2].Descriptor()
+	return file_hangar_node_v1_node_proto_enumTypes[3].Descriptor()
 }
 
 func (LogStream) Type() protoreflect.EnumType {
-	return &file_hangar_node_v1_node_proto_enumTypes[2]
+	return &file_hangar_node_v1_node_proto_enumTypes[3]
 }
 
 func (x LogStream) Number() protoreflect.EnumNumber {
@@ -193,7 +248,7 @@ func (x LogStream) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LogStream.Descriptor instead.
 func (LogStream) EnumDescriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{2}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{3}
 }
 
 type ListFileShareDirRequest struct {
@@ -567,6 +622,884 @@ func (x *MachineUsageResponse) GetCpuHeld() bool {
 	return false
 }
 
+type ProjectUsageRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Project string                 `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	// Leaves out the points of minutes that began at this time or before;
+	// unset leaves out none.
+	Since         *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectUsageRequest) Reset() {
+	*x = ProjectUsageRequest{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectUsageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectUsageRequest) ProtoMessage() {}
+
+func (x *ProjectUsageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectUsageRequest.ProtoReflect.Descriptor instead.
+func (*ProjectUsageRequest) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ProjectUsageRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+func (x *ProjectUsageRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+type ProjectUsageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The minute the node is sampling in: it answers no point for it, and
+	// those before it no longer change. Unset until the node has sampled
+	// once.
+	Gathering *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=gathering,proto3" json:"gathering,omitempty"`
+	// The project's totals on this node, a point for each minute of the last
+	// hour the node sampled in, oldest first.
+	Points []*ProjectUsagePoint `protobuf:"bytes,2,rep,name=points,proto3" json:"points,omitempty"`
+	// The totals of the last pass of the sampler; unset once it is more than
+	// three polls old.
+	Latest *ProjectUsagePoint `protobuf:"bytes,3,opt,name=latest,proto3" json:"latest,omitempty"`
+	// The project's machines running at the last pass, by uid.
+	Machines      []*ProjectMachineUsage `protobuf:"bytes,4,rep,name=machines,proto3" json:"machines,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectUsageResponse) Reset() {
+	*x = ProjectUsageResponse{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectUsageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectUsageResponse) ProtoMessage() {}
+
+func (x *ProjectUsageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectUsageResponse.ProtoReflect.Descriptor instead.
+func (*ProjectUsageResponse) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ProjectUsageResponse) GetGathering() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Gathering
+	}
+	return nil
+}
+
+func (x *ProjectUsageResponse) GetPoints() []*ProjectUsagePoint {
+	if x != nil {
+		return x.Points
+	}
+	return nil
+}
+
+func (x *ProjectUsageResponse) GetLatest() *ProjectUsagePoint {
+	if x != nil {
+		return x.Latest
+	}
+	return nil
+}
+
+func (x *ProjectUsageResponse) GetMachines() []*ProjectMachineUsage {
+	if x != nil {
+		return x.Machines
+	}
+	return nil
+}
+
+// ProjectUsagePoint is a project's totals on a node at one time, or over
+// the minute from it: a minute's are its samples' mean by time, but for
+// disk space, the last sample's, and pressure.
+type ProjectUsagePoint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Time  *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
+	// The project's running machines, FileShares' servers not counted; the
+	// most at once in a minute.
+	Machines int32 `protobuf:"varint,2,opt,name=machines,proto3" json:"machines,omitempty"`
+	// The CPUs in use, and the running machines' vCPUs.
+	Cpus  *UsageTotal `protobuf:"bytes,3,opt,name=cpus,proto3" json:"cpus,omitempty"`
+	Vcpus *UsageTotal `protobuf:"bytes,4,opt,name=vcpus,proto3" json:"vcpus,omitempty"`
+	// The memory in use and the machines' own, in bytes, apart by what it
+	// counts (MemorySource).
+	GuestMemory      *UsageTotal `protobuf:"bytes,5,opt,name=guest_memory,json=guestMemory,proto3" json:"guest_memory,omitempty"`
+	GuestMemoryLimit *UsageTotal `protobuf:"bytes,6,opt,name=guest_memory_limit,json=guestMemoryLimit,proto3" json:"guest_memory_limit,omitempty"`
+	HostMemory       *UsageTotal `protobuf:"bytes,7,opt,name=host_memory,json=hostMemory,proto3" json:"host_memory,omitempty"`
+	HostMemoryLimit  *UsageTotal `protobuf:"bytes,8,opt,name=host_memory_limit,json=hostMemoryLimit,proto3" json:"host_memory_limit,omitempty"`
+	// What the machines read from and wrote to their disks, in bytes and in
+	// operations a second.
+	DiskReadBytes  *UsageTotal `protobuf:"bytes,9,opt,name=disk_read_bytes,json=diskReadBytes,proto3" json:"disk_read_bytes,omitempty"`
+	DiskWriteBytes *UsageTotal `protobuf:"bytes,10,opt,name=disk_write_bytes,json=diskWriteBytes,proto3" json:"disk_write_bytes,omitempty"`
+	DiskReadOps    *UsageTotal `protobuf:"bytes,11,opt,name=disk_read_ops,json=diskReadOps,proto3" json:"disk_read_ops,omitempty"`
+	DiskWriteOps   *UsageTotal `protobuf:"bytes,12,opt,name=disk_write_ops,json=diskWriteOps,proto3" json:"disk_write_ops,omitempty"`
+	// What the machines received and sent, in bytes a second.
+	NetworkReceiveBytes  *UsageTotal `protobuf:"bytes,13,opt,name=network_receive_bytes,json=networkReceiveBytes,proto3" json:"network_receive_bytes,omitempty"`
+	NetworkTransmitBytes *UsageTotal `protobuf:"bytes,14,opt,name=network_transmit_bytes,json=networkTransmitBytes,proto3" json:"network_transmit_bytes,omitempty"`
+	// Disk space used and its size, in bytes, apart by what it counts
+	// (DiskSpaceSource): in running containers' filesystems, and on every
+	// other disk of the project's on this node.
+	FilesystemUsed *UsageTotal `protobuf:"bytes,15,opt,name=filesystem_used,json=filesystemUsed,proto3" json:"filesystem_used,omitempty"`
+	FilesystemSize *UsageTotal `protobuf:"bytes,16,opt,name=filesystem_size,json=filesystemSize,proto3" json:"filesystem_size,omitempty"`
+	StorageUsed    *UsageTotal `protobuf:"bytes,17,opt,name=storage_used,json=storageUsed,proto3" json:"storage_used,omitempty"`
+	StorageSize    *UsageTotal `protobuf:"bytes,18,opt,name=storage_size,json=storageSize,proto3" json:"storage_size,omitempty"`
+	// The most any one machine waited, from 0 to 1 of the time: over the
+	// minute, the highest of the machines' own.
+	CpuPressure    *UsageTotal `protobuf:"bytes,19,opt,name=cpu_pressure,json=cpuPressure,proto3" json:"cpu_pressure,omitempty"`
+	MemoryPressure *UsageTotal `protobuf:"bytes,20,opt,name=memory_pressure,json=memoryPressure,proto3" json:"memory_pressure,omitempty"`
+	IoPressure     *UsageTotal `protobuf:"bytes,21,opt,name=io_pressure,json=ioPressure,proto3" json:"io_pressure,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ProjectUsagePoint) Reset() {
+	*x = ProjectUsagePoint{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectUsagePoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectUsagePoint) ProtoMessage() {}
+
+func (x *ProjectUsagePoint) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectUsagePoint.ProtoReflect.Descriptor instead.
+func (*ProjectUsagePoint) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ProjectUsagePoint) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetMachines() int32 {
+	if x != nil {
+		return x.Machines
+	}
+	return 0
+}
+
+func (x *ProjectUsagePoint) GetCpus() *UsageTotal {
+	if x != nil {
+		return x.Cpus
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetVcpus() *UsageTotal {
+	if x != nil {
+		return x.Vcpus
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetGuestMemory() *UsageTotal {
+	if x != nil {
+		return x.GuestMemory
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetGuestMemoryLimit() *UsageTotal {
+	if x != nil {
+		return x.GuestMemoryLimit
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetHostMemory() *UsageTotal {
+	if x != nil {
+		return x.HostMemory
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetHostMemoryLimit() *UsageTotal {
+	if x != nil {
+		return x.HostMemoryLimit
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetDiskReadBytes() *UsageTotal {
+	if x != nil {
+		return x.DiskReadBytes
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetDiskWriteBytes() *UsageTotal {
+	if x != nil {
+		return x.DiskWriteBytes
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetDiskReadOps() *UsageTotal {
+	if x != nil {
+		return x.DiskReadOps
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetDiskWriteOps() *UsageTotal {
+	if x != nil {
+		return x.DiskWriteOps
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetNetworkReceiveBytes() *UsageTotal {
+	if x != nil {
+		return x.NetworkReceiveBytes
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetNetworkTransmitBytes() *UsageTotal {
+	if x != nil {
+		return x.NetworkTransmitBytes
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetFilesystemUsed() *UsageTotal {
+	if x != nil {
+		return x.FilesystemUsed
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetFilesystemSize() *UsageTotal {
+	if x != nil {
+		return x.FilesystemSize
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetStorageUsed() *UsageTotal {
+	if x != nil {
+		return x.StorageUsed
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetStorageSize() *UsageTotal {
+	if x != nil {
+		return x.StorageSize
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetCpuPressure() *UsageTotal {
+	if x != nil {
+		return x.CpuPressure
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetMemoryPressure() *UsageTotal {
+	if x != nil {
+		return x.MemoryPressure
+	}
+	return nil
+}
+
+func (x *ProjectUsagePoint) GetIoPressure() *UsageTotal {
+	if x != nil {
+		return x.IoPressure
+	}
+	return nil
+}
+
+// UsageTotal is one value of a project's on a node.
+type UsageTotal struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when it is known of none of the machines it counts; zero when
+	// there are none.
+	Value *float64 `protobuf:"fixed64,1,opt,name=value,proto3,oneof" json:"value,omitempty"`
+	// How many running machines the value leaves out, their own not known;
+	// in a minute, the most at once.
+	MachinesMissing int32 `protobuf:"varint,2,opt,name=machines_missing,json=machinesMissing,proto3" json:"machines_missing,omitempty"`
+	// How many machines, or disks, the value counts; in a minute, the most
+	// at once. A value of none is zero for want of anything to count, which
+	// says nothing of what another node leaves out.
+	Counted       int32 `protobuf:"varint,3,opt,name=counted,proto3" json:"counted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageTotal) Reset() {
+	*x = UsageTotal{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageTotal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageTotal) ProtoMessage() {}
+
+func (x *UsageTotal) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageTotal.ProtoReflect.Descriptor instead.
+func (*UsageTotal) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UsageTotal) GetValue() float64 {
+	if x != nil && x.Value != nil {
+		return *x.Value
+	}
+	return 0
+}
+
+func (x *UsageTotal) GetMachinesMissing() int32 {
+	if x != nil {
+		return x.MachinesMissing
+	}
+	return 0
+}
+
+func (x *UsageTotal) GetCounted() int32 {
+	if x != nil {
+		return x.Counted
+	}
+	return 0
+}
+
+// ProjectMachineUsage is what a running machine used.
+type ProjectMachineUsage struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	MachineUid string                 `protobuf:"bytes,1,opt,name=machine_uid,json=machineUid,proto3" json:"machine_uid,omitempty"`
+	Vcpus      int32                  `protobuf:"varint,2,opt,name=vcpus,proto3" json:"vcpus,omitempty"`
+	// The machine's memory, in bytes, and what the points' memory counts.
+	MemoryLimit  uint64       `protobuf:"varint,3,opt,name=memory_limit,json=memoryLimit,proto3" json:"memory_limit,omitempty"`
+	MemorySource MemorySource `protobuf:"varint,4,opt,name=memory_source,json=memorySource,proto3,enum=hangar.node.v1.MemorySource" json:"memory_source,omitempty"`
+	// As ProjectUsageResponse's, of the minutes the node sampled the machine
+	// in since it last started running.
+	Points []*MachineUsagePoint `protobuf:"bytes,5,rep,name=points,proto3" json:"points,omitempty"`
+	// The last pass's sample; unset once it is more than three polls old.
+	Latest        *MachineUsagePoint `protobuf:"bytes,6,opt,name=latest,proto3" json:"latest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectMachineUsage) Reset() {
+	*x = ProjectMachineUsage{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectMachineUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectMachineUsage) ProtoMessage() {}
+
+func (x *ProjectMachineUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectMachineUsage.ProtoReflect.Descriptor instead.
+func (*ProjectMachineUsage) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ProjectMachineUsage) GetMachineUid() string {
+	if x != nil {
+		return x.MachineUid
+	}
+	return ""
+}
+
+func (x *ProjectMachineUsage) GetVcpus() int32 {
+	if x != nil {
+		return x.Vcpus
+	}
+	return 0
+}
+
+func (x *ProjectMachineUsage) GetMemoryLimit() uint64 {
+	if x != nil {
+		return x.MemoryLimit
+	}
+	return 0
+}
+
+func (x *ProjectMachineUsage) GetMemorySource() MemorySource {
+	if x != nil {
+		return x.MemorySource
+	}
+	return MemorySource_MEMORY_SOURCE_UNSPECIFIED
+}
+
+func (x *ProjectMachineUsage) GetPoints() []*MachineUsagePoint {
+	if x != nil {
+		return x.Points
+	}
+	return nil
+}
+
+func (x *ProjectMachineUsage) GetLatest() *MachineUsagePoint {
+	if x != nil {
+		return x.Latest
+	}
+	return nil
+}
+
+// MachineUsagePoint is a machine's usage at one time, or over the minute
+// from it. A value the node could not tell is unset.
+type MachineUsagePoint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Time  *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=time,proto3" json:"time,omitempty"`
+	// As UsagePoint's.
+	Cpu         *float64           `protobuf:"fixed64,2,opt,name=cpu,proto3,oneof" json:"cpu,omitempty"`
+	MemoryBytes *uint64            `protobuf:"varint,3,opt,name=memory_bytes,json=memoryBytes,proto3,oneof" json:"memory_bytes,omitempty"`
+	Disk        *DiskThroughput    `protobuf:"bytes,4,opt,name=disk,proto3" json:"disk,omitempty"`
+	Network     *NetworkThroughput `protobuf:"bytes,5,opt,name=network,proto3" json:"network,omitempty"`
+	Pressure    *MachinePressure   `protobuf:"bytes,6,opt,name=pressure,proto3" json:"pressure,omitempty"`
+	// Its disks whose space is known.
+	Disks []*MachineDiskSpace `protobuf:"bytes,7,rep,name=disks,proto3" json:"disks,omitempty"`
+	// In a last sample, whether any of its other disks, those not known, is
+	// one its guest answers for, and any one the storage does.
+	FilesystemsMissing bool `protobuf:"varint,8,opt,name=filesystems_missing,json=filesystemsMissing,proto3" json:"filesystems_missing,omitempty"`
+	StorageMissing     bool `protobuf:"varint,9,opt,name=storage_missing,json=storageMissing,proto3" json:"storage_missing,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *MachineUsagePoint) Reset() {
+	*x = MachineUsagePoint{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MachineUsagePoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MachineUsagePoint) ProtoMessage() {}
+
+func (x *MachineUsagePoint) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MachineUsagePoint.ProtoReflect.Descriptor instead.
+func (*MachineUsagePoint) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *MachineUsagePoint) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+func (x *MachineUsagePoint) GetCpu() float64 {
+	if x != nil && x.Cpu != nil {
+		return *x.Cpu
+	}
+	return 0
+}
+
+func (x *MachineUsagePoint) GetMemoryBytes() uint64 {
+	if x != nil && x.MemoryBytes != nil {
+		return *x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *MachineUsagePoint) GetDisk() *DiskThroughput {
+	if x != nil {
+		return x.Disk
+	}
+	return nil
+}
+
+func (x *MachineUsagePoint) GetNetwork() *NetworkThroughput {
+	if x != nil {
+		return x.Network
+	}
+	return nil
+}
+
+func (x *MachineUsagePoint) GetPressure() *MachinePressure {
+	if x != nil {
+		return x.Pressure
+	}
+	return nil
+}
+
+func (x *MachineUsagePoint) GetDisks() []*MachineDiskSpace {
+	if x != nil {
+		return x.Disks
+	}
+	return nil
+}
+
+func (x *MachineUsagePoint) GetFilesystemsMissing() bool {
+	if x != nil {
+		return x.FilesystemsMissing
+	}
+	return false
+}
+
+func (x *MachineUsagePoint) GetStorageMissing() bool {
+	if x != nil {
+		return x.StorageMissing
+	}
+	return false
+}
+
+// DiskThroughput is what a machine read from and wrote to its disks, all
+// of them together, a second.
+type DiskThroughput struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadBytes     float64                `protobuf:"fixed64,1,opt,name=read_bytes,json=readBytes,proto3" json:"read_bytes,omitempty"`
+	WriteBytes    float64                `protobuf:"fixed64,2,opt,name=write_bytes,json=writeBytes,proto3" json:"write_bytes,omitempty"`
+	ReadOps       float64                `protobuf:"fixed64,3,opt,name=read_ops,json=readOps,proto3" json:"read_ops,omitempty"`
+	WriteOps      float64                `protobuf:"fixed64,4,opt,name=write_ops,json=writeOps,proto3" json:"write_ops,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiskThroughput) Reset() {
+	*x = DiskThroughput{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiskThroughput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiskThroughput) ProtoMessage() {}
+
+func (x *DiskThroughput) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiskThroughput.ProtoReflect.Descriptor instead.
+func (*DiskThroughput) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *DiskThroughput) GetReadBytes() float64 {
+	if x != nil {
+		return x.ReadBytes
+	}
+	return 0
+}
+
+func (x *DiskThroughput) GetWriteBytes() float64 {
+	if x != nil {
+		return x.WriteBytes
+	}
+	return 0
+}
+
+func (x *DiskThroughput) GetReadOps() float64 {
+	if x != nil {
+		return x.ReadOps
+	}
+	return 0
+}
+
+func (x *DiskThroughput) GetWriteOps() float64 {
+	if x != nil {
+		return x.WriteOps
+	}
+	return 0
+}
+
+// NetworkThroughput is what a machine received and sent on its interfaces,
+// all of them together, in bytes a second.
+type NetworkThroughput struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReceiveBytes  float64                `protobuf:"fixed64,1,opt,name=receive_bytes,json=receiveBytes,proto3" json:"receive_bytes,omitempty"`
+	TransmitBytes float64                `protobuf:"fixed64,2,opt,name=transmit_bytes,json=transmitBytes,proto3" json:"transmit_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NetworkThroughput) Reset() {
+	*x = NetworkThroughput{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NetworkThroughput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NetworkThroughput) ProtoMessage() {}
+
+func (x *NetworkThroughput) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NetworkThroughput.ProtoReflect.Descriptor instead.
+func (*NetworkThroughput) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *NetworkThroughput) GetReceiveBytes() float64 {
+	if x != nil {
+		return x.ReceiveBytes
+	}
+	return 0
+}
+
+func (x *NetworkThroughput) GetTransmitBytes() float64 {
+	if x != nil {
+		return x.TransmitBytes
+	}
+	return 0
+}
+
+// MachinePressure is the share of the time, from 0 to 1, at least one of a
+// guest's tasks waited for each resource, as the guest's own kernel says.
+type MachinePressure struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cpu           float64                `protobuf:"fixed64,1,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	Memory        float64                `protobuf:"fixed64,2,opt,name=memory,proto3" json:"memory,omitempty"`
+	Io            float64                `protobuf:"fixed64,3,opt,name=io,proto3" json:"io,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MachinePressure) Reset() {
+	*x = MachinePressure{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MachinePressure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MachinePressure) ProtoMessage() {}
+
+func (x *MachinePressure) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MachinePressure.ProtoReflect.Descriptor instead.
+func (*MachinePressure) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *MachinePressure) GetCpu() float64 {
+	if x != nil {
+		return x.Cpu
+	}
+	return 0
+}
+
+func (x *MachinePressure) GetMemory() float64 {
+	if x != nil {
+		return x.Memory
+	}
+	return 0
+}
+
+func (x *MachinePressure) GetIo() float64 {
+	if x != nil {
+		return x.Io
+	}
+	return 0
+}
+
+// MachineDiskSpace is what is used of one of a machine's disks.
+type MachineDiskSpace struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Disk's uid; empty for a container's root disk.
+	DiskUid string          `protobuf:"bytes,1,opt,name=disk_uid,json=diskUid,proto3" json:"disk_uid,omitempty"`
+	Source  DiskSpaceSource `protobuf:"varint,2,opt,name=source,proto3,enum=hangar.node.v1.DiskSpaceSource" json:"source,omitempty"`
+	// In bytes.
+	Used          uint64 `protobuf:"varint,3,opt,name=used,proto3" json:"used,omitempty"`
+	Size          uint64 `protobuf:"varint,4,opt,name=size,proto3" json:"size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MachineDiskSpace) Reset() {
+	*x = MachineDiskSpace{}
+	mi := &file_hangar_node_v1_node_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MachineDiskSpace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MachineDiskSpace) ProtoMessage() {}
+
+func (x *MachineDiskSpace) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_node_v1_node_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MachineDiskSpace.ProtoReflect.Descriptor instead.
+func (*MachineDiskSpace) Descriptor() ([]byte, []int) {
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *MachineDiskSpace) GetDiskUid() string {
+	if x != nil {
+		return x.DiskUid
+	}
+	return ""
+}
+
+func (x *MachineDiskSpace) GetSource() DiskSpaceSource {
+	if x != nil {
+		return x.Source
+	}
+	return DiskSpaceSource_DISK_SPACE_SOURCE_UNSPECIFIED
+}
+
+func (x *MachineDiskSpace) GetUsed() uint64 {
+	if x != nil {
+		return x.Used
+	}
+	return 0
+}
+
+func (x *MachineDiskSpace) GetSize() uint64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
 type CPUPoolUsageRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The pool's name, its tenant's.
@@ -577,7 +1510,7 @@ type CPUPoolUsageRequest struct {
 
 func (x *CPUPoolUsageRequest) Reset() {
 	*x = CPUPoolUsageRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[5]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +1522,7 @@ func (x *CPUPoolUsageRequest) String() string {
 func (*CPUPoolUsageRequest) ProtoMessage() {}
 
 func (x *CPUPoolUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[5]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +1535,7 @@ func (x *CPUPoolUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUPoolUsageRequest.ProtoReflect.Descriptor instead.
 func (*CPUPoolUsageRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{5}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CPUPoolUsageRequest) GetPool() string {
@@ -639,7 +1572,7 @@ type CPUPoolUsageResponse struct {
 
 func (x *CPUPoolUsageResponse) Reset() {
 	*x = CPUPoolUsageResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[6]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +1584,7 @@ func (x *CPUPoolUsageResponse) String() string {
 func (*CPUPoolUsageResponse) ProtoMessage() {}
 
 func (x *CPUPoolUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[6]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +1597,7 @@ func (x *CPUPoolUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUPoolUsageResponse.ProtoReflect.Descriptor instead.
 func (*CPUPoolUsageResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{6}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CPUPoolUsageResponse) GetSlowed() float64 {
@@ -720,7 +1653,7 @@ type CPUPoolMinute struct {
 
 func (x *CPUPoolMinute) Reset() {
 	*x = CPUPoolMinute{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[7]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -732,7 +1665,7 @@ func (x *CPUPoolMinute) String() string {
 func (*CPUPoolMinute) ProtoMessage() {}
 
 func (x *CPUPoolMinute) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[7]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,7 +1678,7 @@ func (x *CPUPoolMinute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUPoolMinute.ProtoReflect.Descriptor instead.
 func (*CPUPoolMinute) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{7}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CPUPoolMinute) GetTime() *timestamppb.Timestamp {
@@ -784,7 +1717,7 @@ type CPUPoolMember struct {
 
 func (x *CPUPoolMember) Reset() {
 	*x = CPUPoolMember{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[8]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -796,7 +1729,7 @@ func (x *CPUPoolMember) String() string {
 func (*CPUPoolMember) ProtoMessage() {}
 
 func (x *CPUPoolMember) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[8]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -809,7 +1742,7 @@ func (x *CPUPoolMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUPoolMember.ProtoReflect.Descriptor instead.
 func (*CPUPoolMember) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{8}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CPUPoolMember) GetMachineUid() string {
@@ -836,7 +1769,7 @@ type MemoryPoolUsageRequest struct {
 
 func (x *MemoryPoolUsageRequest) Reset() {
 	*x = MemoryPoolUsageRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[9]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -848,7 +1781,7 @@ func (x *MemoryPoolUsageRequest) String() string {
 func (*MemoryPoolUsageRequest) ProtoMessage() {}
 
 func (x *MemoryPoolUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[9]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -861,7 +1794,7 @@ func (x *MemoryPoolUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryPoolUsageRequest.ProtoReflect.Descriptor instead.
 func (*MemoryPoolUsageRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{9}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MemoryPoolUsageRequest) GetPool() string {
@@ -883,7 +1816,7 @@ type MemoryPoolUsageResponse struct {
 
 func (x *MemoryPoolUsageResponse) Reset() {
 	*x = MemoryPoolUsageResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[10]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -895,7 +1828,7 @@ func (x *MemoryPoolUsageResponse) String() string {
 func (*MemoryPoolUsageResponse) ProtoMessage() {}
 
 func (x *MemoryPoolUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[10]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -908,7 +1841,7 @@ func (x *MemoryPoolUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryPoolUsageResponse.ProtoReflect.Descriptor instead.
 func (*MemoryPoolUsageResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{10}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MemoryPoolUsageResponse) GetSampleTime() *timestamppb.Timestamp {
@@ -949,7 +1882,7 @@ type MemoryPoolMember struct {
 
 func (x *MemoryPoolMember) Reset() {
 	*x = MemoryPoolMember{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[11]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +1894,7 @@ func (x *MemoryPoolMember) String() string {
 func (*MemoryPoolMember) ProtoMessage() {}
 
 func (x *MemoryPoolMember) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[11]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +1907,7 @@ func (x *MemoryPoolMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryPoolMember.ProtoReflect.Descriptor instead.
 func (*MemoryPoolMember) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{11}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MemoryPoolMember) GetMachineUid() string {
@@ -1028,7 +1961,7 @@ type UsagePoint struct {
 
 func (x *UsagePoint) Reset() {
 	*x = UsagePoint{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[12]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1040,7 +1973,7 @@ func (x *UsagePoint) String() string {
 func (*UsagePoint) ProtoMessage() {}
 
 func (x *UsagePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[12]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1053,7 +1986,7 @@ func (x *UsagePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsagePoint.ProtoReflect.Descriptor instead.
 func (*UsagePoint) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{12}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UsagePoint) GetTime() *timestamppb.Timestamp {
@@ -1094,7 +2027,7 @@ type LogsRequest struct {
 
 func (x *LogsRequest) Reset() {
 	*x = LogsRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[13]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +2039,7 @@ func (x *LogsRequest) String() string {
 func (*LogsRequest) ProtoMessage() {}
 
 func (x *LogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[13]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +2052,7 @@ func (x *LogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsRequest.ProtoReflect.Descriptor instead.
 func (*LogsRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{13}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LogsRequest) GetMachineUid() string {
@@ -1159,7 +2092,7 @@ type LogsResponse struct {
 
 func (x *LogsResponse) Reset() {
 	*x = LogsResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[14]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1171,7 +2104,7 @@ func (x *LogsResponse) String() string {
 func (*LogsResponse) ProtoMessage() {}
 
 func (x *LogsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[14]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1184,7 +2117,7 @@ func (x *LogsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsResponse.ProtoReflect.Descriptor instead.
 func (*LogsResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{14}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *LogsResponse) GetRecords() []*LogRecord {
@@ -1213,7 +2146,7 @@ type LogRecord struct {
 
 func (x *LogRecord) Reset() {
 	*x = LogRecord{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[15]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1225,7 +2158,7 @@ func (x *LogRecord) String() string {
 func (*LogRecord) ProtoMessage() {}
 
 func (x *LogRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[15]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1238,7 +2171,7 @@ func (x *LogRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogRecord.ProtoReflect.Descriptor instead.
 func (*LogRecord) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{15}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *LogRecord) GetBoot() int64 {
@@ -1317,7 +2250,7 @@ type ExitStatus struct {
 
 func (x *ExitStatus) Reset() {
 	*x = ExitStatus{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[16]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +2262,7 @@ func (x *ExitStatus) String() string {
 func (*ExitStatus) ProtoMessage() {}
 
 func (x *ExitStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[16]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +2275,7 @@ func (x *ExitStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExitStatus.ProtoReflect.Descriptor instead.
 func (*ExitStatus) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{16}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ExitStatus) GetCode() int32 {
@@ -1375,7 +2308,7 @@ type ExecRequest struct {
 
 func (x *ExecRequest) Reset() {
 	*x = ExecRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[17]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +2320,7 @@ func (x *ExecRequest) String() string {
 func (*ExecRequest) ProtoMessage() {}
 
 func (x *ExecRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[17]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1400,7 +2333,7 @@ func (x *ExecRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecRequest.ProtoReflect.Descriptor instead.
 func (*ExecRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{17}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ExecRequest) GetMessage() isExecRequest_Message {
@@ -1520,7 +2453,7 @@ type ExecStart struct {
 
 func (x *ExecStart) Reset() {
 	*x = ExecStart{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[18]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1532,7 +2465,7 @@ func (x *ExecStart) String() string {
 func (*ExecStart) ProtoMessage() {}
 
 func (x *ExecStart) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[18]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1545,7 +2478,7 @@ func (x *ExecStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecStart.ProtoReflect.Descriptor instead.
 func (*ExecStart) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{18}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ExecStart) GetMachineUid() string {
@@ -1612,7 +2545,7 @@ type ExecStdinClose struct {
 
 func (x *ExecStdinClose) Reset() {
 	*x = ExecStdinClose{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[19]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1624,7 +2557,7 @@ func (x *ExecStdinClose) String() string {
 func (*ExecStdinClose) ProtoMessage() {}
 
 func (x *ExecStdinClose) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[19]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1637,7 +2570,7 @@ func (x *ExecStdinClose) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecStdinClose.ProtoReflect.Descriptor instead.
 func (*ExecStdinClose) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{19}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{29}
 }
 
 type WindowSize struct {
@@ -1650,7 +2583,7 @@ type WindowSize struct {
 
 func (x *WindowSize) Reset() {
 	*x = WindowSize{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[20]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +2595,7 @@ func (x *WindowSize) String() string {
 func (*WindowSize) ProtoMessage() {}
 
 func (x *WindowSize) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[20]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +2608,7 @@ func (x *WindowSize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WindowSize.ProtoReflect.Descriptor instead.
 func (*WindowSize) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{20}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WindowSize) GetRows() uint32 {
@@ -1706,7 +2639,7 @@ type ExecResponse struct {
 
 func (x *ExecResponse) Reset() {
 	*x = ExecResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[21]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1718,7 +2651,7 @@ func (x *ExecResponse) String() string {
 func (*ExecResponse) ProtoMessage() {}
 
 func (x *ExecResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[21]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +2664,7 @@ func (x *ExecResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecResponse.ProtoReflect.Descriptor instead.
 func (*ExecResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{21}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ExecResponse) GetMessage() isExecResponse_Message {
@@ -1804,7 +2737,7 @@ type SSHRequest struct {
 
 func (x *SSHRequest) Reset() {
 	*x = SSHRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[22]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1816,7 +2749,7 @@ func (x *SSHRequest) String() string {
 func (*SSHRequest) ProtoMessage() {}
 
 func (x *SSHRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[22]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1829,7 +2762,7 @@ func (x *SSHRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHRequest.ProtoReflect.Descriptor instead.
 func (*SSHRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{22}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SSHRequest) GetMessage() isSSHRequest_Message {
@@ -1885,7 +2818,7 @@ type SSHResponse struct {
 
 func (x *SSHResponse) Reset() {
 	*x = SSHResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[23]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1897,7 +2830,7 @@ func (x *SSHResponse) String() string {
 func (*SSHResponse) ProtoMessage() {}
 
 func (x *SSHResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[23]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1910,7 +2843,7 @@ func (x *SSHResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHResponse.ProtoReflect.Descriptor instead.
 func (*SSHResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{23}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SSHResponse) GetData() []byte {
@@ -1933,7 +2866,7 @@ type PortForwardRequest struct {
 
 func (x *PortForwardRequest) Reset() {
 	*x = PortForwardRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[24]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1945,7 +2878,7 @@ func (x *PortForwardRequest) String() string {
 func (*PortForwardRequest) ProtoMessage() {}
 
 func (x *PortForwardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[24]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1958,7 +2891,7 @@ func (x *PortForwardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortForwardRequest.ProtoReflect.Descriptor instead.
 func (*PortForwardRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{24}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PortForwardRequest) GetMessage() isPortForwardRequest_Message {
@@ -2016,7 +2949,7 @@ type PortForwardStart struct {
 
 func (x *PortForwardStart) Reset() {
 	*x = PortForwardStart{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[25]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +2961,7 @@ func (x *PortForwardStart) String() string {
 func (*PortForwardStart) ProtoMessage() {}
 
 func (x *PortForwardStart) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[25]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +2974,7 @@ func (x *PortForwardStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortForwardStart.ProtoReflect.Descriptor instead.
 func (*PortForwardStart) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{25}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PortForwardStart) GetMachineUid() string {
@@ -2068,7 +3001,7 @@ type PortForwardResponse struct {
 
 func (x *PortForwardResponse) Reset() {
 	*x = PortForwardResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[26]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +3013,7 @@ func (x *PortForwardResponse) String() string {
 func (*PortForwardResponse) ProtoMessage() {}
 
 func (x *PortForwardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[26]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +3026,7 @@ func (x *PortForwardResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PortForwardResponse.ProtoReflect.Descriptor instead.
 func (*PortForwardResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{26}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PortForwardResponse) GetData() []byte {
@@ -2116,7 +3049,7 @@ type UploadCustomImageRequest struct {
 
 func (x *UploadCustomImageRequest) Reset() {
 	*x = UploadCustomImageRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[27]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2128,7 +3061,7 @@ func (x *UploadCustomImageRequest) String() string {
 func (*UploadCustomImageRequest) ProtoMessage() {}
 
 func (x *UploadCustomImageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[27]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2141,7 +3074,7 @@ func (x *UploadCustomImageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadCustomImageRequest.ProtoReflect.Descriptor instead.
 func (*UploadCustomImageRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{27}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *UploadCustomImageRequest) GetMessage() isUploadCustomImageRequest_Message {
@@ -2202,7 +3135,7 @@ type UploadChunk struct {
 
 func (x *UploadChunk) Reset() {
 	*x = UploadChunk{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[28]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2214,7 +3147,7 @@ func (x *UploadChunk) String() string {
 func (*UploadChunk) ProtoMessage() {}
 
 func (x *UploadChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[28]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2227,7 +3160,7 @@ func (x *UploadChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadChunk.ProtoReflect.Descriptor instead.
 func (*UploadChunk) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{28}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *UploadChunk) GetImageUid() string {
@@ -2267,7 +3200,7 @@ type UploadCustomImageResponse struct {
 
 func (x *UploadCustomImageResponse) Reset() {
 	*x = UploadCustomImageResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[29]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2279,7 +3212,7 @@ func (x *UploadCustomImageResponse) String() string {
 func (*UploadCustomImageResponse) ProtoMessage() {}
 
 func (x *UploadCustomImageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[29]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2292,7 +3225,7 @@ func (x *UploadCustomImageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadCustomImageResponse.ProtoReflect.Descriptor instead.
 func (*UploadCustomImageResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{29}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *UploadCustomImageResponse) GetReceivedBytes() int64 {
@@ -2311,7 +3244,7 @@ type GetCustomImageUploadRequest struct {
 
 func (x *GetCustomImageUploadRequest) Reset() {
 	*x = GetCustomImageUploadRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[30]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2323,7 +3256,7 @@ func (x *GetCustomImageUploadRequest) String() string {
 func (*GetCustomImageUploadRequest) ProtoMessage() {}
 
 func (x *GetCustomImageUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[30]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2336,7 +3269,7 @@ func (x *GetCustomImageUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCustomImageUploadRequest.ProtoReflect.Descriptor instead.
 func (*GetCustomImageUploadRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{30}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetCustomImageUploadRequest) GetImageUid() string {
@@ -2355,7 +3288,7 @@ type GetCustomImageUploadResponse struct {
 
 func (x *GetCustomImageUploadResponse) Reset() {
 	*x = GetCustomImageUploadResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[31]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2367,7 +3300,7 @@ func (x *GetCustomImageUploadResponse) String() string {
 func (*GetCustomImageUploadResponse) ProtoMessage() {}
 
 func (x *GetCustomImageUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[31]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2380,7 +3313,7 @@ func (x *GetCustomImageUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCustomImageUploadResponse.ProtoReflect.Descriptor instead.
 func (*GetCustomImageUploadResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{31}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetCustomImageUploadResponse) GetReceivedBytes() int64 {
@@ -2407,7 +3340,7 @@ type ConsoleRequest struct {
 
 func (x *ConsoleRequest) Reset() {
 	*x = ConsoleRequest{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[32]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2419,7 +3352,7 @@ func (x *ConsoleRequest) String() string {
 func (*ConsoleRequest) ProtoMessage() {}
 
 func (x *ConsoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[32]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2432,7 +3365,7 @@ func (x *ConsoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleRequest.ProtoReflect.Descriptor instead.
 func (*ConsoleRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{32}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ConsoleRequest) GetMessage() isConsoleRequest_Message {
@@ -2512,7 +3445,7 @@ type ConsoleStart struct {
 
 func (x *ConsoleStart) Reset() {
 	*x = ConsoleStart{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[33]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2524,7 +3457,7 @@ func (x *ConsoleStart) String() string {
 func (*ConsoleStart) ProtoMessage() {}
 
 func (x *ConsoleStart) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[33]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2537,7 +3470,7 @@ func (x *ConsoleStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleStart.ProtoReflect.Descriptor instead.
 func (*ConsoleStart) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{33}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ConsoleStart) GetMachineUid() string {
@@ -2572,7 +3505,7 @@ type ConsoleSize struct {
 
 func (x *ConsoleSize) Reset() {
 	*x = ConsoleSize{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[34]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2584,7 +3517,7 @@ func (x *ConsoleSize) String() string {
 func (*ConsoleSize) ProtoMessage() {}
 
 func (x *ConsoleSize) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[34]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2597,7 +3530,7 @@ func (x *ConsoleSize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleSize.ProtoReflect.Descriptor instead.
 func (*ConsoleSize) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{34}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ConsoleSize) GetColumns() uint32 {
@@ -2631,7 +3564,7 @@ type ConsoleResponse struct {
 
 func (x *ConsoleResponse) Reset() {
 	*x = ConsoleResponse{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[35]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2643,7 +3576,7 @@ func (x *ConsoleResponse) String() string {
 func (*ConsoleResponse) ProtoMessage() {}
 
 func (x *ConsoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[35]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2656,7 +3589,7 @@ func (x *ConsoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleResponse.ProtoReflect.Descriptor instead.
 func (*ConsoleResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{35}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ConsoleResponse) GetMessage() isConsoleResponse_Message {
@@ -2732,7 +3665,7 @@ type ConsoleState struct {
 
 func (x *ConsoleState) Reset() {
 	*x = ConsoleState{}
-	mi := &file_hangar_node_v1_node_proto_msgTypes[36]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2744,7 +3677,7 @@ func (x *ConsoleState) String() string {
 func (*ConsoleState) ProtoMessage() {}
 
 func (x *ConsoleState) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_node_v1_node_proto_msgTypes[36]
+	mi := &file_hangar_node_v1_node_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2757,7 +3690,7 @@ func (x *ConsoleState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleState.ProtoReflect.Descriptor instead.
 func (*ConsoleState) Descriptor() ([]byte, []int) {
-	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{36}
+	return file_hangar_node_v1_node_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ConsoleState) GetInput() bool {
@@ -2816,7 +3749,86 @@ const file_hangar_node_v1_node_proto_rawDesc = "" +
 	"\r_cpu_baselineB\x0e\n" +
 	"\f_cpu_creditsB\x11\n" +
 	"\x0f_cpu_credit_capB\v\n" +
-	"\t_cpu_held\")\n" +
+	"\t_cpu_held\"a\n" +
+	"\x13ProjectUsageRequest\x12\x18\n" +
+	"\aproject\x18\x01 \x01(\tR\aproject\x120\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x87\x02\n" +
+	"\x14ProjectUsageResponse\x128\n" +
+	"\tgathering\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tgathering\x129\n" +
+	"\x06points\x18\x02 \x03(\v2!.hangar.node.v1.ProjectUsagePointR\x06points\x129\n" +
+	"\x06latest\x18\x03 \x01(\v2!.hangar.node.v1.ProjectUsagePointR\x06latest\x12?\n" +
+	"\bmachines\x18\x04 \x03(\v2#.hangar.node.v1.ProjectMachineUsageR\bmachines\"\xc6\n" +
+	"\n" +
+	"\x11ProjectUsagePoint\x12.\n" +
+	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x1a\n" +
+	"\bmachines\x18\x02 \x01(\x05R\bmachines\x12.\n" +
+	"\x04cpus\x18\x03 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x04cpus\x120\n" +
+	"\x05vcpus\x18\x04 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x05vcpus\x12=\n" +
+	"\fguest_memory\x18\x05 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\vguestMemory\x12H\n" +
+	"\x12guest_memory_limit\x18\x06 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x10guestMemoryLimit\x12;\n" +
+	"\vhost_memory\x18\a \x01(\v2\x1a.hangar.node.v1.UsageTotalR\n" +
+	"hostMemory\x12F\n" +
+	"\x11host_memory_limit\x18\b \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x0fhostMemoryLimit\x12B\n" +
+	"\x0fdisk_read_bytes\x18\t \x01(\v2\x1a.hangar.node.v1.UsageTotalR\rdiskReadBytes\x12D\n" +
+	"\x10disk_write_bytes\x18\n" +
+	" \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x0ediskWriteBytes\x12>\n" +
+	"\rdisk_read_ops\x18\v \x01(\v2\x1a.hangar.node.v1.UsageTotalR\vdiskReadOps\x12@\n" +
+	"\x0edisk_write_ops\x18\f \x01(\v2\x1a.hangar.node.v1.UsageTotalR\fdiskWriteOps\x12N\n" +
+	"\x15network_receive_bytes\x18\r \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x13networkReceiveBytes\x12P\n" +
+	"\x16network_transmit_bytes\x18\x0e \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x14networkTransmitBytes\x12C\n" +
+	"\x0ffilesystem_used\x18\x0f \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x0efilesystemUsed\x12C\n" +
+	"\x0ffilesystem_size\x18\x10 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x0efilesystemSize\x12=\n" +
+	"\fstorage_used\x18\x11 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\vstorageUsed\x12=\n" +
+	"\fstorage_size\x18\x12 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\vstorageSize\x12=\n" +
+	"\fcpu_pressure\x18\x13 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\vcpuPressure\x12C\n" +
+	"\x0fmemory_pressure\x18\x14 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\x0ememoryPressure\x12;\n" +
+	"\vio_pressure\x18\x15 \x01(\v2\x1a.hangar.node.v1.UsageTotalR\n" +
+	"ioPressure\"v\n" +
+	"\n" +
+	"UsageTotal\x12\x19\n" +
+	"\x05value\x18\x01 \x01(\x01H\x00R\x05value\x88\x01\x01\x12)\n" +
+	"\x10machines_missing\x18\x02 \x01(\x05R\x0fmachinesMissing\x12\x18\n" +
+	"\acounted\x18\x03 \x01(\x05R\acountedB\b\n" +
+	"\x06_value\"\xa8\x02\n" +
+	"\x13ProjectMachineUsage\x12\x1f\n" +
+	"\vmachine_uid\x18\x01 \x01(\tR\n" +
+	"machineUid\x12\x14\n" +
+	"\x05vcpus\x18\x02 \x01(\x05R\x05vcpus\x12!\n" +
+	"\fmemory_limit\x18\x03 \x01(\x04R\vmemoryLimit\x12A\n" +
+	"\rmemory_source\x18\x04 \x01(\x0e2\x1c.hangar.node.v1.MemorySourceR\fmemorySource\x129\n" +
+	"\x06points\x18\x05 \x03(\v2!.hangar.node.v1.MachineUsagePointR\x06points\x129\n" +
+	"\x06latest\x18\x06 \x01(\v2!.hangar.node.v1.MachineUsagePointR\x06latest\"\xdb\x03\n" +
+	"\x11MachineUsagePoint\x12.\n" +
+	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x15\n" +
+	"\x03cpu\x18\x02 \x01(\x01H\x00R\x03cpu\x88\x01\x01\x12&\n" +
+	"\fmemory_bytes\x18\x03 \x01(\x04H\x01R\vmemoryBytes\x88\x01\x01\x122\n" +
+	"\x04disk\x18\x04 \x01(\v2\x1e.hangar.node.v1.DiskThroughputR\x04disk\x12;\n" +
+	"\anetwork\x18\x05 \x01(\v2!.hangar.node.v1.NetworkThroughputR\anetwork\x12;\n" +
+	"\bpressure\x18\x06 \x01(\v2\x1f.hangar.node.v1.MachinePressureR\bpressure\x126\n" +
+	"\x05disks\x18\a \x03(\v2 .hangar.node.v1.MachineDiskSpaceR\x05disks\x12/\n" +
+	"\x13filesystems_missing\x18\b \x01(\bR\x12filesystemsMissing\x12'\n" +
+	"\x0fstorage_missing\x18\t \x01(\bR\x0estorageMissingB\x06\n" +
+	"\x04_cpuB\x0f\n" +
+	"\r_memory_bytes\"\x88\x01\n" +
+	"\x0eDiskThroughput\x12\x1d\n" +
+	"\n" +
+	"read_bytes\x18\x01 \x01(\x01R\treadBytes\x12\x1f\n" +
+	"\vwrite_bytes\x18\x02 \x01(\x01R\n" +
+	"writeBytes\x12\x19\n" +
+	"\bread_ops\x18\x03 \x01(\x01R\areadOps\x12\x1b\n" +
+	"\twrite_ops\x18\x04 \x01(\x01R\bwriteOps\"_\n" +
+	"\x11NetworkThroughput\x12#\n" +
+	"\rreceive_bytes\x18\x01 \x01(\x01R\freceiveBytes\x12%\n" +
+	"\x0etransmit_bytes\x18\x02 \x01(\x01R\rtransmitBytes\"K\n" +
+	"\x0fMachinePressure\x12\x10\n" +
+	"\x03cpu\x18\x01 \x01(\x01R\x03cpu\x12\x16\n" +
+	"\x06memory\x18\x02 \x01(\x01R\x06memory\x12\x0e\n" +
+	"\x02io\x18\x03 \x01(\x01R\x02io\"\x8e\x01\n" +
+	"\x10MachineDiskSpace\x12\x19\n" +
+	"\bdisk_uid\x18\x01 \x01(\tR\adiskUid\x127\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x1f.hangar.node.v1.DiskSpaceSourceR\x06source\x12\x12\n" +
+	"\x04used\x18\x03 \x01(\x04R\x04used\x12\x12\n" +
+	"\x04size\x18\x04 \x01(\x04R\x04size\")\n" +
 	"\x13CPUPoolUsageRequest\x12\x12\n" +
 	"\x04pool\x18\x01 \x01(\tR\x04pool\"\x9d\x02\n" +
 	"\x14CPUPoolUsageResponse\x12\x1b\n" +
@@ -2973,7 +3985,11 @@ const file_hangar_node_v1_node_proto_rawDesc = "" +
 	"\x1cFILE_SHARE_FILE_TYPE_REGULAR\x10\x01\x12\"\n" +
 	"\x1eFILE_SHARE_FILE_TYPE_DIRECTORY\x10\x02\x12 \n" +
 	"\x1cFILE_SHARE_FILE_TYPE_SYMLINK\x10\x03\x12\x1e\n" +
-	"\x1aFILE_SHARE_FILE_TYPE_OTHER\x10\x04*h\n" +
+	"\x1aFILE_SHARE_FILE_TYPE_OTHER\x10\x04*u\n" +
+	"\x0fDiskSpaceSource\x12!\n" +
+	"\x1dDISK_SPACE_SOURCE_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cDISK_SPACE_SOURCE_FILESYSTEM\x10\x01\x12\x1d\n" +
+	"\x19DISK_SPACE_SOURCE_STORAGE\x10\x02*h\n" +
 	"\fMemorySource\x12\x1d\n" +
 	"\x19MEMORY_SOURCE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18MEMORY_SOURCE_GUEST_USED\x10\x01\x12\x1b\n" +
@@ -2983,7 +3999,7 @@ const file_hangar_node_v1_node_proto_rawDesc = "" +
 	"\x11LOG_STREAM_STDOUT\x10\x01\x12\x15\n" +
 	"\x11LOG_STREAM_STDERR\x10\x02\x12\x13\n" +
 	"\x0fLOG_STREAM_INIT\x10\x03\x12\x13\n" +
-	"\x0fLOG_STREAM_EXIT\x10\x042\xe9\a\n" +
+	"\x0fLOG_STREAM_EXIT\x10\x042\xc4\b\n" +
 	"\vNodeService\x12C\n" +
 	"\x04Logs\x12\x1b.hangar.node.v1.LogsRequest\x1a\x1c.hangar.node.v1.LogsResponse0\x01\x12E\n" +
 	"\x04Exec\x12\x1b.hangar.node.v1.ExecRequest\x1a\x1c.hangar.node.v1.ExecResponse(\x010\x01\x12B\n" +
@@ -2993,6 +4009,7 @@ const file_hangar_node_v1_node_proto_rawDesc = "" +
 	"\x11UploadCustomImage\x12(.hangar.node.v1.UploadCustomImageRequest\x1a).hangar.node.v1.UploadCustomImageResponse(\x01\x12q\n" +
 	"\x14GetCustomImageUpload\x12+.hangar.node.v1.GetCustomImageUploadRequest\x1a,.hangar.node.v1.GetCustomImageUploadResponse\x12Y\n" +
 	"\fMachineUsage\x12#.hangar.node.v1.MachineUsageRequest\x1a$.hangar.node.v1.MachineUsageResponse\x12Y\n" +
+	"\fProjectUsage\x12#.hangar.node.v1.ProjectUsageRequest\x1a$.hangar.node.v1.ProjectUsageResponse\x12Y\n" +
 	"\fCPUPoolUsage\x12#.hangar.node.v1.CPUPoolUsageRequest\x1a$.hangar.node.v1.CPUPoolUsageResponse\x12b\n" +
 	"\x0fMemoryPoolUsage\x12&.hangar.node.v1.MemoryPoolUsageRequest\x1a'.hangar.node.v1.MemoryPoolUsageResponse\x12e\n" +
 	"\x10ListFileShareDir\x12'.hangar.node.v1.ListFileShareDirRequest\x1a(.hangar.node.v1.ListFileShareDirResponseB\xb9\x01\n" +
@@ -3010,110 +4027,157 @@ func file_hangar_node_v1_node_proto_rawDescGZIP() []byte {
 	return file_hangar_node_v1_node_proto_rawDescData
 }
 
-var file_hangar_node_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_hangar_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_hangar_node_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_hangar_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_hangar_node_v1_node_proto_goTypes = []any{
 	(FileShareFileType)(0),               // 0: hangar.node.v1.FileShareFileType
-	(MemorySource)(0),                    // 1: hangar.node.v1.MemorySource
-	(LogStream)(0),                       // 2: hangar.node.v1.LogStream
-	(*ListFileShareDirRequest)(nil),      // 3: hangar.node.v1.ListFileShareDirRequest
-	(*ListFileShareDirResponse)(nil),     // 4: hangar.node.v1.ListFileShareDirResponse
-	(*FileShareDirEntry)(nil),            // 5: hangar.node.v1.FileShareDirEntry
-	(*MachineUsageRequest)(nil),          // 6: hangar.node.v1.MachineUsageRequest
-	(*MachineUsageResponse)(nil),         // 7: hangar.node.v1.MachineUsageResponse
-	(*CPUPoolUsageRequest)(nil),          // 8: hangar.node.v1.CPUPoolUsageRequest
-	(*CPUPoolUsageResponse)(nil),         // 9: hangar.node.v1.CPUPoolUsageResponse
-	(*CPUPoolMinute)(nil),                // 10: hangar.node.v1.CPUPoolMinute
-	(*CPUPoolMember)(nil),                // 11: hangar.node.v1.CPUPoolMember
-	(*MemoryPoolUsageRequest)(nil),       // 12: hangar.node.v1.MemoryPoolUsageRequest
-	(*MemoryPoolUsageResponse)(nil),      // 13: hangar.node.v1.MemoryPoolUsageResponse
-	(*MemoryPoolMember)(nil),             // 14: hangar.node.v1.MemoryPoolMember
-	(*UsagePoint)(nil),                   // 15: hangar.node.v1.UsagePoint
-	(*LogsRequest)(nil),                  // 16: hangar.node.v1.LogsRequest
-	(*LogsResponse)(nil),                 // 17: hangar.node.v1.LogsResponse
-	(*LogRecord)(nil),                    // 18: hangar.node.v1.LogRecord
-	(*ExitStatus)(nil),                   // 19: hangar.node.v1.ExitStatus
-	(*ExecRequest)(nil),                  // 20: hangar.node.v1.ExecRequest
-	(*ExecStart)(nil),                    // 21: hangar.node.v1.ExecStart
-	(*ExecStdinClose)(nil),               // 22: hangar.node.v1.ExecStdinClose
-	(*WindowSize)(nil),                   // 23: hangar.node.v1.WindowSize
-	(*ExecResponse)(nil),                 // 24: hangar.node.v1.ExecResponse
-	(*SSHRequest)(nil),                   // 25: hangar.node.v1.SSHRequest
-	(*SSHResponse)(nil),                  // 26: hangar.node.v1.SSHResponse
-	(*PortForwardRequest)(nil),           // 27: hangar.node.v1.PortForwardRequest
-	(*PortForwardStart)(nil),             // 28: hangar.node.v1.PortForwardStart
-	(*PortForwardResponse)(nil),          // 29: hangar.node.v1.PortForwardResponse
-	(*UploadCustomImageRequest)(nil),     // 30: hangar.node.v1.UploadCustomImageRequest
-	(*UploadChunk)(nil),                  // 31: hangar.node.v1.UploadChunk
-	(*UploadCustomImageResponse)(nil),    // 32: hangar.node.v1.UploadCustomImageResponse
-	(*GetCustomImageUploadRequest)(nil),  // 33: hangar.node.v1.GetCustomImageUploadRequest
-	(*GetCustomImageUploadResponse)(nil), // 34: hangar.node.v1.GetCustomImageUploadResponse
-	(*ConsoleRequest)(nil),               // 35: hangar.node.v1.ConsoleRequest
-	(*ConsoleStart)(nil),                 // 36: hangar.node.v1.ConsoleStart
-	(*ConsoleSize)(nil),                  // 37: hangar.node.v1.ConsoleSize
-	(*ConsoleResponse)(nil),              // 38: hangar.node.v1.ConsoleResponse
-	(*ConsoleState)(nil),                 // 39: hangar.node.v1.ConsoleState
-	(*timestamppb.Timestamp)(nil),        // 40: google.protobuf.Timestamp
+	(DiskSpaceSource)(0),                 // 1: hangar.node.v1.DiskSpaceSource
+	(MemorySource)(0),                    // 2: hangar.node.v1.MemorySource
+	(LogStream)(0),                       // 3: hangar.node.v1.LogStream
+	(*ListFileShareDirRequest)(nil),      // 4: hangar.node.v1.ListFileShareDirRequest
+	(*ListFileShareDirResponse)(nil),     // 5: hangar.node.v1.ListFileShareDirResponse
+	(*FileShareDirEntry)(nil),            // 6: hangar.node.v1.FileShareDirEntry
+	(*MachineUsageRequest)(nil),          // 7: hangar.node.v1.MachineUsageRequest
+	(*MachineUsageResponse)(nil),         // 8: hangar.node.v1.MachineUsageResponse
+	(*ProjectUsageRequest)(nil),          // 9: hangar.node.v1.ProjectUsageRequest
+	(*ProjectUsageResponse)(nil),         // 10: hangar.node.v1.ProjectUsageResponse
+	(*ProjectUsagePoint)(nil),            // 11: hangar.node.v1.ProjectUsagePoint
+	(*UsageTotal)(nil),                   // 12: hangar.node.v1.UsageTotal
+	(*ProjectMachineUsage)(nil),          // 13: hangar.node.v1.ProjectMachineUsage
+	(*MachineUsagePoint)(nil),            // 14: hangar.node.v1.MachineUsagePoint
+	(*DiskThroughput)(nil),               // 15: hangar.node.v1.DiskThroughput
+	(*NetworkThroughput)(nil),            // 16: hangar.node.v1.NetworkThroughput
+	(*MachinePressure)(nil),              // 17: hangar.node.v1.MachinePressure
+	(*MachineDiskSpace)(nil),             // 18: hangar.node.v1.MachineDiskSpace
+	(*CPUPoolUsageRequest)(nil),          // 19: hangar.node.v1.CPUPoolUsageRequest
+	(*CPUPoolUsageResponse)(nil),         // 20: hangar.node.v1.CPUPoolUsageResponse
+	(*CPUPoolMinute)(nil),                // 21: hangar.node.v1.CPUPoolMinute
+	(*CPUPoolMember)(nil),                // 22: hangar.node.v1.CPUPoolMember
+	(*MemoryPoolUsageRequest)(nil),       // 23: hangar.node.v1.MemoryPoolUsageRequest
+	(*MemoryPoolUsageResponse)(nil),      // 24: hangar.node.v1.MemoryPoolUsageResponse
+	(*MemoryPoolMember)(nil),             // 25: hangar.node.v1.MemoryPoolMember
+	(*UsagePoint)(nil),                   // 26: hangar.node.v1.UsagePoint
+	(*LogsRequest)(nil),                  // 27: hangar.node.v1.LogsRequest
+	(*LogsResponse)(nil),                 // 28: hangar.node.v1.LogsResponse
+	(*LogRecord)(nil),                    // 29: hangar.node.v1.LogRecord
+	(*ExitStatus)(nil),                   // 30: hangar.node.v1.ExitStatus
+	(*ExecRequest)(nil),                  // 31: hangar.node.v1.ExecRequest
+	(*ExecStart)(nil),                    // 32: hangar.node.v1.ExecStart
+	(*ExecStdinClose)(nil),               // 33: hangar.node.v1.ExecStdinClose
+	(*WindowSize)(nil),                   // 34: hangar.node.v1.WindowSize
+	(*ExecResponse)(nil),                 // 35: hangar.node.v1.ExecResponse
+	(*SSHRequest)(nil),                   // 36: hangar.node.v1.SSHRequest
+	(*SSHResponse)(nil),                  // 37: hangar.node.v1.SSHResponse
+	(*PortForwardRequest)(nil),           // 38: hangar.node.v1.PortForwardRequest
+	(*PortForwardStart)(nil),             // 39: hangar.node.v1.PortForwardStart
+	(*PortForwardResponse)(nil),          // 40: hangar.node.v1.PortForwardResponse
+	(*UploadCustomImageRequest)(nil),     // 41: hangar.node.v1.UploadCustomImageRequest
+	(*UploadChunk)(nil),                  // 42: hangar.node.v1.UploadChunk
+	(*UploadCustomImageResponse)(nil),    // 43: hangar.node.v1.UploadCustomImageResponse
+	(*GetCustomImageUploadRequest)(nil),  // 44: hangar.node.v1.GetCustomImageUploadRequest
+	(*GetCustomImageUploadResponse)(nil), // 45: hangar.node.v1.GetCustomImageUploadResponse
+	(*ConsoleRequest)(nil),               // 46: hangar.node.v1.ConsoleRequest
+	(*ConsoleStart)(nil),                 // 47: hangar.node.v1.ConsoleStart
+	(*ConsoleSize)(nil),                  // 48: hangar.node.v1.ConsoleSize
+	(*ConsoleResponse)(nil),              // 49: hangar.node.v1.ConsoleResponse
+	(*ConsoleState)(nil),                 // 50: hangar.node.v1.ConsoleState
+	(*timestamppb.Timestamp)(nil),        // 51: google.protobuf.Timestamp
 }
 var file_hangar_node_v1_node_proto_depIdxs = []int32{
-	5,  // 0: hangar.node.v1.ListFileShareDirResponse.entries:type_name -> hangar.node.v1.FileShareDirEntry
+	6,  // 0: hangar.node.v1.ListFileShareDirResponse.entries:type_name -> hangar.node.v1.FileShareDirEntry
 	0,  // 1: hangar.node.v1.FileShareDirEntry.type:type_name -> hangar.node.v1.FileShareFileType
-	40, // 2: hangar.node.v1.FileShareDirEntry.modify_time:type_name -> google.protobuf.Timestamp
-	1,  // 3: hangar.node.v1.MachineUsageResponse.memory_source:type_name -> hangar.node.v1.MemorySource
-	15, // 4: hangar.node.v1.MachineUsageResponse.points:type_name -> hangar.node.v1.UsagePoint
-	15, // 5: hangar.node.v1.MachineUsageResponse.latest:type_name -> hangar.node.v1.UsagePoint
-	10, // 6: hangar.node.v1.CPUPoolUsageResponse.minutes:type_name -> hangar.node.v1.CPUPoolMinute
-	40, // 7: hangar.node.v1.CPUPoolUsageResponse.sample_time:type_name -> google.protobuf.Timestamp
-	11, // 8: hangar.node.v1.CPUPoolUsageResponse.members:type_name -> hangar.node.v1.CPUPoolMember
-	40, // 9: hangar.node.v1.CPUPoolMinute.time:type_name -> google.protobuf.Timestamp
-	40, // 10: hangar.node.v1.MemoryPoolUsageResponse.sample_time:type_name -> google.protobuf.Timestamp
-	14, // 11: hangar.node.v1.MemoryPoolUsageResponse.members:type_name -> hangar.node.v1.MemoryPoolMember
-	40, // 12: hangar.node.v1.MemoryPoolMember.balloon_unresponsive_since:type_name -> google.protobuf.Timestamp
-	40, // 13: hangar.node.v1.MemoryPoolMember.last_oom_kill_time:type_name -> google.protobuf.Timestamp
-	40, // 14: hangar.node.v1.UsagePoint.time:type_name -> google.protobuf.Timestamp
-	40, // 15: hangar.node.v1.LogsRequest.since:type_name -> google.protobuf.Timestamp
-	18, // 16: hangar.node.v1.LogsResponse.records:type_name -> hangar.node.v1.LogRecord
-	2,  // 17: hangar.node.v1.LogRecord.stream:type_name -> hangar.node.v1.LogStream
-	40, // 18: hangar.node.v1.LogRecord.time:type_name -> google.protobuf.Timestamp
-	19, // 19: hangar.node.v1.LogRecord.exit:type_name -> hangar.node.v1.ExitStatus
-	21, // 20: hangar.node.v1.ExecRequest.start:type_name -> hangar.node.v1.ExecStart
-	22, // 21: hangar.node.v1.ExecRequest.stdin_close:type_name -> hangar.node.v1.ExecStdinClose
-	23, // 22: hangar.node.v1.ExecRequest.resize:type_name -> hangar.node.v1.WindowSize
-	23, // 23: hangar.node.v1.ExecStart.size:type_name -> hangar.node.v1.WindowSize
-	19, // 24: hangar.node.v1.ExecResponse.exit:type_name -> hangar.node.v1.ExitStatus
-	28, // 25: hangar.node.v1.PortForwardRequest.start:type_name -> hangar.node.v1.PortForwardStart
-	31, // 26: hangar.node.v1.UploadCustomImageRequest.chunk:type_name -> hangar.node.v1.UploadChunk
-	36, // 27: hangar.node.v1.ConsoleRequest.start:type_name -> hangar.node.v1.ConsoleStart
-	37, // 28: hangar.node.v1.ConsoleRequest.resize:type_name -> hangar.node.v1.ConsoleSize
-	39, // 29: hangar.node.v1.ConsoleResponse.state:type_name -> hangar.node.v1.ConsoleState
-	37, // 30: hangar.node.v1.ConsoleState.size:type_name -> hangar.node.v1.ConsoleSize
-	16, // 31: hangar.node.v1.NodeService.Logs:input_type -> hangar.node.v1.LogsRequest
-	20, // 32: hangar.node.v1.NodeService.Exec:input_type -> hangar.node.v1.ExecRequest
-	25, // 33: hangar.node.v1.NodeService.SSH:input_type -> hangar.node.v1.SSHRequest
-	27, // 34: hangar.node.v1.NodeService.PortForward:input_type -> hangar.node.v1.PortForwardRequest
-	35, // 35: hangar.node.v1.NodeService.Console:input_type -> hangar.node.v1.ConsoleRequest
-	30, // 36: hangar.node.v1.NodeService.UploadCustomImage:input_type -> hangar.node.v1.UploadCustomImageRequest
-	33, // 37: hangar.node.v1.NodeService.GetCustomImageUpload:input_type -> hangar.node.v1.GetCustomImageUploadRequest
-	6,  // 38: hangar.node.v1.NodeService.MachineUsage:input_type -> hangar.node.v1.MachineUsageRequest
-	8,  // 39: hangar.node.v1.NodeService.CPUPoolUsage:input_type -> hangar.node.v1.CPUPoolUsageRequest
-	12, // 40: hangar.node.v1.NodeService.MemoryPoolUsage:input_type -> hangar.node.v1.MemoryPoolUsageRequest
-	3,  // 41: hangar.node.v1.NodeService.ListFileShareDir:input_type -> hangar.node.v1.ListFileShareDirRequest
-	17, // 42: hangar.node.v1.NodeService.Logs:output_type -> hangar.node.v1.LogsResponse
-	24, // 43: hangar.node.v1.NodeService.Exec:output_type -> hangar.node.v1.ExecResponse
-	26, // 44: hangar.node.v1.NodeService.SSH:output_type -> hangar.node.v1.SSHResponse
-	29, // 45: hangar.node.v1.NodeService.PortForward:output_type -> hangar.node.v1.PortForwardResponse
-	38, // 46: hangar.node.v1.NodeService.Console:output_type -> hangar.node.v1.ConsoleResponse
-	32, // 47: hangar.node.v1.NodeService.UploadCustomImage:output_type -> hangar.node.v1.UploadCustomImageResponse
-	34, // 48: hangar.node.v1.NodeService.GetCustomImageUpload:output_type -> hangar.node.v1.GetCustomImageUploadResponse
-	7,  // 49: hangar.node.v1.NodeService.MachineUsage:output_type -> hangar.node.v1.MachineUsageResponse
-	9,  // 50: hangar.node.v1.NodeService.CPUPoolUsage:output_type -> hangar.node.v1.CPUPoolUsageResponse
-	13, // 51: hangar.node.v1.NodeService.MemoryPoolUsage:output_type -> hangar.node.v1.MemoryPoolUsageResponse
-	4,  // 52: hangar.node.v1.NodeService.ListFileShareDir:output_type -> hangar.node.v1.ListFileShareDirResponse
-	42, // [42:53] is the sub-list for method output_type
-	31, // [31:42] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	51, // 2: hangar.node.v1.FileShareDirEntry.modify_time:type_name -> google.protobuf.Timestamp
+	2,  // 3: hangar.node.v1.MachineUsageResponse.memory_source:type_name -> hangar.node.v1.MemorySource
+	26, // 4: hangar.node.v1.MachineUsageResponse.points:type_name -> hangar.node.v1.UsagePoint
+	26, // 5: hangar.node.v1.MachineUsageResponse.latest:type_name -> hangar.node.v1.UsagePoint
+	51, // 6: hangar.node.v1.ProjectUsageRequest.since:type_name -> google.protobuf.Timestamp
+	51, // 7: hangar.node.v1.ProjectUsageResponse.gathering:type_name -> google.protobuf.Timestamp
+	11, // 8: hangar.node.v1.ProjectUsageResponse.points:type_name -> hangar.node.v1.ProjectUsagePoint
+	11, // 9: hangar.node.v1.ProjectUsageResponse.latest:type_name -> hangar.node.v1.ProjectUsagePoint
+	13, // 10: hangar.node.v1.ProjectUsageResponse.machines:type_name -> hangar.node.v1.ProjectMachineUsage
+	51, // 11: hangar.node.v1.ProjectUsagePoint.time:type_name -> google.protobuf.Timestamp
+	12, // 12: hangar.node.v1.ProjectUsagePoint.cpus:type_name -> hangar.node.v1.UsageTotal
+	12, // 13: hangar.node.v1.ProjectUsagePoint.vcpus:type_name -> hangar.node.v1.UsageTotal
+	12, // 14: hangar.node.v1.ProjectUsagePoint.guest_memory:type_name -> hangar.node.v1.UsageTotal
+	12, // 15: hangar.node.v1.ProjectUsagePoint.guest_memory_limit:type_name -> hangar.node.v1.UsageTotal
+	12, // 16: hangar.node.v1.ProjectUsagePoint.host_memory:type_name -> hangar.node.v1.UsageTotal
+	12, // 17: hangar.node.v1.ProjectUsagePoint.host_memory_limit:type_name -> hangar.node.v1.UsageTotal
+	12, // 18: hangar.node.v1.ProjectUsagePoint.disk_read_bytes:type_name -> hangar.node.v1.UsageTotal
+	12, // 19: hangar.node.v1.ProjectUsagePoint.disk_write_bytes:type_name -> hangar.node.v1.UsageTotal
+	12, // 20: hangar.node.v1.ProjectUsagePoint.disk_read_ops:type_name -> hangar.node.v1.UsageTotal
+	12, // 21: hangar.node.v1.ProjectUsagePoint.disk_write_ops:type_name -> hangar.node.v1.UsageTotal
+	12, // 22: hangar.node.v1.ProjectUsagePoint.network_receive_bytes:type_name -> hangar.node.v1.UsageTotal
+	12, // 23: hangar.node.v1.ProjectUsagePoint.network_transmit_bytes:type_name -> hangar.node.v1.UsageTotal
+	12, // 24: hangar.node.v1.ProjectUsagePoint.filesystem_used:type_name -> hangar.node.v1.UsageTotal
+	12, // 25: hangar.node.v1.ProjectUsagePoint.filesystem_size:type_name -> hangar.node.v1.UsageTotal
+	12, // 26: hangar.node.v1.ProjectUsagePoint.storage_used:type_name -> hangar.node.v1.UsageTotal
+	12, // 27: hangar.node.v1.ProjectUsagePoint.storage_size:type_name -> hangar.node.v1.UsageTotal
+	12, // 28: hangar.node.v1.ProjectUsagePoint.cpu_pressure:type_name -> hangar.node.v1.UsageTotal
+	12, // 29: hangar.node.v1.ProjectUsagePoint.memory_pressure:type_name -> hangar.node.v1.UsageTotal
+	12, // 30: hangar.node.v1.ProjectUsagePoint.io_pressure:type_name -> hangar.node.v1.UsageTotal
+	2,  // 31: hangar.node.v1.ProjectMachineUsage.memory_source:type_name -> hangar.node.v1.MemorySource
+	14, // 32: hangar.node.v1.ProjectMachineUsage.points:type_name -> hangar.node.v1.MachineUsagePoint
+	14, // 33: hangar.node.v1.ProjectMachineUsage.latest:type_name -> hangar.node.v1.MachineUsagePoint
+	51, // 34: hangar.node.v1.MachineUsagePoint.time:type_name -> google.protobuf.Timestamp
+	15, // 35: hangar.node.v1.MachineUsagePoint.disk:type_name -> hangar.node.v1.DiskThroughput
+	16, // 36: hangar.node.v1.MachineUsagePoint.network:type_name -> hangar.node.v1.NetworkThroughput
+	17, // 37: hangar.node.v1.MachineUsagePoint.pressure:type_name -> hangar.node.v1.MachinePressure
+	18, // 38: hangar.node.v1.MachineUsagePoint.disks:type_name -> hangar.node.v1.MachineDiskSpace
+	1,  // 39: hangar.node.v1.MachineDiskSpace.source:type_name -> hangar.node.v1.DiskSpaceSource
+	21, // 40: hangar.node.v1.CPUPoolUsageResponse.minutes:type_name -> hangar.node.v1.CPUPoolMinute
+	51, // 41: hangar.node.v1.CPUPoolUsageResponse.sample_time:type_name -> google.protobuf.Timestamp
+	22, // 42: hangar.node.v1.CPUPoolUsageResponse.members:type_name -> hangar.node.v1.CPUPoolMember
+	51, // 43: hangar.node.v1.CPUPoolMinute.time:type_name -> google.protobuf.Timestamp
+	51, // 44: hangar.node.v1.MemoryPoolUsageResponse.sample_time:type_name -> google.protobuf.Timestamp
+	25, // 45: hangar.node.v1.MemoryPoolUsageResponse.members:type_name -> hangar.node.v1.MemoryPoolMember
+	51, // 46: hangar.node.v1.MemoryPoolMember.balloon_unresponsive_since:type_name -> google.protobuf.Timestamp
+	51, // 47: hangar.node.v1.MemoryPoolMember.last_oom_kill_time:type_name -> google.protobuf.Timestamp
+	51, // 48: hangar.node.v1.UsagePoint.time:type_name -> google.protobuf.Timestamp
+	51, // 49: hangar.node.v1.LogsRequest.since:type_name -> google.protobuf.Timestamp
+	29, // 50: hangar.node.v1.LogsResponse.records:type_name -> hangar.node.v1.LogRecord
+	3,  // 51: hangar.node.v1.LogRecord.stream:type_name -> hangar.node.v1.LogStream
+	51, // 52: hangar.node.v1.LogRecord.time:type_name -> google.protobuf.Timestamp
+	30, // 53: hangar.node.v1.LogRecord.exit:type_name -> hangar.node.v1.ExitStatus
+	32, // 54: hangar.node.v1.ExecRequest.start:type_name -> hangar.node.v1.ExecStart
+	33, // 55: hangar.node.v1.ExecRequest.stdin_close:type_name -> hangar.node.v1.ExecStdinClose
+	34, // 56: hangar.node.v1.ExecRequest.resize:type_name -> hangar.node.v1.WindowSize
+	34, // 57: hangar.node.v1.ExecStart.size:type_name -> hangar.node.v1.WindowSize
+	30, // 58: hangar.node.v1.ExecResponse.exit:type_name -> hangar.node.v1.ExitStatus
+	39, // 59: hangar.node.v1.PortForwardRequest.start:type_name -> hangar.node.v1.PortForwardStart
+	42, // 60: hangar.node.v1.UploadCustomImageRequest.chunk:type_name -> hangar.node.v1.UploadChunk
+	47, // 61: hangar.node.v1.ConsoleRequest.start:type_name -> hangar.node.v1.ConsoleStart
+	48, // 62: hangar.node.v1.ConsoleRequest.resize:type_name -> hangar.node.v1.ConsoleSize
+	50, // 63: hangar.node.v1.ConsoleResponse.state:type_name -> hangar.node.v1.ConsoleState
+	48, // 64: hangar.node.v1.ConsoleState.size:type_name -> hangar.node.v1.ConsoleSize
+	27, // 65: hangar.node.v1.NodeService.Logs:input_type -> hangar.node.v1.LogsRequest
+	31, // 66: hangar.node.v1.NodeService.Exec:input_type -> hangar.node.v1.ExecRequest
+	36, // 67: hangar.node.v1.NodeService.SSH:input_type -> hangar.node.v1.SSHRequest
+	38, // 68: hangar.node.v1.NodeService.PortForward:input_type -> hangar.node.v1.PortForwardRequest
+	46, // 69: hangar.node.v1.NodeService.Console:input_type -> hangar.node.v1.ConsoleRequest
+	41, // 70: hangar.node.v1.NodeService.UploadCustomImage:input_type -> hangar.node.v1.UploadCustomImageRequest
+	44, // 71: hangar.node.v1.NodeService.GetCustomImageUpload:input_type -> hangar.node.v1.GetCustomImageUploadRequest
+	7,  // 72: hangar.node.v1.NodeService.MachineUsage:input_type -> hangar.node.v1.MachineUsageRequest
+	9,  // 73: hangar.node.v1.NodeService.ProjectUsage:input_type -> hangar.node.v1.ProjectUsageRequest
+	19, // 74: hangar.node.v1.NodeService.CPUPoolUsage:input_type -> hangar.node.v1.CPUPoolUsageRequest
+	23, // 75: hangar.node.v1.NodeService.MemoryPoolUsage:input_type -> hangar.node.v1.MemoryPoolUsageRequest
+	4,  // 76: hangar.node.v1.NodeService.ListFileShareDir:input_type -> hangar.node.v1.ListFileShareDirRequest
+	28, // 77: hangar.node.v1.NodeService.Logs:output_type -> hangar.node.v1.LogsResponse
+	35, // 78: hangar.node.v1.NodeService.Exec:output_type -> hangar.node.v1.ExecResponse
+	37, // 79: hangar.node.v1.NodeService.SSH:output_type -> hangar.node.v1.SSHResponse
+	40, // 80: hangar.node.v1.NodeService.PortForward:output_type -> hangar.node.v1.PortForwardResponse
+	49, // 81: hangar.node.v1.NodeService.Console:output_type -> hangar.node.v1.ConsoleResponse
+	43, // 82: hangar.node.v1.NodeService.UploadCustomImage:output_type -> hangar.node.v1.UploadCustomImageResponse
+	45, // 83: hangar.node.v1.NodeService.GetCustomImageUpload:output_type -> hangar.node.v1.GetCustomImageUploadResponse
+	8,  // 84: hangar.node.v1.NodeService.MachineUsage:output_type -> hangar.node.v1.MachineUsageResponse
+	10, // 85: hangar.node.v1.NodeService.ProjectUsage:output_type -> hangar.node.v1.ProjectUsageResponse
+	20, // 86: hangar.node.v1.NodeService.CPUPoolUsage:output_type -> hangar.node.v1.CPUPoolUsageResponse
+	24, // 87: hangar.node.v1.NodeService.MemoryPoolUsage:output_type -> hangar.node.v1.MemoryPoolUsageResponse
+	5,  // 88: hangar.node.v1.NodeService.ListFileShareDir:output_type -> hangar.node.v1.ListFileShareDirResponse
+	77, // [77:89] is the sub-list for method output_type
+	65, // [65:77] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_hangar_node_v1_node_proto_init() }
@@ -3122,46 +4186,48 @@ func file_hangar_node_v1_node_proto_init() {
 		return
 	}
 	file_hangar_node_v1_node_proto_msgTypes[4].OneofWrappers = []any{}
-	file_hangar_node_v1_node_proto_msgTypes[6].OneofWrappers = []any{}
-	file_hangar_node_v1_node_proto_msgTypes[7].OneofWrappers = []any{}
 	file_hangar_node_v1_node_proto_msgTypes[8].OneofWrappers = []any{}
-	file_hangar_node_v1_node_proto_msgTypes[11].OneofWrappers = []any{}
-	file_hangar_node_v1_node_proto_msgTypes[12].OneofWrappers = []any{}
-	file_hangar_node_v1_node_proto_msgTypes[13].OneofWrappers = []any{}
-	file_hangar_node_v1_node_proto_msgTypes[15].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[10].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[16].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[17].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[18].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[21].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[22].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[23].OneofWrappers = []any{}
+	file_hangar_node_v1_node_proto_msgTypes[25].OneofWrappers = []any{
 		(*LogRecord_Data)(nil),
 		(*LogRecord_Exit)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[17].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[27].OneofWrappers = []any{
 		(*ExecRequest_Start)(nil),
 		(*ExecRequest_Stdin)(nil),
 		(*ExecRequest_StdinClose)(nil),
 		(*ExecRequest_Resize)(nil),
 		(*ExecRequest_Signal)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[21].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[31].OneofWrappers = []any{
 		(*ExecResponse_Stdout)(nil),
 		(*ExecResponse_Stderr)(nil),
 		(*ExecResponse_Exit)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[22].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[32].OneofWrappers = []any{
 		(*SSHRequest_MachineUid)(nil),
 		(*SSHRequest_Data)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[24].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[34].OneofWrappers = []any{
 		(*PortForwardRequest_Start)(nil),
 		(*PortForwardRequest_Data)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[27].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[37].OneofWrappers = []any{
 		(*UploadCustomImageRequest_Chunk)(nil),
 		(*UploadCustomImageRequest_Data)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[32].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[42].OneofWrappers = []any{
 		(*ConsoleRequest_Start)(nil),
 		(*ConsoleRequest_Input)(nil),
 		(*ConsoleRequest_Resize)(nil),
 	}
-	file_hangar_node_v1_node_proto_msgTypes[35].OneofWrappers = []any{
+	file_hangar_node_v1_node_proto_msgTypes[45].OneofWrappers = []any{
 		(*ConsoleResponse_Output)(nil),
 		(*ConsoleResponse_State)(nil),
 		(*ConsoleResponse_Ended)(nil),
@@ -3171,8 +4237,8 @@ func file_hangar_node_v1_node_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_node_v1_node_proto_rawDesc), len(file_hangar_node_v1_node_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   37,
+			NumEnums:      4,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

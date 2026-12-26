@@ -15,9 +15,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -254,7 +256,9 @@ func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.St
 			}
 			return size, err
 		},
-		StatMemory: func() (agent.Memory, error) { return agent.ReadMeminfo("/proc/meminfo") },
+		StatMemory:      func() (agent.Memory, error) { return agent.ReadMeminfo("/proc/meminfo") },
+		StatPressure:    func() (agent.Pressure, error) { return agent.ReadPressure("/proc/pressure") },
+		StatFilesystems: func() []agent.Filesystem { return filesystems(mounted) },
 		StatVolume: func(device string) (agent.Usage, error) {
 			p, ok := vols[device]
 			if !ok {
@@ -278,6 +282,21 @@ func serveAgent(ln net.Listener, reaper *supervise.Reaper, stopper *supervise.St
 	}
 	_, h := guestv1connect.NewGuestAgentServiceHandler(srv, connect.WithReadMaxBytes(agent.MaxMessage))
 	serveHTTP(ln, h)
+}
+
+// filesystems says how full the root filesystem and each of mounted are now,
+// but for those it cannot read.
+func filesystems(mounted boot.Mounted) []agent.Filesystem {
+	var out []agent.Filesystem
+	if u, err := boot.StatRoot(); err == nil {
+		out = append(out, agent.Filesystem{Size: u.Size, Used: u.Used})
+	}
+	for _, dev := range slices.Sorted(maps.Keys(mounted)) {
+		if u, err := mounted.Stat(dev); err == nil {
+			out = append(out, agent.Filesystem{Device: dev, Size: u.Size, Used: u.Used})
+		}
+	}
+	return out
 }
 
 // serveHTTP serves h over HTTP/2 without TLS on ln until it is closed.

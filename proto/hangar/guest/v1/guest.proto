@@ -200,6 +200,10 @@ service GuestAgentService {
   // of it is available, as /proc/meminfo says. See
   // docs/decisions/machine-usage.md.
   rpc MemoryUsage(MemoryUsageRequest) returns (MemoryUsageResponse);
+  // Stats says what the guest uses now, in one answer: its memory, how
+  // long its tasks have waited for CPU, memory and IO, and how full its
+  // filesystems are. See docs/decisions/machine-usage.md.
+  rpc Stats(StatsRequest) returns (StatsResponse);
   // SetSecrets gives the guest the values of Secrets its boot disk names.
   // One delivery may take several calls, each but the last with more set:
   // the guest keeps them in memory and takes the delivery whole with the
@@ -267,6 +271,38 @@ message MemoryUsageResponse {
   // uses is their difference.
   uint64 total = 1;
   uint64 available = 2;
+}
+
+message StatsRequest {}
+
+message StatsResponse {
+  // As MemoryUsage says it.
+  MemoryUsageResponse memory = 1;
+  // Unset when the guest's kernel does not count it.
+  PressureTotals pressure = 2;
+  // The root filesystem and each volume the boot disk lists that is
+  // mounted read-write, as they are now, not the most they held lately as
+  // RootUsage and VolumeUsage say. One that cannot be read is left out.
+  repeated FilesystemStats filesystems = 3;
+}
+
+// PressureTotals is how long, since the guest booted, at least one of its
+// tasks waited for each resource, in microseconds: the total of the "some"
+// line of /proc/pressure/cpu, memory and io.
+message PressureTotals {
+  uint64 cpu_usec = 1;
+  uint64 memory_usec = 2;
+  uint64 io_usec = 3;
+}
+
+// FilesystemStats is how large a filesystem is and what is used of it, in
+// bytes, as statfs(2) says.
+message FilesystemStats {
+  // The volume's device, as the boot disk lists it, such as /dev/vdc;
+  // empty for the root filesystem.
+  string device = 1;
+  uint64 size = 2;
+  uint64 used = 3;
 }
 
 message TailnetStatusRequest {}

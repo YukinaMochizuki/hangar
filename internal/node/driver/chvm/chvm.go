@@ -421,11 +421,12 @@ func (h *Hypervisor) vm(uid string, unit *unitState) (driver.VM, bool, error) {
 	}
 	vm := driver.VM{
 		LastOOMKill: lastOOMKill(dir),
-		MachineUID:  uid, SpecHash: ln.Hash, Run: ln.Spec.Run, Interfaces: ln.Spec.Interfaces, RootSize: ln.Spec.Root.Size,
+		MachineUID:  uid, Machine: ln.Spec.Machine, Mounts: ln.Spec.Mounts, SpecHash: ln.Hash, Run: ln.Spec.Run, Interfaces: ln.Spec.Interfaces, RootSize: ln.Spec.Root.Size,
 		VCPUs: ln.Spec.VCPUs, MemoryMiB: ln.Spec.MemoryMiB, Firmware: ln.Spec.Firmware, FileShareServer: ln.Spec.FileShareServer != nil, Pool: ln.Spec.Pool(),
 	}
 	for _, v := range ln.Spec.Disks {
 		vm.DiskSizes = append(vm.DiskSizes, v.Size)
+		vm.DiskUIDs = append(vm.DiskUIDs, v.DiskUID)
 	}
 	// A guest that powered off while it was being stopped, its launcher
 	// waiting for the stop, has exited.

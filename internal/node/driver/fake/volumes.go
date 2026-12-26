@@ -167,3 +167,12 @@ func diskSizes(vols []driver.Volume) []int64 {
 	}
 	return out
 }
+
+// diskUIDs are the uids of vols, in their order.
+func diskUIDs(vols []driver.Volume) []string {
+	var out []string
+	for _, v := range vols {
+		out = append(out, v.DiskUID)
+	}
+	return out
+}

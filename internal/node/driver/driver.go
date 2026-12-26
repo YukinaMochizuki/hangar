@@ -374,9 +374,34 @@ type Storage interface {
 	// DeleteShareVolume removes a FileShare's volume. It fails while a VM
 	// has it.
 	DeleteShareVolume(ctx context.Context, shareUID string) error
+	// Space says how much each machine's root disk and each Disk's volume
+	// holds.
+	Space(ctx context.Context) (Space, error)
 	// Capacity returns how much the storage holds, and how much of it is
 	// free.
 	Capacity(ctx context.Context) (Capacity, error)
+}
+
+// Space is how much each disk of the storage holds: machines' root disks by
+// machine uid, and Disks' volumes by disk uid.
+type Space struct {
+	Roots, Volumes map[string]DiskSpace
+}
+
+// Of is the space of the disk of uid, a Disk's or a machine's root disk's.
+func (s Space) Of(uid string) (DiskSpace, bool) {
+	if d, ok := s.Volumes[uid]; ok {
+		return d, true
+	}
+	d, ok := s.Roots[uid]
+	return d, ok
+}
+
+// DiskSpace is a disk's size, and the bytes of data it holds: before
+// compression, what it was cloned with included, and what its guest deleted
+// until the guest discards it.
+type DiskSpace struct {
+	Size, Used int64
 }
 
 // Converter reads the files tenants upload for CustomImages, which the
@@ -1049,6 +1074,10 @@ type Hypervisor interface {
 	// the VM's whole unit, its VMM's own work included. A machine with no
 	// running VM fails.
 	Usage(ctx context.Context, machineUID string) (VMUsage, error)
+	// Throughput reads what a running VM's devices have moved, as its VMM
+	// counts it. A machine with no running VM fails, as does one whose VMM
+	// serves no API, started before it did.
+	Throughput(ctx context.Context, machineUID string) (VMThroughput, error)
 
 	// SetMemoryShare gives a running VM what follows its memory pool and
 	// reservation while it runs (VMSpec.MemoryPool, ReservedMiB): its share
@@ -1172,6 +1201,16 @@ type VMUsage struct {
 	Memory uint64
 }
 
+// VMThroughput is what a VM's devices have moved since it booted, as the
+// guest sees it: what it read from and wrote to all its disks, in bytes and
+// operations, and what it received and sent on all its interfaces, in
+// bytes. All start again from zero when the VM boots again.
+type VMThroughput struct {
+	DiskRead, DiskWritten       uint64
+	DiskReads, DiskWrites       uint64
+	NetReceived, NetTransmitted uint64
+}
+
 // ErrNoLiveResize is a VM whose disk's size is told it only as it boots.
 var ErrNoLiveResize = errors.New("the VM sees its disk's new size only once started again")
 
@@ -1247,7 +1286,8 @@ const StoppedSignal int32 = 15
 // VMSpec is everything a VM is started with. Hash identifies it.
 type VMSpec struct {
 	MachineUID string
-	// Machine names the machine, project/name, for logs.
+	// Machine names the machine, project/name. What it uses counts as the
+	// project's.
 	Machine   string
 	VCPUs     int32
 	MemoryMiB int64
@@ -1581,6 +1621,8 @@ const (
 // VM is a VM as the host has it.
 type VM struct {
 	MachineUID string
+	// Machine names the machine, project/name, as its spec did.
+	Machine string
 	// SpecHash is the Hash of the spec it was started with.
 	SpecHash string
 	State    VMState
@@ -1601,6 +1643,10 @@ type VM struct {
 	// DiskSizes are the sizes of its Disks as the VM was started, in their
 	// order; a container's may have grown since (Hypervisor.ResizeVolume).
 	DiskSizes []int64
+	// DiskUIDs are the uids of its Disks, in their order, and Mounts those
+	// its guest mounts, as the VM was started.
+	DiskUIDs []string
+	Mounts   []Mount
 	// VCPUs are its vCPUs as the VM was started, and MemoryMiB its memory.
 	VCPUs     int32
 	MemoryMiB int64
@@ -1689,6 +1735,9 @@ type Guest interface {
 	// of it is available, as the guest claims. A guest that cannot, as one
 	// started before it could, fails with ErrGuestCannot.
 	MemoryUsage(ctx context.Context, machineUID string) (GuestMemory, error)
+	// Stats says what a container's guest uses now. A guest that cannot,
+	// as one started before it could, fails with ErrGuestCannot.
+	Stats(ctx context.Context, machineUID string) (GuestStats, error)
 	// SetSecrets gives a container's guest the values of Secrets its VM's
 	// spec names, and says what it holds once it has taken them. Before its
 	// process starts, the guest keeps them until it has every Secret and
@@ -1752,6 +1801,23 @@ type HeldSecret struct {
 // it uses is Total less Available.
 type GuestMemory struct {
 	Total, Available uint64
+}
+
+// GuestStats is what a container's guest uses now, as it says.
+type GuestStats struct {
+	Memory GuestMemory
+	// Pressure is nil when the guest's kernel does not count it.
+	Pressure *GuestPressure
+	// Filesystems are how full the filesystems of its root disk, by "", and
+	// of each Disk it mounts read-write, by device, are now; one it cannot
+	// read is not there.
+	Filesystems map[string]FSUsage
+}
+
+// GuestPressure is how long, since the guest booted, at least one of its
+// tasks waited for each resource.
+type GuestPressure struct {
+	CPU, Memory, IO time.Duration
 }
 
 // TailnetStatus is where a guest's tailnet join stands, as it says.

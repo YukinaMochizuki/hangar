@@ -73,6 +73,11 @@ type Server struct {
 	// StatMemory, if set, says how much memory the guest has and how much
 	// of it is available.
 	StatMemory func() (Memory, error)
+	// StatPressure and StatFilesystems, if set, say how long the guest's
+	// tasks waited for each resource since it booted, and how full its root
+	// and volumes are now, but for those it cannot read.
+	StatPressure    func() (Pressure, error)
+	StatFilesystems func() []Filesystem
 	// ExecEnv, if set, makes the environment of each process Exec runs.
 	ExecEnv func(env []string) []string
 	// TailnetState, TailnetSet and TailnetJoin, if set, say where the
