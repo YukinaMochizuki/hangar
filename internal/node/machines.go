@@ -92,6 +92,9 @@ func (a *Agent) reconcileMachine(ctx context.Context, k controller.Key) (err err
 	if m.GetMetadata().GetDeleteTime() != nil {
 		return a.release(ctx, m)
 	}
+	if m.GetSpec().GetContainer() != nil {
+		a.usages.own(uid, k.Project, a.cfg.Clock.Now()) // its root disk
+	}
 	vm, err := a.vmOf(ctx, m.GetMetadata().GetUid())
 	if err != nil {
 		return err

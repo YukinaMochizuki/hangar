@@ -1,6 +1,8 @@
 package chvm
 
 import (
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -88,5 +90,37 @@ func TestVMsSayTheirShape(t *testing.T) {
 	vm, ok := listed(t, h, "m1")
 	if !ok || vm.VCPUs != spec.VCPUs || vm.Firmware || vm.FileShareServer {
 		t.Errorf("listed %+v (%t), started with %d vCPUs as a container", vm, ok, spec.VCPUs)
+	}
+}
+
+// TestThroughputAddsUpTheDevices: what the VM moved is its disks' counters
+// together and its interfaces' together, whatever the devices are named and
+// whatever else they count; a VM with no API, or counters that are not
+// counts, has none.
+func TestThroughputAddsUpTheDevices(t *testing.T) {
+	h := newDriver(t, shortDir(t), newFakeSystemd(), &fakeGuest{})
+	ctx := t.Context()
+	if err := h.Start(ctx, testSpec("m1", driver.RestartAlways)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := h.Throughput(ctx, "m1"); err == nil {
+		t.Errorf("a VM serving no API moved %+v", got)
+	}
+	answer := `{
+		"root":{"read_bytes":4096,"write_bytes":8192,"read_ops":1,"write_ops":2,"read_latency_min":18446744073709551615,"read_latency_avg":3},
+		"disk0":{"read_bytes":100,"write_bytes":200,"read_ops":10,"write_ops":20},
+		"_net0":{"rx_bytes":7,"tx_bytes":11,"rx_frames":1,"tx_frames":1},
+		"_net1":{"rx_bytes":70,"tx_bytes":110,"rx_frames":1,"tx_frames":1}
+	}`
+	chAPIServer(t, h, "m1", map[string]http.HandlerFunc{
+		"GET /api/v1/vm.counters": func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, answer) },
+	})
+	want := driver.VMThroughput{DiskRead: 4196, DiskWritten: 8392, DiskReads: 11, DiskWrites: 22, NetReceived: 77, NetTransmitted: 121}
+	if got, err := h.Throughput(ctx, "m1"); err != nil || got != want {
+		t.Errorf("moved %+v, %v; want %+v", got, err, want)
+	}
+	answer = `{"disk0":{"read_bytes":-1}}`
+	if got, err := h.Throughput(ctx, "m1"); err == nil {
+		t.Errorf("a counter below zero gave %+v", got)
 	}
 }

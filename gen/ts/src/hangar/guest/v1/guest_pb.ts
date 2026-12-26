@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/guest/v1/guest.proto.
  */
 export const file_hangar_guest_v1_guest: GenFile = /*@__PURE__*/
-  fileDesc("ChtoYW5nYXIvZ3Vlc3QvdjEvZ3Vlc3QucHJvdG8SD2hhbmdhci5ndWVzdC52MSKSBAoKQm9vdENvbmZpZxIpCgdwcm9jZXNzGAEgASgLMhguaGFuZ2FyLmd1ZXN0LnYxLlByb2Nlc3MSLgoKaW50ZXJmYWNlcxgCIAMoCzIaLmhhbmdhci5ndWVzdC52MS5JbnRlcmZhY2USEAoIaG9zdG5hbWUYAyABKAkSEwoLbmFtZXNlcnZlcnMYBCADKAkSDgoGc2VhcmNoGAUgAygJEigKB3ZvbHVtZXMYBiADKAsyFy5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lEhMKC21hY2hpbmVfdWlkGAcgASgJEjsKEWZpbGVfc2hhcmVfc2VydmVyGAggASgLMiAuaGFuZ2FyLmd1ZXN0LnYxLkZpbGVTaGFyZVNlcnZlchI4Cg9pbWFnZV9jb252ZXJ0ZXIYCSABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuSW1hZ2VDb252ZXJ0ZXISLQoJdGFpbHNjYWxlGAogASgLMhouaGFuZ2FyLmd1ZXN0LnYxLlRhaWxzY2FsZRIWCg50YWlsc2NhbGVfZGlzaxgLIAEoCRIXCg9ib290X21lbW9yeV9taWIYDCABKAQSLAoHc2VjcmV0cxgNIAMoCzIbLmhhbmdhci5ndWVzdC52MS5TZWNyZXRGaWxlEi4KCnNlY3JldF9lbnYYDiADKAsyGi5oYW5nYXIuZ3Vlc3QudjEuU2VjcmV0RW52ImEKClNlY3JldEZpbGUSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRILCgNrZXkYAyABKAkSCwoDdWlkGAQgASgNEgsKA2dpZBgFIAEoDRIMCgRtb2RlGAYgASgNIjYKCVNlY3JldEVudhIMCgRuYW1lGAEgASgJEg4KBnNlY3JldBgCIAEoCRILCgNrZXkYAyABKAkiNAoJVGFpbHNjYWxlEhAKCGhvc3RuYW1lGAEgASgJEhUKDWFjY2VwdF9yb3V0ZXMYAiABKAginwEKBlZvbHVtZRIOCgZkZXZpY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJEhEKCXJlYWRfb25seRgDIAEoCBIOCgZub2NvcHkYBCABKAgSDwoHc3VicGF0aBgFIAEoCRIMCgRuYW1lGAYgASgJEjMKCmZpbGVfc2hhcmUYByABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuRmlsZVNoYXJlTW91bnQiRwoHUHJvY2VzcxIMCgRhcmdzGAEgAygJEgsKA2VudhgCIAMoCRITCgt3b3JraW5nX2RpchgDIAEoCRIMCgR1c2VyGAQgASgJIl4KCUludGVyZmFjZRILCgNtYWMYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIPCgdnYXRld2F5GAMgASgJEgwKBGlwdjYYBCABKAkSFAoMaXB2Nl9nYXRld2F5GAUgASgJIk8KEVNldFNlY3JldHNSZXF1ZXN0EiwKB3NlY3JldHMYASADKAsyGy5oYW5nYXIuZ3Vlc3QudjEuU2VjcmV0RGF0YRIMCgRtb3JlGAIgASgIIpIBCgpTZWNyZXREYXRhEgwKBG5hbWUYASABKAkSMwoEZGF0YRgCIAMoCzIlLmhhbmdhci5ndWVzdC52MS5TZWNyZXREYXRhLkRhdGFFbnRyeRIUCgxjb250ZW50X2htYWMYAyABKAkaKwoJRGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoDDoCOAEiTAoSU2V0U2VjcmV0c1Jlc3BvbnNlEjYKBnN0YXR1cxgBIAEoCzImLmhhbmdhci5ndWVzdC52MS5TZWNyZXRzU3RhdHVzUmVzcG9uc2UiFgoUU2VjcmV0c1N0YXR1c1JlcXVlc3QiVwoVU2VjcmV0c1N0YXR1c1Jlc3BvbnNlEhAKCHJlbGVhc2VkGAEgASgIEiwKB3NlY3JldHMYAiADKAsyGy5oYW5nYXIuZ3Vlc3QudjEuSGVsZFNlY3JldCJCCgpIZWxkU2VjcmV0EgwKBG5hbWUYASABKAkSFAoMY29udGVudF9obWFjGAIgASgJEhAKCGVudl9obWFjGAMgASgJIhQKEk1lbW9yeVVzYWdlUmVxdWVzdCI3ChNNZW1vcnlVc2FnZVJlc3BvbnNlEg0KBXRvdGFsGAEgASgEEhEKCWF2YWlsYWJsZRgCIAEoBCIWChRUYWlsbmV0U3RhdHVzUmVxdWVzdCJpChVUYWlsbmV0U3RhdHVzUmVzcG9uc2USLAoFc3RhdGUYASABKA4yHS5oYW5nYXIuZ3Vlc3QudjEuVGFpbG5ldFN0YXRlEg8KB21lc3NhZ2UYAiABKAkSEQoJd2FudHNfa2V5GAMgASgIIkIKEVNldFRhaWxuZXRSZXF1ZXN0Ei0KCXRhaWxzY2FsZRgBIAEoCzIaLmhhbmdhci5ndWVzdC52MS5UYWlsc2NhbGUiFAoSU2V0VGFpbG5ldFJlc3BvbnNlIiYKEkpvaW5UYWlsbmV0UmVxdWVzdBIQCghhdXRoX2tleRgBIAEoCSIVChNKb2luVGFpbG5ldFJlc3BvbnNlIiQKElZvbHVtZVVzYWdlUmVxdWVzdBIOCgZkZXZpY2UYASABKAkiVAoTVm9sdW1lVXNhZ2VSZXNwb25zZRIMCgRzaXplGAEgASgEEgwKBHVzZWQYAiABKAQSDQoFZmlsZXMYAyABKAQSEgoKZmlsZXNfdXNlZBgEIAEoBCIjChFHcm93Vm9sdW1lUmVxdWVzdBIOCgZkZXZpY2UYASABKAkiIgoSR3Jvd1ZvbHVtZVJlc3BvbnNlEgwKBHNpemUYASABKAQiEgoQUm9vdFVzYWdlUmVxdWVzdCJSChFSb290VXNhZ2VSZXNwb25zZRIMCgRzaXplGAEgASgEEgwKBHVzZWQYAiABKAQSDQoFZmlsZXMYAyABKAQSEgoKZmlsZXNfdXNlZBgEIAEoBCIRCg9Hcm93Um9vdFJlcXVlc3QiIAoQR3Jvd1Jvb3RSZXNwb25zZRIMCgRzaXplGAEgASgEIkAKDlNldElQdjZSZXF1ZXN0Ei4KCmludGVyZmFjZXMYASADKAsyGi5oYW5nYXIuZ3Vlc3QudjEuSW50ZXJmYWNlIhEKD1NldElQdjZSZXNwb25zZSI3CgtTdG9wUmVxdWVzdBIoCgVncmFjZRgBIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiIOCgxTdG9wUmVzcG9uc2UiDQoLUGluZ1JlcXVlc3QiSgoMUGluZ1Jlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkSKQoGdXB0aW1lGAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIssBCgtFeGVjUmVxdWVzdBIrCgVzdGFydBgBIAEoCzIaLmhhbmdhci5ndWVzdC52MS5FeGVjU3RhcnRIABIPCgVzdGRpbhgCIAEoDEgAEjIKC3N0ZGluX2Nsb3NlGAMgASgLMhsuaGFuZ2FyLmd1ZXN0LnYxLlN0ZGluQ2xvc2VIABItCgZyZXNpemUYBCABKAsyGy5oYW5nYXIuZ3Vlc3QudjEuV2luZG93U2l6ZUgAEhAKBnNpZ25hbBgFIAEoBUgAQgkKB21lc3NhZ2UibgoJRXhlY1N0YXJ0EikKB3Byb2Nlc3MYASABKAsyGC5oYW5nYXIuZ3Vlc3QudjEuUHJvY2VzcxILCgN0dHkYAiABKAgSKQoEc2l6ZRgDIAEoCzIbLmhhbmdhci5ndWVzdC52MS5XaW5kb3dTaXplIgwKClN0ZGluQ2xvc2UiKAoKV2luZG93U2l6ZRIMCgRyb3dzGAEgASgNEgwKBGNvbHMYAiABKA0iaAoMRXhlY1Jlc3BvbnNlEhAKBnN0ZG91dBgBIAEoDEgAEhAKBnN0ZGVychgCIAEoDEgAEikKBGV4aXQYAyABKAsyGS5oYW5nYXIuZ3Vlc3QudjEuRXhlY0V4aXRIAEIJCgdtZXNzYWdlIigKCEV4ZWNFeGl0EgwKBGNvZGUYASABKAUSDgoGc2lnbmFsGAIgASgFKtEBCgxUYWlsbmV0U3RhdGUSHQoZVEFJTE5FVF9TVEFURV9VTlNQRUNJRklFRBAAEhoKFlRBSUxORVRfU1RBVEVfU1RBUlRJTkcQARIbChdUQUlMTkVUX1NUQVRFX05FRURTX0tFWRACEhgKFFRBSUxORVRfU1RBVEVfSk9JTkVEEAMSHgoaVEFJTE5FVF9TVEFURV9LRVlfUkVKRUNURUQQBBIYChRUQUlMTkVUX1NUQVRFX0ZBSUxFRBAFEhUKEVRBSUxORVRfU1RBVEVfT0ZGEAYyrAkKEUd1ZXN0QWdlbnRTZXJ2aWNlEkMKBFBpbmcSHC5oYW5nYXIuZ3Vlc3QudjEuUGluZ1JlcXVlc3QaHS5oYW5nYXIuZ3Vlc3QudjEuUGluZ1Jlc3BvbnNlEkcKBEV4ZWMSHC5oYW5nYXIuZ3Vlc3QudjEuRXhlY1JlcXVlc3QaHS5oYW5nYXIuZ3Vlc3QudjEuRXhlY1Jlc3BvbnNlKAEwARJDCgRTdG9wEhwuaGFuZ2FyLmd1ZXN0LnYxLlN0b3BSZXF1ZXN0Gh0uaGFuZ2FyLmd1ZXN0LnYxLlN0b3BSZXNwb25zZRJMCgdTZXRJUHY2Eh8uaGFuZ2FyLmd1ZXN0LnYxLlNldElQdjZSZXF1ZXN0GiAuaGFuZ2FyLmd1ZXN0LnYxLlNldElQdjZSZXNwb25zZRJSCglSb290VXNhZ2USIS5oYW5nYXIuZ3Vlc3QudjEuUm9vdFVzYWdlUmVxdWVzdBoiLmhhbmdhci5ndWVzdC52MS5Sb290VXNhZ2VSZXNwb25zZRJPCghHcm93Um9vdBIgLmhhbmdhci5ndWVzdC52MS5Hcm93Um9vdFJlcXVlc3QaIS5oYW5nYXIuZ3Vlc3QudjEuR3Jvd1Jvb3RSZXNwb25zZRJYCgtWb2x1bWVVc2FnZRIjLmhhbmdhci5ndWVzdC52MS5Wb2x1bWVVc2FnZVJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lVXNhZ2VSZXNwb25zZRJVCgpHcm93Vm9sdW1lEiIuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dWb2x1bWVSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dWb2x1bWVSZXNwb25zZRJVCgpTZXRUYWlsbmV0EiIuaGFuZ2FyLmd1ZXN0LnYxLlNldFRhaWxuZXRSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLlNldFRhaWxuZXRSZXNwb25zZRJeCg1UYWlsbmV0U3RhdHVzEiUuaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0dXNSZXF1ZXN0GiYuaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0dXNSZXNwb25zZRJYCgtKb2luVGFpbG5ldBIjLmhhbmdhci5ndWVzdC52MS5Kb2luVGFpbG5ldFJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuSm9pblRhaWxuZXRSZXNwb25zZRJYCgtNZW1vcnlVc2FnZRIjLmhhbmdhci5ndWVzdC52MS5NZW1vcnlVc2FnZVJlcXVlc3QaJC5oYW5nYXIuZ3Vlc3QudjEuTWVtb3J5VXNhZ2VSZXNwb25zZRJVCgpTZXRTZWNyZXRzEiIuaGFuZ2FyLmd1ZXN0LnYxLlNldFNlY3JldHNSZXF1ZXN0GiMuaGFuZ2FyLmd1ZXN0LnYxLlNldFNlY3JldHNSZXNwb25zZRJeCg1TZWNyZXRzU3RhdHVzEiUuaGFuZ2FyLmd1ZXN0LnYxLlNlY3JldHNTdGF0dXNSZXF1ZXN0GiYuaGFuZ2FyLmd1ZXN0LnYxLlNlY3JldHNTdGF0dXNSZXNwb25zZULBAQoTY29tLmhhbmdhci5ndWVzdC52MUIKR3Vlc3RQcm90b1ABWkBnaXRodWIuY29tL1l1a2luYU1vY2hpenVraS9oYW5nYXIvZ2VuL2dvL2hhbmdhci9ndWVzdC92MTtndWVzdHYxogIDSEdYqgIPSGFuZ2FyLkd1ZXN0LlYxygIPSGFuZ2FyXEd1ZXN0XFYx4gIbSGFuZ2FyXEd1ZXN0XFYxXEdQQk1ldGFkYXRh6gIRSGFuZ2FyOjpHdWVzdDo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_hangar_guest_v1_converter, file_hangar_guest_v1_file_share]);
+  fileDesc("ChtoYW5nYXIvZ3Vlc3QvdjEvZ3Vlc3QucHJvdG8SD2hhbmdhci5ndWVzdC52MSKSBAoKQm9vdENvbmZpZxIpCgdwcm9jZXNzGAEgASgLMhguaGFuZ2FyLmd1ZXN0LnYxLlByb2Nlc3MSLgoKaW50ZXJmYWNlcxgCIAMoCzIaLmhhbmdhci5ndWVzdC52MS5JbnRlcmZhY2USEAoIaG9zdG5hbWUYAyABKAkSEwoLbmFtZXNlcnZlcnMYBCADKAkSDgoGc2VhcmNoGAUgAygJEigKB3ZvbHVtZXMYBiADKAsyFy5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lEhMKC21hY2hpbmVfdWlkGAcgASgJEjsKEWZpbGVfc2hhcmVfc2VydmVyGAggASgLMiAuaGFuZ2FyLmd1ZXN0LnYxLkZpbGVTaGFyZVNlcnZlchI4Cg9pbWFnZV9jb252ZXJ0ZXIYCSABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuSW1hZ2VDb252ZXJ0ZXISLQoJdGFpbHNjYWxlGAogASgLMhouaGFuZ2FyLmd1ZXN0LnYxLlRhaWxzY2FsZRIWCg50YWlsc2NhbGVfZGlzaxgLIAEoCRIXCg9ib290X21lbW9yeV9taWIYDCABKAQSLAoHc2VjcmV0cxgNIAMoCzIbLmhhbmdhci5ndWVzdC52MS5TZWNyZXRGaWxlEi4KCnNlY3JldF9lbnYYDiADKAsyGi5oYW5nYXIuZ3Vlc3QudjEuU2VjcmV0RW52ImEKClNlY3JldEZpbGUSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRILCgNrZXkYAyABKAkSCwoDdWlkGAQgASgNEgsKA2dpZBgFIAEoDRIMCgRtb2RlGAYgASgNIjYKCVNlY3JldEVudhIMCgRuYW1lGAEgASgJEg4KBnNlY3JldBgCIAEoCRILCgNrZXkYAyABKAkiNAoJVGFpbHNjYWxlEhAKCGhvc3RuYW1lGAEgASgJEhUKDWFjY2VwdF9yb3V0ZXMYAiABKAginwEKBlZvbHVtZRIOCgZkZXZpY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJEhEKCXJlYWRfb25seRgDIAEoCBIOCgZub2NvcHkYBCABKAgSDwoHc3VicGF0aBgFIAEoCRIMCgRuYW1lGAYgASgJEjMKCmZpbGVfc2hhcmUYByABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuRmlsZVNoYXJlTW91bnQiRwoHUHJvY2VzcxIMCgRhcmdzGAEgAygJEgsKA2VudhgCIAMoCRITCgt3b3JraW5nX2RpchgDIAEoCRIMCgR1c2VyGAQgASgJIl4KCUludGVyZmFjZRILCgNtYWMYASABKAkSDwoHYWRkcmVzcxgCIAEoCRIPCgdnYXRld2F5GAMgASgJEgwKBGlwdjYYBCABKAkSFAoMaXB2Nl9nYXRld2F5GAUgASgJIk8KEVNldFNlY3JldHNSZXF1ZXN0EiwKB3NlY3JldHMYASADKAsyGy5oYW5nYXIuZ3Vlc3QudjEuU2VjcmV0RGF0YRIMCgRtb3JlGAIgASgIIpIBCgpTZWNyZXREYXRhEgwKBG5hbWUYASABKAkSMwoEZGF0YRgCIAMoCzIlLmhhbmdhci5ndWVzdC52MS5TZWNyZXREYXRhLkRhdGFFbnRyeRIUCgxjb250ZW50X2htYWMYAyABKAkaKwoJRGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoDDoCOAEiTAoSU2V0U2VjcmV0c1Jlc3BvbnNlEjYKBnN0YXR1cxgBIAEoCzImLmhhbmdhci5ndWVzdC52MS5TZWNyZXRzU3RhdHVzUmVzcG9uc2UiFgoUU2VjcmV0c1N0YXR1c1JlcXVlc3QiVwoVU2VjcmV0c1N0YXR1c1Jlc3BvbnNlEhAKCHJlbGVhc2VkGAEgASgIEiwKB3NlY3JldHMYAiADKAsyGy5oYW5nYXIuZ3Vlc3QudjEuSGVsZFNlY3JldCJCCgpIZWxkU2VjcmV0EgwKBG5hbWUYASABKAkSFAoMY29udGVudF9obWFjGAIgASgJEhAKCGVudl9obWFjGAMgASgJIhQKEk1lbW9yeVVzYWdlUmVxdWVzdCI3ChNNZW1vcnlVc2FnZVJlc3BvbnNlEg0KBXRvdGFsGAEgASgEEhEKCWF2YWlsYWJsZRgCIAEoBCIOCgxTdGF0c1JlcXVlc3QirwEKDVN0YXRzUmVzcG9uc2USNAoGbWVtb3J5GAEgASgLMiQuaGFuZ2FyLmd1ZXN0LnYxLk1lbW9yeVVzYWdlUmVzcG9uc2USMQoIcHJlc3N1cmUYAiABKAsyHy5oYW5nYXIuZ3Vlc3QudjEuUHJlc3N1cmVUb3RhbHMSNQoLZmlsZXN5c3RlbXMYAyADKAsyIC5oYW5nYXIuZ3Vlc3QudjEuRmlsZXN5c3RlbVN0YXRzIkgKDlByZXNzdXJlVG90YWxzEhAKCGNwdV91c2VjGAEgASgEEhMKC21lbW9yeV91c2VjGAIgASgEEg8KB2lvX3VzZWMYAyABKAQiPQoPRmlsZXN5c3RlbVN0YXRzEg4KBmRldmljZRgBIAEoCRIMCgRzaXplGAIgASgEEgwKBHVzZWQYAyABKAQiFgoUVGFpbG5ldFN0YXR1c1JlcXVlc3QiaQoVVGFpbG5ldFN0YXR1c1Jlc3BvbnNlEiwKBXN0YXRlGAEgASgOMh0uaGFuZ2FyLmd1ZXN0LnYxLlRhaWxuZXRTdGF0ZRIPCgdtZXNzYWdlGAIgASgJEhEKCXdhbnRzX2tleRgDIAEoCCJCChFTZXRUYWlsbmV0UmVxdWVzdBItCgl0YWlsc2NhbGUYASABKAsyGi5oYW5nYXIuZ3Vlc3QudjEuVGFpbHNjYWxlIhQKElNldFRhaWxuZXRSZXNwb25zZSImChJKb2luVGFpbG5ldFJlcXVlc3QSEAoIYXV0aF9rZXkYASABKAkiFQoTSm9pblRhaWxuZXRSZXNwb25zZSIkChJWb2x1bWVVc2FnZVJlcXVlc3QSDgoGZGV2aWNlGAEgASgJIlQKE1ZvbHVtZVVzYWdlUmVzcG9uc2USDAoEc2l6ZRgBIAEoBBIMCgR1c2VkGAIgASgEEg0KBWZpbGVzGAMgASgEEhIKCmZpbGVzX3VzZWQYBCABKAQiIwoRR3Jvd1ZvbHVtZVJlcXVlc3QSDgoGZGV2aWNlGAEgASgJIiIKEkdyb3dWb2x1bWVSZXNwb25zZRIMCgRzaXplGAEgASgEIhIKEFJvb3RVc2FnZVJlcXVlc3QiUgoRUm9vdFVzYWdlUmVzcG9uc2USDAoEc2l6ZRgBIAEoBBIMCgR1c2VkGAIgASgEEg0KBWZpbGVzGAMgASgEEhIKCmZpbGVzX3VzZWQYBCABKAQiEQoPR3Jvd1Jvb3RSZXF1ZXN0IiAKEEdyb3dSb290UmVzcG9uc2USDAoEc2l6ZRgBIAEoBCJACg5TZXRJUHY2UmVxdWVzdBIuCgppbnRlcmZhY2VzGAEgAygLMhouaGFuZ2FyLmd1ZXN0LnYxLkludGVyZmFjZSIRCg9TZXRJUHY2UmVzcG9uc2UiNwoLU3RvcFJlcXVlc3QSKAoFZ3JhY2UYASABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24iDgoMU3RvcFJlc3BvbnNlIg0KC1BpbmdSZXF1ZXN0IkoKDFBpbmdSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgJEikKBnVwdGltZRgCIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiLLAQoLRXhlY1JlcXVlc3QSKwoFc3RhcnQYASABKAsyGi5oYW5nYXIuZ3Vlc3QudjEuRXhlY1N0YXJ0SAASDwoFc3RkaW4YAiABKAxIABIyCgtzdGRpbl9jbG9zZRgDIAEoCzIbLmhhbmdhci5ndWVzdC52MS5TdGRpbkNsb3NlSAASLQoGcmVzaXplGAQgASgLMhsuaGFuZ2FyLmd1ZXN0LnYxLldpbmRvd1NpemVIABIQCgZzaWduYWwYBSABKAVIAEIJCgdtZXNzYWdlIm4KCUV4ZWNTdGFydBIpCgdwcm9jZXNzGAEgASgLMhguaGFuZ2FyLmd1ZXN0LnYxLlByb2Nlc3MSCwoDdHR5GAIgASgIEikKBHNpemUYAyABKAsyGy5oYW5nYXIuZ3Vlc3QudjEuV2luZG93U2l6ZSIMCgpTdGRpbkNsb3NlIigKCldpbmRvd1NpemUSDAoEcm93cxgBIAEoDRIMCgRjb2xzGAIgASgNImgKDEV4ZWNSZXNwb25zZRIQCgZzdGRvdXQYASABKAxIABIQCgZzdGRlcnIYAiABKAxIABIpCgRleGl0GAMgASgLMhkuaGFuZ2FyLmd1ZXN0LnYxLkV4ZWNFeGl0SABCCQoHbWVzc2FnZSIoCghFeGVjRXhpdBIMCgRjb2RlGAEgASgFEg4KBnNpZ25hbBgCIAEoBSrRAQoMVGFpbG5ldFN0YXRlEh0KGVRBSUxORVRfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZUQUlMTkVUX1NUQVRFX1NUQVJUSU5HEAESGwoXVEFJTE5FVF9TVEFURV9ORUVEU19LRVkQAhIYChRUQUlMTkVUX1NUQVRFX0pPSU5FRBADEh4KGlRBSUxORVRfU1RBVEVfS0VZX1JFSkVDVEVEEAQSGAoUVEFJTE5FVF9TVEFURV9GQUlMRUQQBRIVChFUQUlMTkVUX1NUQVRFX09GRhAGMvQJChFHdWVzdEFnZW50U2VydmljZRJDCgRQaW5nEhwuaGFuZ2FyLmd1ZXN0LnYxLlBpbmdSZXF1ZXN0Gh0uaGFuZ2FyLmd1ZXN0LnYxLlBpbmdSZXNwb25zZRJHCgRFeGVjEhwuaGFuZ2FyLmd1ZXN0LnYxLkV4ZWNSZXF1ZXN0Gh0uaGFuZ2FyLmd1ZXN0LnYxLkV4ZWNSZXNwb25zZSgBMAESQwoEU3RvcBIcLmhhbmdhci5ndWVzdC52MS5TdG9wUmVxdWVzdBodLmhhbmdhci5ndWVzdC52MS5TdG9wUmVzcG9uc2USTAoHU2V0SVB2NhIfLmhhbmdhci5ndWVzdC52MS5TZXRJUHY2UmVxdWVzdBogLmhhbmdhci5ndWVzdC52MS5TZXRJUHY2UmVzcG9uc2USUgoJUm9vdFVzYWdlEiEuaGFuZ2FyLmd1ZXN0LnYxLlJvb3RVc2FnZVJlcXVlc3QaIi5oYW5nYXIuZ3Vlc3QudjEuUm9vdFVzYWdlUmVzcG9uc2USTwoIR3Jvd1Jvb3QSIC5oYW5nYXIuZ3Vlc3QudjEuR3Jvd1Jvb3RSZXF1ZXN0GiEuaGFuZ2FyLmd1ZXN0LnYxLkdyb3dSb290UmVzcG9uc2USWAoLVm9sdW1lVXNhZ2USIy5oYW5nYXIuZ3Vlc3QudjEuVm9sdW1lVXNhZ2VSZXF1ZXN0GiQuaGFuZ2FyLmd1ZXN0LnYxLlZvbHVtZVVzYWdlUmVzcG9uc2USVQoKR3Jvd1ZvbHVtZRIiLmhhbmdhci5ndWVzdC52MS5Hcm93Vm9sdW1lUmVxdWVzdBojLmhhbmdhci5ndWVzdC52MS5Hcm93Vm9sdW1lUmVzcG9uc2USVQoKU2V0VGFpbG5ldBIiLmhhbmdhci5ndWVzdC52MS5TZXRUYWlsbmV0UmVxdWVzdBojLmhhbmdhci5ndWVzdC52MS5TZXRUYWlsbmV0UmVzcG9uc2USXgoNVGFpbG5ldFN0YXR1cxIlLmhhbmdhci5ndWVzdC52MS5UYWlsbmV0U3RhdHVzUmVxdWVzdBomLmhhbmdhci5ndWVzdC52MS5UYWlsbmV0U3RhdHVzUmVzcG9uc2USWAoLSm9pblRhaWxuZXQSIy5oYW5nYXIuZ3Vlc3QudjEuSm9pblRhaWxuZXRSZXF1ZXN0GiQuaGFuZ2FyLmd1ZXN0LnYxLkpvaW5UYWlsbmV0UmVzcG9uc2USWAoLTWVtb3J5VXNhZ2USIy5oYW5nYXIuZ3Vlc3QudjEuTWVtb3J5VXNhZ2VSZXF1ZXN0GiQuaGFuZ2FyLmd1ZXN0LnYxLk1lbW9yeVVzYWdlUmVzcG9uc2USRgoFU3RhdHMSHS5oYW5nYXIuZ3Vlc3QudjEuU3RhdHNSZXF1ZXN0Gh4uaGFuZ2FyLmd1ZXN0LnYxLlN0YXRzUmVzcG9uc2USVQoKU2V0U2VjcmV0cxIiLmhhbmdhci5ndWVzdC52MS5TZXRTZWNyZXRzUmVxdWVzdBojLmhhbmdhci5ndWVzdC52MS5TZXRTZWNyZXRzUmVzcG9uc2USXgoNU2VjcmV0c1N0YXR1cxIlLmhhbmdhci5ndWVzdC52MS5TZWNyZXRzU3RhdHVzUmVxdWVzdBomLmhhbmdhci5ndWVzdC52MS5TZWNyZXRzU3RhdHVzUmVzcG9uc2VCwQEKE2NvbS5oYW5nYXIuZ3Vlc3QudjFCCkd1ZXN0UHJvdG9QAVpAZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvZ3Vlc3QvdjE7Z3Vlc3R2MaICA0hHWKoCD0hhbmdhci5HdWVzdC5WMcoCD0hhbmdhclxHdWVzdFxWMeICG0hhbmdhclxHdWVzdFxWMVxHUEJNZXRhZGF0YeoCEUhhbmdhcjo6R3Vlc3Q6OlYxYgZwcm90bzM", [file_google_protobuf_duration, file_hangar_guest_v1_converter, file_hangar_guest_v1_file_share]);
 
 /**
  * BootConfig is all a guest needs from the node to boot, and to boot again:
@@ -623,6 +623,118 @@ export const MemoryUsageResponseSchema: GenMessage<MemoryUsageResponse> = /*@__P
   messageDesc(file_hangar_guest_v1_guest, 14);
 
 /**
+ * @generated from message hangar.guest.v1.StatsRequest
+ */
+export type StatsRequest = Message<"hangar.guest.v1.StatsRequest"> & {
+};
+
+/**
+ * Describes the message hangar.guest.v1.StatsRequest.
+ * Use `create(StatsRequestSchema)` to create a new message.
+ */
+export const StatsRequestSchema: GenMessage<StatsRequest> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 15);
+
+/**
+ * @generated from message hangar.guest.v1.StatsResponse
+ */
+export type StatsResponse = Message<"hangar.guest.v1.StatsResponse"> & {
+  /**
+   * As MemoryUsage says it.
+   *
+   * @generated from field: hangar.guest.v1.MemoryUsageResponse memory = 1;
+   */
+  memory?: MemoryUsageResponse | undefined;
+
+  /**
+   * Unset when the guest's kernel does not count it.
+   *
+   * @generated from field: hangar.guest.v1.PressureTotals pressure = 2;
+   */
+  pressure?: PressureTotals | undefined;
+
+  /**
+   * The root filesystem and each volume the boot disk lists that is
+   * mounted read-write, as they are now, not the most they held lately as
+   * RootUsage and VolumeUsage say. One that cannot be read is left out.
+   *
+   * @generated from field: repeated hangar.guest.v1.FilesystemStats filesystems = 3;
+   */
+  filesystems: FilesystemStats[];
+};
+
+/**
+ * Describes the message hangar.guest.v1.StatsResponse.
+ * Use `create(StatsResponseSchema)` to create a new message.
+ */
+export const StatsResponseSchema: GenMessage<StatsResponse> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 16);
+
+/**
+ * PressureTotals is how long, since the guest booted, at least one of its
+ * tasks waited for each resource, in microseconds: the total of the "some"
+ * line of /proc/pressure/cpu, memory and io.
+ *
+ * @generated from message hangar.guest.v1.PressureTotals
+ */
+export type PressureTotals = Message<"hangar.guest.v1.PressureTotals"> & {
+  /**
+   * @generated from field: uint64 cpu_usec = 1;
+   */
+  cpuUsec: bigint;
+
+  /**
+   * @generated from field: uint64 memory_usec = 2;
+   */
+  memoryUsec: bigint;
+
+  /**
+   * @generated from field: uint64 io_usec = 3;
+   */
+  ioUsec: bigint;
+};
+
+/**
+ * Describes the message hangar.guest.v1.PressureTotals.
+ * Use `create(PressureTotalsSchema)` to create a new message.
+ */
+export const PressureTotalsSchema: GenMessage<PressureTotals> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 17);
+
+/**
+ * FilesystemStats is how large a filesystem is and what is used of it, in
+ * bytes, as statfs(2) says.
+ *
+ * @generated from message hangar.guest.v1.FilesystemStats
+ */
+export type FilesystemStats = Message<"hangar.guest.v1.FilesystemStats"> & {
+  /**
+   * The volume's device, as the boot disk lists it, such as /dev/vdc;
+   * empty for the root filesystem.
+   *
+   * @generated from field: string device = 1;
+   */
+  device: string;
+
+  /**
+   * @generated from field: uint64 size = 2;
+   */
+  size: bigint;
+
+  /**
+   * @generated from field: uint64 used = 3;
+   */
+  used: bigint;
+};
+
+/**
+ * Describes the message hangar.guest.v1.FilesystemStats.
+ * Use `create(FilesystemStatsSchema)` to create a new message.
+ */
+export const FilesystemStatsSchema: GenMessage<FilesystemStats> = /*@__PURE__*/
+  messageDesc(file_hangar_guest_v1_guest, 18);
+
+/**
  * @generated from message hangar.guest.v1.TailnetStatusRequest
  */
 export type TailnetStatusRequest = Message<"hangar.guest.v1.TailnetStatusRequest"> & {
@@ -633,7 +745,7 @@ export type TailnetStatusRequest = Message<"hangar.guest.v1.TailnetStatusRequest
  * Use `create(TailnetStatusRequestSchema)` to create a new message.
  */
 export const TailnetStatusRequestSchema: GenMessage<TailnetStatusRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 15);
+  messageDesc(file_hangar_guest_v1_guest, 19);
 
 /**
  * @generated from message hangar.guest.v1.TailnetStatusResponse
@@ -668,7 +780,7 @@ export type TailnetStatusResponse = Message<"hangar.guest.v1.TailnetStatusRespon
  * Use `create(TailnetStatusResponseSchema)` to create a new message.
  */
 export const TailnetStatusResponseSchema: GenMessage<TailnetStatusResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 16);
+  messageDesc(file_hangar_guest_v1_guest, 20);
 
 /**
  * @generated from message hangar.guest.v1.SetTailnetRequest
@@ -687,7 +799,7 @@ export type SetTailnetRequest = Message<"hangar.guest.v1.SetTailnetRequest"> & {
  * Use `create(SetTailnetRequestSchema)` to create a new message.
  */
 export const SetTailnetRequestSchema: GenMessage<SetTailnetRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 17);
+  messageDesc(file_hangar_guest_v1_guest, 21);
 
 /**
  * @generated from message hangar.guest.v1.SetTailnetResponse
@@ -700,7 +812,7 @@ export type SetTailnetResponse = Message<"hangar.guest.v1.SetTailnetResponse"> &
  * Use `create(SetTailnetResponseSchema)` to create a new message.
  */
 export const SetTailnetResponseSchema: GenMessage<SetTailnetResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 18);
+  messageDesc(file_hangar_guest_v1_guest, 22);
 
 /**
  * @generated from message hangar.guest.v1.JoinTailnetRequest
@@ -717,7 +829,7 @@ export type JoinTailnetRequest = Message<"hangar.guest.v1.JoinTailnetRequest"> &
  * Use `create(JoinTailnetRequestSchema)` to create a new message.
  */
 export const JoinTailnetRequestSchema: GenMessage<JoinTailnetRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 19);
+  messageDesc(file_hangar_guest_v1_guest, 23);
 
 /**
  * @generated from message hangar.guest.v1.JoinTailnetResponse
@@ -730,7 +842,7 @@ export type JoinTailnetResponse = Message<"hangar.guest.v1.JoinTailnetResponse">
  * Use `create(JoinTailnetResponseSchema)` to create a new message.
  */
 export const JoinTailnetResponseSchema: GenMessage<JoinTailnetResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 20);
+  messageDesc(file_hangar_guest_v1_guest, 24);
 
 /**
  * @generated from message hangar.guest.v1.VolumeUsageRequest
@@ -749,7 +861,7 @@ export type VolumeUsageRequest = Message<"hangar.guest.v1.VolumeUsageRequest"> &
  * Use `create(VolumeUsageRequestSchema)` to create a new message.
  */
 export const VolumeUsageRequestSchema: GenMessage<VolumeUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 21);
+  messageDesc(file_hangar_guest_v1_guest, 25);
 
 /**
  * @generated from message hangar.guest.v1.VolumeUsageResponse
@@ -785,7 +897,7 @@ export type VolumeUsageResponse = Message<"hangar.guest.v1.VolumeUsageResponse">
  * Use `create(VolumeUsageResponseSchema)` to create a new message.
  */
 export const VolumeUsageResponseSchema: GenMessage<VolumeUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 22);
+  messageDesc(file_hangar_guest_v1_guest, 26);
 
 /**
  * @generated from message hangar.guest.v1.GrowVolumeRequest
@@ -804,7 +916,7 @@ export type GrowVolumeRequest = Message<"hangar.guest.v1.GrowVolumeRequest"> & {
  * Use `create(GrowVolumeRequestSchema)` to create a new message.
  */
 export const GrowVolumeRequestSchema: GenMessage<GrowVolumeRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 23);
+  messageDesc(file_hangar_guest_v1_guest, 27);
 
 /**
  * @generated from message hangar.guest.v1.GrowVolumeResponse
@@ -823,7 +935,7 @@ export type GrowVolumeResponse = Message<"hangar.guest.v1.GrowVolumeResponse"> &
  * Use `create(GrowVolumeResponseSchema)` to create a new message.
  */
 export const GrowVolumeResponseSchema: GenMessage<GrowVolumeResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 24);
+  messageDesc(file_hangar_guest_v1_guest, 28);
 
 /**
  * @generated from message hangar.guest.v1.RootUsageRequest
@@ -836,7 +948,7 @@ export type RootUsageRequest = Message<"hangar.guest.v1.RootUsageRequest"> & {
  * Use `create(RootUsageRequestSchema)` to create a new message.
  */
 export const RootUsageRequestSchema: GenMessage<RootUsageRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 25);
+  messageDesc(file_hangar_guest_v1_guest, 29);
 
 /**
  * @generated from message hangar.guest.v1.RootUsageResponse
@@ -875,7 +987,7 @@ export type RootUsageResponse = Message<"hangar.guest.v1.RootUsageResponse"> & {
  * Use `create(RootUsageResponseSchema)` to create a new message.
  */
 export const RootUsageResponseSchema: GenMessage<RootUsageResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 26);
+  messageDesc(file_hangar_guest_v1_guest, 30);
 
 /**
  * @generated from message hangar.guest.v1.GrowRootRequest
@@ -888,7 +1000,7 @@ export type GrowRootRequest = Message<"hangar.guest.v1.GrowRootRequest"> & {
  * Use `create(GrowRootRequestSchema)` to create a new message.
  */
 export const GrowRootRequestSchema: GenMessage<GrowRootRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 27);
+  messageDesc(file_hangar_guest_v1_guest, 31);
 
 /**
  * @generated from message hangar.guest.v1.GrowRootResponse
@@ -907,7 +1019,7 @@ export type GrowRootResponse = Message<"hangar.guest.v1.GrowRootResponse"> & {
  * Use `create(GrowRootResponseSchema)` to create a new message.
  */
 export const GrowRootResponseSchema: GenMessage<GrowRootResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 28);
+  messageDesc(file_hangar_guest_v1_guest, 32);
 
 /**
  * @generated from message hangar.guest.v1.SetIPv6Request
@@ -927,7 +1039,7 @@ export type SetIPv6Request = Message<"hangar.guest.v1.SetIPv6Request"> & {
  * Use `create(SetIPv6RequestSchema)` to create a new message.
  */
 export const SetIPv6RequestSchema: GenMessage<SetIPv6Request> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 29);
+  messageDesc(file_hangar_guest_v1_guest, 33);
 
 /**
  * @generated from message hangar.guest.v1.SetIPv6Response
@@ -940,7 +1052,7 @@ export type SetIPv6Response = Message<"hangar.guest.v1.SetIPv6Response"> & {
  * Use `create(SetIPv6ResponseSchema)` to create a new message.
  */
 export const SetIPv6ResponseSchema: GenMessage<SetIPv6Response> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 30);
+  messageDesc(file_hangar_guest_v1_guest, 34);
 
 /**
  * @generated from message hangar.guest.v1.StopRequest
@@ -959,7 +1071,7 @@ export type StopRequest = Message<"hangar.guest.v1.StopRequest"> & {
  * Use `create(StopRequestSchema)` to create a new message.
  */
 export const StopRequestSchema: GenMessage<StopRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 31);
+  messageDesc(file_hangar_guest_v1_guest, 35);
 
 /**
  * @generated from message hangar.guest.v1.StopResponse
@@ -972,7 +1084,7 @@ export type StopResponse = Message<"hangar.guest.v1.StopResponse"> & {
  * Use `create(StopResponseSchema)` to create a new message.
  */
 export const StopResponseSchema: GenMessage<StopResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 32);
+  messageDesc(file_hangar_guest_v1_guest, 36);
 
 /**
  * @generated from message hangar.guest.v1.PingRequest
@@ -985,7 +1097,7 @@ export type PingRequest = Message<"hangar.guest.v1.PingRequest"> & {
  * Use `create(PingRequestSchema)` to create a new message.
  */
 export const PingRequestSchema: GenMessage<PingRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 33);
+  messageDesc(file_hangar_guest_v1_guest, 37);
 
 /**
  * @generated from message hangar.guest.v1.PingResponse
@@ -1011,7 +1123,7 @@ export type PingResponse = Message<"hangar.guest.v1.PingResponse"> & {
  * Use `create(PingResponseSchema)` to create a new message.
  */
 export const PingResponseSchema: GenMessage<PingResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 34);
+  messageDesc(file_hangar_guest_v1_guest, 38);
 
 /**
  * @generated from message hangar.guest.v1.ExecRequest
@@ -1062,7 +1174,7 @@ export type ExecRequest = Message<"hangar.guest.v1.ExecRequest"> & {
  * Use `create(ExecRequestSchema)` to create a new message.
  */
 export const ExecRequestSchema: GenMessage<ExecRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 35);
+  messageDesc(file_hangar_guest_v1_guest, 39);
 
 /**
  * ExecStart starts the process.
@@ -1095,7 +1207,7 @@ export type ExecStart = Message<"hangar.guest.v1.ExecStart"> & {
  * Use `create(ExecStartSchema)` to create a new message.
  */
 export const ExecStartSchema: GenMessage<ExecStart> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 36);
+  messageDesc(file_hangar_guest_v1_guest, 40);
 
 /**
  * @generated from message hangar.guest.v1.StdinClose
@@ -1108,7 +1220,7 @@ export type StdinClose = Message<"hangar.guest.v1.StdinClose"> & {
  * Use `create(StdinCloseSchema)` to create a new message.
  */
 export const StdinCloseSchema: GenMessage<StdinClose> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 37);
+  messageDesc(file_hangar_guest_v1_guest, 41);
 
 /**
  * @generated from message hangar.guest.v1.WindowSize
@@ -1130,7 +1242,7 @@ export type WindowSize = Message<"hangar.guest.v1.WindowSize"> & {
  * Use `create(WindowSizeSchema)` to create a new message.
  */
 export const WindowSizeSchema: GenMessage<WindowSize> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 38);
+  messageDesc(file_hangar_guest_v1_guest, 42);
 
 /**
  * @generated from message hangar.guest.v1.ExecResponse
@@ -1167,7 +1279,7 @@ export type ExecResponse = Message<"hangar.guest.v1.ExecResponse"> & {
  * Use `create(ExecResponseSchema)` to create a new message.
  */
 export const ExecResponseSchema: GenMessage<ExecResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 39);
+  messageDesc(file_hangar_guest_v1_guest, 43);
 
 /**
  * ExecExit says how the process ended.
@@ -1195,7 +1307,7 @@ export type ExecExit = Message<"hangar.guest.v1.ExecExit"> & {
  * Use `create(ExecExitSchema)` to create a new message.
  */
 export const ExecExitSchema: GenMessage<ExecExit> = /*@__PURE__*/
-  messageDesc(file_hangar_guest_v1_guest, 40);
+  messageDesc(file_hangar_guest_v1_guest, 44);
 
 /**
  * TailnetState is where a guest's tailnet join stands.
@@ -1407,6 +1519,18 @@ export const GuestAgentService: GenService<{
     methodKind: "unary";
     input: typeof MemoryUsageRequestSchema;
     output: typeof MemoryUsageResponseSchema;
+  },
+  /**
+   * Stats says what the guest uses now, in one answer: its memory, how
+   * long its tasks have waited for CPU, memory and IO, and how full its
+   * filesystems are. See docs/decisions/machine-usage.md.
+   *
+   * @generated from rpc hangar.guest.v1.GuestAgentService.Stats
+   */
+  stats: {
+    methodKind: "unary";
+    input: typeof StatsRequestSchema;
+    output: typeof StatsResponseSchema;
   },
   /**
    * SetSecrets gives the guest the values of Secrets its boot disk names.

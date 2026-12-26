@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -98,6 +99,36 @@ func (g Guest) MemoryUsage(ctx context.Context, machineUID string) (driver.Guest
 		return driver.GuestMemory{}, err
 	}
 	return driver.GuestMemory{Total: res.Msg.GetTotal(), Available: res.Msg.GetAvailable()}, nil
+}
+
+// Stats asks the guest agent what the guest uses now.
+func (g Guest) Stats(ctx context.Context, machineUID string) (driver.GuestStats, error) {
+	c, done := g.Client(machineUID)
+	defer done()
+	res, err := c.Stats(ctx, connect.NewRequest(&guestv1.StatsRequest{}))
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		return driver.GuestStats{}, fmt.Errorf("%w: %w", driver.ErrGuestCannot, err)
+	}
+	if err != nil {
+		return driver.GuestStats{}, err
+	}
+	st := driver.GuestStats{
+		Memory:      driver.GuestMemory{Total: res.Msg.GetMemory().GetTotal(), Available: res.Msg.GetMemory().GetAvailable()},
+		Filesystems: map[string]driver.FSUsage{},
+	}
+	if p := res.Msg.GetPressure(); p != nil {
+		st.Pressure = &driver.GuestPressure{CPU: usec(p.GetCpuUsec()), Memory: usec(p.GetMemoryUsec()), IO: usec(p.GetIoUsec())}
+	}
+	for _, f := range res.Msg.GetFilesystems() {
+		st.Filesystems[f.GetDevice()] = driver.FSUsage{Size: f.GetSize(), Used: f.GetUsed()}
+	}
+	return st, nil
+}
+
+// usec is n microseconds, or the most a Duration holds of those a guest
+// claims.
+func usec(n uint64) time.Duration {
+	return time.Duration(min(n, uint64(math.MaxInt64/time.Microsecond))) * time.Microsecond
 }
 
 // GrowRoot has the guest agent grow the root filesystem to its disk.

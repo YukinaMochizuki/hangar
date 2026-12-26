@@ -70,6 +70,14 @@ type Host struct {
 	cpuStats     map[string]driver.CPUPoolStat
 	guestMemUsed map[string]uint64
 	oldMemGuests map[string]bool
+	// pressures are, by machine uid, how long each guest's tasks waited;
+	// oldStatsGuests the guests that say their memory alone; noVMMAPI the
+	// VMs whose VMM serves no API; spaceUsed what each disk's volume holds,
+	// by machine or disk uid (usage.go).
+	pressures      map[string]driver.GuestPressure
+	oldStatsGuests map[string]bool
+	noVMMAPI       map[string]bool
+	spaceUsed      map[string]int64
 
 	tags      map[string]string             // reference to digest
 	configs   map[string]driver.ImageConfig // by digest; a digest stays pullable
@@ -293,6 +301,8 @@ type vm struct {
 	cpu      time.Duration
 	spin     float64
 	spinFrom time.Time
+	// moved is what its devices have moved in its current boot (usage.go).
+	moved driver.VMThroughput
 	// cpuLimit is the millicores its own unit is held to, zero for none:
 	// its start's, or SetCPULimit's since. A restart of its own keeps it,
 	// as a real unit's does.
@@ -330,6 +340,7 @@ func New() *Host {
 		volumeUsed: map[string]uint64{}, volumeFilesUsed: map[string]uint64{}, volumeClaims: map[string]driver.FSUsage{}, oldVolumeGuests: map[string]bool{},
 		vmChanges: make(chan struct{}, 1), netChange: make(chan struct{}, 1),
 		memHeld: map[string]uint64{}, pools: map[string]int64{}, memEvents: make(chan struct{}, 1), stuckBalloons: map[string]bool{}, hadAtStart: map[string]int64{}, cpuPools: map[string]int64{}, cpuStats: map[string]driver.CPUPoolStat{}, guestMemUsed: map[string]uint64{}, oldMemGuests: map[string]bool{},
+		pressures: map[string]driver.GuestPressure{}, oldStatsGuests: map[string]bool{}, noVMMAPI: map[string]bool{}, spaceUsed: map[string]int64{},
 		shareRoots: map[string]string{}, oldListGuests: map[string]bool{},
 	}
 }
@@ -657,6 +668,7 @@ const (
 	ListShares     = "shares"
 	ListImageBases = "imagebases"
 	ListLogs       = "logs"
+	ListSpace      = "space"
 	ListImageCache = "imagecache"
 )
 
@@ -666,7 +678,7 @@ func (h *Host) FailListing(err error, lists ...string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(lists) == 0 {
-		lists = []string{ListVMs, ListInterfaces, ListNetworks, ListRoots, ListBases, ListVolumes, ListShares, ListImageBases, ListLogs, ListImageCache}
+		lists = []string{ListVMs, ListInterfaces, ListNetworks, ListRoots, ListBases, ListVolumes, ListShares, ListImageBases, ListLogs, ListSpace, ListImageCache}
 	}
 	for _, l := range lists {
 		h.listErr[l] = err
@@ -1697,8 +1709,8 @@ func (d hypervisor) Start(_ context.Context, spec driver.VMSpec) error {
 	d.h.hadAtStart[spec.MachineUID] = had
 	d.h.vms[spec.MachineUID] = &vm{
 		VM: driver.VM{
-			MachineUID: spec.MachineUID, SpecHash: hash, State: driver.VMRunning, Started: time.Now(), Run: spec.Run, Interfaces: spec.Interfaces,
-			RootSize: spec.Root.Size, DiskSizes: diskSizes(spec.Disks),
+			MachineUID: spec.MachineUID, Machine: spec.Machine, SpecHash: hash, State: driver.VMRunning, Started: time.Now(), Run: spec.Run, Interfaces: spec.Interfaces,
+			RootSize: spec.Root.Size, DiskSizes: diskSizes(spec.Disks), DiskUIDs: diskUIDs(spec.Disks), Mounts: spec.Mounts,
 			VCPUs: spec.VCPUs, MemoryMiB: spec.MemoryMiB, Firmware: spec.Firmware, FileShareServer: spec.FileShareServer != nil, Pool: spec.Pool(),
 		},
 		spec:  spec,
@@ -1736,6 +1748,8 @@ func (d hypervisor) Start(_ context.Context, spec driver.VMSpec) error {
 // guest's holds all but its reservation.
 func (h *Host) bootGuest(v *vm) {
 	v.cpu, v.spin = bootCPU, 0
+	v.moved = bootMoved
+	delete(h.pressures, v.MachineUID)
 	v.balloon = 0
 	if v.spec.MemoryPool != nil && v.spec.Reserved() < v.spec.MemoryMiB {
 		v.balloon = uint64(v.spec.MemoryMiB-v.spec.Reserved()) << 20

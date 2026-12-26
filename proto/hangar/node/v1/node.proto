@@ -56,6 +56,12 @@ service NodeService {
   // point a minute, and the last sample. A machine with no running VM on
   // this node is FAILED_PRECONDITION. See docs/decisions/machine-usage.md.
   rpc MachineUsage(MachineUsageRequest) returns (MachineUsageResponse);
+  // ProjectUsage says what a project's machines and disks on this node used
+  // over the last hour: the project's totals, which keep what a machine
+  // used before it stopped, and each running machine's own values. A
+  // project with nothing on this node has totals of no machines. See
+  // docs/decisions/project-usage.md.
+  rpc ProjectUsage(ProjectUsageRequest) returns (ProjectUsageResponse);
   // CPUPoolUsage says how often a CPU pool's limit held its VMs on this
   // node back over the last hour, as the node samples its slice every ten
   // seconds beside the machines' usage, and the CPUs the node holds it
@@ -144,6 +150,160 @@ message MachineUsageResponse {
   optional double cpu_credit_cap = 9;
   // Whether the node holds it to its baseline now.
   optional bool cpu_held = 10;
+}
+
+message ProjectUsageRequest {
+  string project = 1;
+  // Leaves out the points of minutes that began at this time or before;
+  // unset leaves out none.
+  google.protobuf.Timestamp since = 2;
+}
+
+message ProjectUsageResponse {
+  // The minute the node is sampling in: it answers no point for it, and
+  // those before it no longer change. Unset until the node has sampled
+  // once.
+  google.protobuf.Timestamp gathering = 1;
+  // The project's totals on this node, a point for each minute of the last
+  // hour the node sampled in, oldest first.
+  repeated ProjectUsagePoint points = 2;
+  // The totals of the last pass of the sampler; unset once it is more than
+  // three polls old.
+  ProjectUsagePoint latest = 3;
+  // The project's machines running at the last pass, by uid.
+  repeated ProjectMachineUsage machines = 4;
+}
+
+// ProjectUsagePoint is a project's totals on a node at one time, or over
+// the minute from it: a minute's are its samples' mean by time, but for
+// disk space, the last sample's, and pressure.
+message ProjectUsagePoint {
+  google.protobuf.Timestamp time = 1;
+  // The project's running machines, FileShares' servers not counted; the
+  // most at once in a minute.
+  int32 machines = 2;
+  // The CPUs in use, and the running machines' vCPUs.
+  UsageTotal cpus = 3;
+  UsageTotal vcpus = 4;
+  // The memory in use and the machines' own, in bytes, apart by what it
+  // counts (MemorySource).
+  UsageTotal guest_memory = 5;
+  UsageTotal guest_memory_limit = 6;
+  UsageTotal host_memory = 7;
+  UsageTotal host_memory_limit = 8;
+  // What the machines read from and wrote to their disks, in bytes and in
+  // operations a second.
+  UsageTotal disk_read_bytes = 9;
+  UsageTotal disk_write_bytes = 10;
+  UsageTotal disk_read_ops = 11;
+  UsageTotal disk_write_ops = 12;
+  // What the machines received and sent, in bytes a second.
+  UsageTotal network_receive_bytes = 13;
+  UsageTotal network_transmit_bytes = 14;
+  // Disk space used and its size, in bytes, apart by what it counts
+  // (DiskSpaceSource): in running containers' filesystems, and on every
+  // other disk of the project's on this node.
+  UsageTotal filesystem_used = 15;
+  UsageTotal filesystem_size = 16;
+  UsageTotal storage_used = 17;
+  UsageTotal storage_size = 18;
+  // The most any one machine waited, from 0 to 1 of the time: over the
+  // minute, the highest of the machines' own.
+  UsageTotal cpu_pressure = 19;
+  UsageTotal memory_pressure = 20;
+  UsageTotal io_pressure = 21;
+}
+
+// UsageTotal is one value of a project's on a node.
+message UsageTotal {
+  // Unset when it is known of none of the machines it counts; zero when
+  // there are none.
+  optional double value = 1;
+  // How many running machines the value leaves out, their own not known;
+  // in a minute, the most at once.
+  int32 machines_missing = 2;
+  // How many machines, or disks, the value counts; in a minute, the most
+  // at once. A value of none is zero for want of anything to count, which
+  // says nothing of what another node leaves out.
+  int32 counted = 3;
+}
+
+// ProjectMachineUsage is what a running machine used.
+message ProjectMachineUsage {
+  string machine_uid = 1;
+  int32 vcpus = 2;
+  // The machine's memory, in bytes, and what the points' memory counts.
+  uint64 memory_limit = 3;
+  MemorySource memory_source = 4;
+  // As ProjectUsageResponse's, of the minutes the node sampled the machine
+  // in since it last started running.
+  repeated MachineUsagePoint points = 5;
+  // The last pass's sample; unset once it is more than three polls old.
+  MachineUsagePoint latest = 6;
+}
+
+// MachineUsagePoint is a machine's usage at one time, or over the minute
+// from it. A value the node could not tell is unset.
+message MachineUsagePoint {
+  google.protobuf.Timestamp time = 1;
+  // As UsagePoint's.
+  optional double cpu = 2;
+  optional uint64 memory_bytes = 3;
+  DiskThroughput disk = 4;
+  NetworkThroughput network = 5;
+  MachinePressure pressure = 6;
+  // Its disks whose space is known.
+  repeated MachineDiskSpace disks = 7;
+  // In a last sample, whether any of its other disks, those not known, is
+  // one its guest answers for, and any one the storage does.
+  bool filesystems_missing = 8;
+  bool storage_missing = 9;
+}
+
+// DiskThroughput is what a machine read from and wrote to its disks, all
+// of them together, a second.
+message DiskThroughput {
+  double read_bytes = 1;
+  double write_bytes = 2;
+  double read_ops = 3;
+  double write_ops = 4;
+}
+
+// NetworkThroughput is what a machine received and sent on its interfaces,
+// all of them together, in bytes a second.
+message NetworkThroughput {
+  double receive_bytes = 1;
+  double transmit_bytes = 2;
+}
+
+// MachinePressure is the share of the time, from 0 to 1, at least one of a
+// guest's tasks waited for each resource, as the guest's own kernel says.
+message MachinePressure {
+  double cpu = 1;
+  double memory = 2;
+  double io = 3;
+}
+
+// MachineDiskSpace is what is used of one of a machine's disks.
+message MachineDiskSpace {
+  // The Disk's uid; empty for a container's root disk.
+  string disk_uid = 1;
+  DiskSpaceSource source = 2;
+  // In bytes.
+  uint64 used = 3;
+  uint64 size = 4;
+}
+
+// DiskSpaceSource is what a disk's space figures count.
+enum DiskSpaceSource {
+  DISK_SPACE_SOURCE_UNSPECIFIED = 0;
+  // What the guest's filesystem on it says is used, and its size: of the
+  // disks a running container mounts read-write.
+  DISK_SPACE_SOURCE_FILESYSTEM = 1;
+  // The data the disk holds on its storage, before compression, its
+  // image's included, and the disk's size: of every other disk. What the
+  // guest deleted counts until it discards it.
+  DISK_SPACE_SOURCE_STORAGE = 2;
 }
 
 message CPUPoolUsageRequest {

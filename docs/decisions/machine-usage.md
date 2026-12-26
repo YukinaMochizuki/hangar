@@ -38,8 +38,8 @@ each VM's unit, and, for what a guest uses of its memory, the guest itself.
   minute after it; so does a counter read in another boot, or going back.
 - **Memory depends on the kind.** A container's is what its guest says it
   uses, MemTotal less MemAvailable of its `/proc/meminfo`, asked of
-  hangar-init (`MemoryUsage`): it is what the tenant's processes take, cache
-  the guest could free not counted. A guest that cannot say, from before it
+  hangar-init (`Stats`, or `MemoryUsage` in a guest from before it): it is
+  what the tenant's processes take, cache the guest could free not counted. A guest that cannot say, from before it
   could, gives no memory value, and is asked again only in its next boot;
   one that does not answer in time is not asked again for a minute, so a
   hung guest does not hold up the samples of the others. A virtual
@@ -73,7 +73,8 @@ each VM's unit, and, for what a guest uses of its memory, the guest itself.
 ## Consequences
 
 - The graph starts empty after a node agent restarts, and after a sample
-  finds the machine not running, as once it is stopped. A restart by its
+  finds the machine not running, as once it is stopped; its project's
+  totals keep what it used (`project-usage.md`). A restart by its
   restart policy between two samples keeps its points: the first sample of
   the new boot has no CPU, and the minute it falls in counts the rest.
 - A VM's memory graph shows what the host holds for it, which a guest that

@@ -295,6 +295,10 @@ func (g *launcherGuest) RootUsage(context.Context, string) (driver.FSUsage, erro
 	return driver.FSUsage{}, errors.New("the launcher never asks a guest's root")
 }
 
+func (g *launcherGuest) Stats(context.Context, string) (driver.GuestStats, error) {
+	return driver.GuestStats{}, errors.New("the launcher never asks a guest's stats")
+}
+
 func (g *launcherGuest) MemoryUsage(context.Context, string) (driver.GuestMemory, error) {
 	return driver.GuestMemory{}, errors.New("the launcher never asks a guest's memory")
 }

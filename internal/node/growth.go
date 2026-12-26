@@ -78,11 +78,11 @@ type growStep struct {
 	device string
 }
 
-// rwDevice is the device the guest of spec mounts its n-th volume from
-// read-write, as its boot disk names it; empty if it mounts it read-only
-// alone.
-func rwDevice(spec driver.VMSpec, n int) string {
-	if slices.ContainsFunc(spec.Mounts, func(m driver.Mount) bool { return !m.Share.IsValid() && m.Disk == n && !m.ReadOnly }) {
+// rwDevice is the device a guest that mounts mounts mounts its n-th volume
+// from read-write, as its boot disk names it; empty if it mounts it
+// read-only alone.
+func rwDevice(mounts []driver.Mount, n int) string {
+	if slices.ContainsFunc(mounts, func(m driver.Mount) bool { return !m.Share.IsValid() && m.Disk == n && !m.ReadOnly }) {
 		return "/dev/" + computeapi.VirtioDevice(computeapi.FirstContainerDisk+n)
 	}
 	return ""
@@ -125,7 +125,7 @@ func (a *Agent) ensureDiskSizes(ctx context.Context, spec driver.VMSpec, vm *dri
 			started = vm.DiskSizes[n]
 		}
 		if k := (grownKey{uid, v.DiskUID}); need(k, v.Size, started) {
-			steps = append(steps, growStep{key: k, n: n, size: v.Size, device: rwDevice(spec, n)})
+			steps = append(steps, growStep{key: k, n: n, size: v.Size, device: rwDevice(spec.Mounts, n)})
 		}
 	}
 	if len(steps) == 0 {
@@ -349,7 +349,7 @@ func (a *Agent) watchGrowth(m *computev1alpha1.Machine, spec driver.VMSpec, disk
 		if n >= len(spec.Disks) || d.GetSpec().GetGrow() == nil {
 			continue
 		}
-		dev := rwDevice(spec, n)
+		dev := rwDevice(spec.Mounts, n)
 		size, err := statusSize(d)
 		if dev == "" || err != nil {
 			continue

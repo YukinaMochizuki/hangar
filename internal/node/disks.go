@@ -114,6 +114,7 @@ func (a *Agent) reconcileDisk(ctx context.Context, k controller.Key) error {
 			Message: "the disk's volume is gone from the host",
 		})
 	}
+	a.usages.own(uid, k.Project, a.cfg.Clock.Now())
 	_, err = a.makeVolume(ctx, d)
 	ready := &metav1.Condition{Type: computeapi.DiskReady, Status: metav1.ConditionStatus_CONDITION_STATUS_TRUE, Reason: "Created"}
 	notReady := func(reason, msg string) *metav1.Condition {

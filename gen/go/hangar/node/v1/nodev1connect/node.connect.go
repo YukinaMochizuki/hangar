@@ -57,6 +57,9 @@ const (
 	// NodeServiceMachineUsageProcedure is the fully-qualified name of the NodeService's MachineUsage
 	// RPC.
 	NodeServiceMachineUsageProcedure = "/hangar.node.v1.NodeService/MachineUsage"
+	// NodeServiceProjectUsageProcedure is the fully-qualified name of the NodeService's ProjectUsage
+	// RPC.
+	NodeServiceProjectUsageProcedure = "/hangar.node.v1.NodeService/ProjectUsage"
 	// NodeServiceCPUPoolUsageProcedure is the fully-qualified name of the NodeService's CPUPoolUsage
 	// RPC.
 	NodeServiceCPUPoolUsageProcedure = "/hangar.node.v1.NodeService/CPUPoolUsage"
@@ -114,6 +117,12 @@ type NodeServiceClient interface {
 	// point a minute, and the last sample. A machine with no running VM on
 	// this node is FAILED_PRECONDITION. See docs/decisions/machine-usage.md.
 	MachineUsage(context.Context, *connect.Request[v1.MachineUsageRequest]) (*connect.Response[v1.MachineUsageResponse], error)
+	// ProjectUsage says what a project's machines and disks on this node used
+	// over the last hour: the project's totals, which keep what a machine
+	// used before it stopped, and each running machine's own values. A
+	// project with nothing on this node has totals of no machines. See
+	// docs/decisions/project-usage.md.
+	ProjectUsage(context.Context, *connect.Request[v1.ProjectUsageRequest]) (*connect.Response[v1.ProjectUsageResponse], error)
 	// CPUPoolUsage says how often a CPU pool's limit held its VMs on this
 	// node back over the last hour, as the node samples its slice every ten
 	// seconds beside the machines' usage, and the CPUs the node holds it
@@ -195,6 +204,12 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("MachineUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		projectUsage: connect.NewClient[v1.ProjectUsageRequest, v1.ProjectUsageResponse](
+			httpClient,
+			baseURL+NodeServiceProjectUsageProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("ProjectUsage")),
+			connect.WithClientOptions(opts...),
+		),
 		cPUPoolUsage: connect.NewClient[v1.CPUPoolUsageRequest, v1.CPUPoolUsageResponse](
 			httpClient,
 			baseURL+NodeServiceCPUPoolUsageProcedure,
@@ -226,6 +241,7 @@ type nodeServiceClient struct {
 	uploadCustomImage    *connect.Client[v1.UploadCustomImageRequest, v1.UploadCustomImageResponse]
 	getCustomImageUpload *connect.Client[v1.GetCustomImageUploadRequest, v1.GetCustomImageUploadResponse]
 	machineUsage         *connect.Client[v1.MachineUsageRequest, v1.MachineUsageResponse]
+	projectUsage         *connect.Client[v1.ProjectUsageRequest, v1.ProjectUsageResponse]
 	cPUPoolUsage         *connect.Client[v1.CPUPoolUsageRequest, v1.CPUPoolUsageResponse]
 	memoryPoolUsage      *connect.Client[v1.MemoryPoolUsageRequest, v1.MemoryPoolUsageResponse]
 	listFileShareDir     *connect.Client[v1.ListFileShareDirRequest, v1.ListFileShareDirResponse]
@@ -269,6 +285,11 @@ func (c *nodeServiceClient) GetCustomImageUpload(ctx context.Context, req *conne
 // MachineUsage calls hangar.node.v1.NodeService.MachineUsage.
 func (c *nodeServiceClient) MachineUsage(ctx context.Context, req *connect.Request[v1.MachineUsageRequest]) (*connect.Response[v1.MachineUsageResponse], error) {
 	return c.machineUsage.CallUnary(ctx, req)
+}
+
+// ProjectUsage calls hangar.node.v1.NodeService.ProjectUsage.
+func (c *nodeServiceClient) ProjectUsage(ctx context.Context, req *connect.Request[v1.ProjectUsageRequest]) (*connect.Response[v1.ProjectUsageResponse], error) {
+	return c.projectUsage.CallUnary(ctx, req)
 }
 
 // CPUPoolUsage calls hangar.node.v1.NodeService.CPUPoolUsage.
@@ -332,6 +353,12 @@ type NodeServiceHandler interface {
 	// point a minute, and the last sample. A machine with no running VM on
 	// this node is FAILED_PRECONDITION. See docs/decisions/machine-usage.md.
 	MachineUsage(context.Context, *connect.Request[v1.MachineUsageRequest]) (*connect.Response[v1.MachineUsageResponse], error)
+	// ProjectUsage says what a project's machines and disks on this node used
+	// over the last hour: the project's totals, which keep what a machine
+	// used before it stopped, and each running machine's own values. A
+	// project with nothing on this node has totals of no machines. See
+	// docs/decisions/project-usage.md.
+	ProjectUsage(context.Context, *connect.Request[v1.ProjectUsageRequest]) (*connect.Response[v1.ProjectUsageResponse], error)
 	// CPUPoolUsage says how often a CPU pool's limit held its VMs on this
 	// node back over the last hour, as the node samples its slice every ten
 	// seconds beside the machines' usage, and the CPUs the node holds it
@@ -409,6 +436,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("MachineUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceProjectUsageHandler := connect.NewUnaryHandler(
+		NodeServiceProjectUsageProcedure,
+		svc.ProjectUsage,
+		connect.WithSchema(nodeServiceMethods.ByName("ProjectUsage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nodeServiceCPUPoolUsageHandler := connect.NewUnaryHandler(
 		NodeServiceCPUPoolUsageProcedure,
 		svc.CPUPoolUsage,
@@ -445,6 +478,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceGetCustomImageUploadHandler.ServeHTTP(w, r)
 		case NodeServiceMachineUsageProcedure:
 			nodeServiceMachineUsageHandler.ServeHTTP(w, r)
+		case NodeServiceProjectUsageProcedure:
+			nodeServiceProjectUsageHandler.ServeHTTP(w, r)
 		case NodeServiceCPUPoolUsageProcedure:
 			nodeServiceCPUPoolUsageHandler.ServeHTTP(w, r)
 		case NodeServiceMemoryPoolUsageProcedure:
@@ -490,6 +525,10 @@ func (UnimplementedNodeServiceHandler) GetCustomImageUpload(context.Context, *co
 
 func (UnimplementedNodeServiceHandler) MachineUsage(context.Context, *connect.Request[v1.MachineUsageRequest]) (*connect.Response[v1.MachineUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.node.v1.NodeService.MachineUsage is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) ProjectUsage(context.Context, *connect.Request[v1.ProjectUsageRequest]) (*connect.Response[v1.ProjectUsageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.node.v1.NodeService.ProjectUsage is not implemented"))
 }
 
 func (UnimplementedNodeServiceHandler) CPUPoolUsage(context.Context, *connect.Request[v1.CPUPoolUsageRequest]) (*connect.Response[v1.CPUPoolUsageResponse], error) {

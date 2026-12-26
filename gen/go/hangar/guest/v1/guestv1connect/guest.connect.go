@@ -71,6 +71,8 @@ const (
 	// GuestAgentServiceMemoryUsageProcedure is the fully-qualified name of the GuestAgentService's
 	// MemoryUsage RPC.
 	GuestAgentServiceMemoryUsageProcedure = "/hangar.guest.v1.GuestAgentService/MemoryUsage"
+	// GuestAgentServiceStatsProcedure is the fully-qualified name of the GuestAgentService's Stats RPC.
+	GuestAgentServiceStatsProcedure = "/hangar.guest.v1.GuestAgentService/Stats"
 	// GuestAgentServiceSetSecretsProcedure is the fully-qualified name of the GuestAgentService's
 	// SetSecrets RPC.
 	GuestAgentServiceSetSecretsProcedure = "/hangar.guest.v1.GuestAgentService/SetSecrets"
@@ -130,6 +132,10 @@ type GuestAgentServiceClient interface {
 	// of it is available, as /proc/meminfo says. See
 	// docs/decisions/machine-usage.md.
 	MemoryUsage(context.Context, *connect.Request[v1.MemoryUsageRequest]) (*connect.Response[v1.MemoryUsageResponse], error)
+	// Stats says what the guest uses now, in one answer: its memory, how
+	// long its tasks have waited for CPU, memory and IO, and how full its
+	// filesystems are. See docs/decisions/machine-usage.md.
+	Stats(context.Context, *connect.Request[v1.StatsRequest]) (*connect.Response[v1.StatsResponse], error)
 	// SetSecrets gives the guest the values of Secrets its boot disk names.
 	// One delivery may take several calls, each but the last with more set:
 	// the guest keeps them in memory and takes the delivery whole with the
@@ -230,6 +236,12 @@ func NewGuestAgentServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(guestAgentServiceMethods.ByName("MemoryUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		stats: connect.NewClient[v1.StatsRequest, v1.StatsResponse](
+			httpClient,
+			baseURL+GuestAgentServiceStatsProcedure,
+			connect.WithSchema(guestAgentServiceMethods.ByName("Stats")),
+			connect.WithClientOptions(opts...),
+		),
 		setSecrets: connect.NewClient[v1.SetSecretsRequest, v1.SetSecretsResponse](
 			httpClient,
 			baseURL+GuestAgentServiceSetSecretsProcedure,
@@ -259,6 +271,7 @@ type guestAgentServiceClient struct {
 	tailnetStatus *connect.Client[v1.TailnetStatusRequest, v1.TailnetStatusResponse]
 	joinTailnet   *connect.Client[v1.JoinTailnetRequest, v1.JoinTailnetResponse]
 	memoryUsage   *connect.Client[v1.MemoryUsageRequest, v1.MemoryUsageResponse]
+	stats         *connect.Client[v1.StatsRequest, v1.StatsResponse]
 	setSecrets    *connect.Client[v1.SetSecretsRequest, v1.SetSecretsResponse]
 	secretsStatus *connect.Client[v1.SecretsStatusRequest, v1.SecretsStatusResponse]
 }
@@ -323,6 +336,11 @@ func (c *guestAgentServiceClient) MemoryUsage(ctx context.Context, req *connect.
 	return c.memoryUsage.CallUnary(ctx, req)
 }
 
+// Stats calls hangar.guest.v1.GuestAgentService.Stats.
+func (c *guestAgentServiceClient) Stats(ctx context.Context, req *connect.Request[v1.StatsRequest]) (*connect.Response[v1.StatsResponse], error) {
+	return c.stats.CallUnary(ctx, req)
+}
+
 // SetSecrets calls hangar.guest.v1.GuestAgentService.SetSecrets.
 func (c *guestAgentServiceClient) SetSecrets(ctx context.Context, req *connect.Request[v1.SetSecretsRequest]) (*connect.Response[v1.SetSecretsResponse], error) {
 	return c.setSecrets.CallUnary(ctx, req)
@@ -384,6 +402,10 @@ type GuestAgentServiceHandler interface {
 	// of it is available, as /proc/meminfo says. See
 	// docs/decisions/machine-usage.md.
 	MemoryUsage(context.Context, *connect.Request[v1.MemoryUsageRequest]) (*connect.Response[v1.MemoryUsageResponse], error)
+	// Stats says what the guest uses now, in one answer: its memory, how
+	// long its tasks have waited for CPU, memory and IO, and how full its
+	// filesystems are. See docs/decisions/machine-usage.md.
+	Stats(context.Context, *connect.Request[v1.StatsRequest]) (*connect.Response[v1.StatsResponse], error)
 	// SetSecrets gives the guest the values of Secrets its boot disk names.
 	// One delivery may take several calls, each but the last with more set:
 	// the guest keeps them in memory and takes the delivery whole with the
@@ -480,6 +502,12 @@ func NewGuestAgentServiceHandler(svc GuestAgentServiceHandler, opts ...connect.H
 		connect.WithSchema(guestAgentServiceMethods.ByName("MemoryUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	guestAgentServiceStatsHandler := connect.NewUnaryHandler(
+		GuestAgentServiceStatsProcedure,
+		svc.Stats,
+		connect.WithSchema(guestAgentServiceMethods.ByName("Stats")),
+		connect.WithHandlerOptions(opts...),
+	)
 	guestAgentServiceSetSecretsHandler := connect.NewUnaryHandler(
 		GuestAgentServiceSetSecretsProcedure,
 		svc.SetSecrets,
@@ -518,6 +546,8 @@ func NewGuestAgentServiceHandler(svc GuestAgentServiceHandler, opts ...connect.H
 			guestAgentServiceJoinTailnetHandler.ServeHTTP(w, r)
 		case GuestAgentServiceMemoryUsageProcedure:
 			guestAgentServiceMemoryUsageHandler.ServeHTTP(w, r)
+		case GuestAgentServiceStatsProcedure:
+			guestAgentServiceStatsHandler.ServeHTTP(w, r)
 		case GuestAgentServiceSetSecretsProcedure:
 			guestAgentServiceSetSecretsHandler.ServeHTTP(w, r)
 		case GuestAgentServiceSecretsStatusProcedure:
@@ -577,6 +607,10 @@ func (UnimplementedGuestAgentServiceHandler) JoinTailnet(context.Context, *conne
 
 func (UnimplementedGuestAgentServiceHandler) MemoryUsage(context.Context, *connect.Request[v1.MemoryUsageRequest]) (*connect.Response[v1.MemoryUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.guest.v1.GuestAgentService.MemoryUsage is not implemented"))
+}
+
+func (UnimplementedGuestAgentServiceHandler) Stats(context.Context, *connect.Request[v1.StatsRequest]) (*connect.Response[v1.StatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.guest.v1.GuestAgentService.Stats is not implemented"))
 }
 
 func (UnimplementedGuestAgentServiceHandler) SetSecrets(context.Context, *connect.Request[v1.SetSecretsRequest]) (*connect.Response[v1.SetSecretsResponse], error) {
