@@ -556,13 +556,15 @@ func TestFailuresAreReportedAndOutlived(t *testing.T) {
 	w.host.FailBoot("", nil)
 	w.waitReason("db", "Running")
 
-	w.apply(container("slow", "nginx"))
-	testutil.Eventually(w.t, "slow's machine placed", func() (bool, string) {
-		m, ok := get[*computev1alpha1.Machine](w, registry.Machine, "ct-slow")
-		return ok && m.GetMetadata().GetUid() != "", ""
-	})
+	// Its image held, slow cannot boot before its guest is silenced.
+	w.host.AddImage("busybox", "sha256:busybox-1", nginx)
+	letGo := w.host.HoldUnpack("busybox")
+	defer letGo()
+	w.apply(container("slow", "busybox"))
+	w.waitReason("slow", computeapi.ReasonPulling)
 	slow := w.machine("slow").GetMetadata().GetUid()
 	w.host.Silence(slow, true)
+	letGo()
 	w.waitReason("slow", computeapi.ReasonBooting)
 	w.host.Silence(slow, false)
 	w.waitReason("slow", "Running")
