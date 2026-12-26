@@ -254,10 +254,10 @@ export type Limits = Message<"hangar.tenancy.v1alpha1.Limits"> & {
    * together, and each caller alone: each log read or follow, exec, ssh,
    * console or port-forward session, and each chunk of a CustomImage's
    * upload, from its start to its end, and at each node a read of a
-   * project's usage, while it is asked. A call over it fails at once with
-   * RESOURCE_EXHAUSTED, and a change applies from the next call. Only a
-   * Plan sets it, from 1 to 512; unset, it is 64. Usage does not count it.
-   * See docs/decisions/node-tunnel.md.
+   * project's usage, while it is asked, or a watch of one, until it ends. A
+   * call over it fails at once with RESOURCE_EXHAUSTED, and a change
+   * applies from the next call. Only a Plan sets it, from 1 to 512; unset,
+   * it is 64. Usage does not count it. See docs/decisions/node-tunnel.md.
    *
    * @generated from field: optional int32 machine_calls = 14;
    */

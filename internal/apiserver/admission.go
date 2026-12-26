@@ -831,7 +831,29 @@ func validateProject(ctx context.Context, s *Server, p auth.Principal, old, obj 
 	if err := s.requireLive(ctx, registry.Tenant, "", tenant); err != nil {
 		return err
 	}
+	if err := s.validateFastUsageSampling(p, old, obj.(*tenancyv1alpha1.Project)); err != nil {
+		return err
+	}
 	return s.validateProjectLimits(ctx, p, old, obj)
+}
+
+// validateFastUsageSampling keeps spec.fast_usage_sampling, which costs the
+// nodes, a platform decision. One left out keeps the stored one, so a
+// manifest that does not name it applies again unchanged, whoever applies
+// it.
+func (s *Server) validateFastUsageSampling(p auth.Principal, old proto.Message, proj *tenancyv1alpha1.Project) error {
+	var was *bool
+	if old != nil {
+		was = old.(*tenancyv1alpha1.Project).GetSpec().FastUsageSampling
+	}
+	if proj.GetSpec().FastUsageSampling == nil {
+		// Written into the incoming object, which the write stores.
+		proj.Spec.FastUsageSampling = was
+	}
+	if proj.GetSpec().GetFastUsageSampling() != (was != nil && *was) && !s.authz.Allowed(p, authz.Permission(registry.Tenant, authz.Apply), authz.Target{}) {
+		return denied("only platform administrators set spec.fast_usage_sampling")
+	}
+	return nil
 }
 
 func validateRoleBinding(ctx context.Context, s *Server, p auth.Principal, old, obj proto.Message) error {

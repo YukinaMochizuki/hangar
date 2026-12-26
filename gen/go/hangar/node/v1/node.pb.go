@@ -627,7 +627,12 @@ type ProjectUsageRequest struct {
 	Project string                 `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
 	// Leaves out the points of minutes that began at this time or before;
 	// unset leaves out none.
-	Since         *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	// Has the node sample the project's machines about every two seconds too,
+	// for the ten seconds after each call that says so, and answer that
+	// sampler's last pass as the latest once it has made two. Points are as
+	// without it.
+	Fast          bool `protobuf:"varint,3,opt,name=fast,proto3" json:"fast,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -674,6 +679,13 @@ func (x *ProjectUsageRequest) GetSince() *timestamppb.Timestamp {
 		return x.Since
 	}
 	return nil
+}
+
+func (x *ProjectUsageRequest) GetFast() bool {
+	if x != nil {
+		return x.Fast
+	}
+	return false
 }
 
 type ProjectUsageResponse struct {
@@ -3749,10 +3761,11 @@ const file_hangar_node_v1_node_proto_rawDesc = "" +
 	"\r_cpu_baselineB\x0e\n" +
 	"\f_cpu_creditsB\x11\n" +
 	"\x0f_cpu_credit_capB\v\n" +
-	"\t_cpu_held\"a\n" +
+	"\t_cpu_held\"u\n" +
 	"\x13ProjectUsageRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x120\n" +
-	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x87\x02\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x12\n" +
+	"\x04fast\x18\x03 \x01(\bR\x04fast\"\x87\x02\n" +
 	"\x14ProjectUsageResponse\x128\n" +
 	"\tgathering\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tgathering\x129\n" +
 	"\x06points\x18\x02 \x03(\v2!.hangar.node.v1.ProjectUsagePointR\x06points\x129\n" +

@@ -290,6 +290,8 @@ type Agent struct {
 	// usages is what the usage sampler keeps of each running machine,
 	// which MachineUsage answers.
 	usages *usages
+	// fast samples the projects watched fast (fastusage.go).
+	fast *fastUsage
 	// credits are the burstable machines' CPU credits (cpucredits.go).
 	credits *credits
 	// shareWaiters are the machines waiting for their shares to serve them
@@ -463,6 +465,7 @@ func New(cfg Config) (*Agent, error) {
 		toldTailnets:     map[string]toldTailnet{},
 		tailnetTrigger:   make(chan struct{}, 1),
 		usages:           newUsages(),
+		fast:             newFastUsage(),
 		credits:          newCredits(),
 		images:           images,
 		netChecked:       map[string]int64{},
@@ -610,6 +613,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		wg.Go(func() { a.tailnetLoop(ctx) })
 		wg.Go(func() { a.usageLoop(ctx) })
 		wg.Go(func() { a.spaceLoop(ctx) })
+		wg.Go(func() { a.fastUsageLoop(ctx) })
 		wg.Go(func() { a.creditLoop(ctx) })
 		wg.Go(func() { a.creditWriteLoop(ctx) })
 		wg.Go(func() { a.squeezeLoop(ctx) })

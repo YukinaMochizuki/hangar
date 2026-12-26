@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -211,27 +212,47 @@ type usageProjectNode struct {
 	web   *nodev1.ProjectUsageResponse
 	wait  bool
 	since atomic.Pointer[timestamppb.Timestamp]
+	fast  atomic.Bool
+	asks  atomic.Int32
+	// mu guards web and wait once the node is connected.
+	mu sync.Mutex
+}
+
+// change has the node answer otherwise from now on.
+func (n *usageProjectNode) change(f func()) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	f()
 }
 
 func (n *usageProjectNode) ProjectUsage(ctx context.Context, req *connect.Request[nodev1.ProjectUsageRequest]) (*connect.Response[nodev1.ProjectUsageResponse], error) {
 	n.since.Store(req.Msg.GetSince())
-	if n.wait {
+	n.fast.Store(req.Msg.GetFast())
+	n.asks.Add(1)
+	n.mu.Lock()
+	web, wait := n.web, n.wait
+	n.mu.Unlock()
+	if wait {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
 	if req.Msg.GetProject() != "web" {
-		return connect.NewResponse(&nodev1.ProjectUsageResponse{Gathering: n.web.GetGathering(), Latest: idlePoint(n.web.GetLatest().GetTime().AsTime())}), nil
+		return connect.NewResponse(&nodev1.ProjectUsageResponse{Gathering: web.GetGathering(), Latest: idlePoint(web.GetLatest().GetTime().AsTime())}), nil
 	}
-	return connect.NewResponse(n.web), nil
+	res := proto.CloneOf(web)
+	res.Points = slices.DeleteFunc(res.Points, func(p *nodev1.ProjectUsagePoint) bool {
+		return req.Msg.GetSince() != nil && !p.GetTime().AsTime().After(req.Msg.GetSince().AsTime())
+	})
+	return connect.NewResponse(res), nil
 }
 
 // newProjectUsageWorld is a usage world on n1 to n3 whose project web runs
 // container api and a FileShare's server on n1 and VM vm1, with Disk data,
 // on n2; and those nodes' agents, sampling api at 0.5 CPUs and vm1 at 0.25,
 // n2 a deleted container beside it, not connected yet.
-func newProjectUsageWorld(t *testing.T) (w *memoryPoolWorld, n1, n2 *usageProjectNode) {
+func newProjectUsageWorld(t *testing.T, configure ...func(*Config)) (w *memoryPoolWorld, n1, n2 *usageProjectNode) {
 	t.Helper()
-	w = &memoryPoolWorld{execWorld: newUsageWorld(t, func(c *Config) { c.Nodes = append(c.Nodes, "n2", "n3") }), uids: map[string]string{}}
+	w = &memoryPoolWorld{execWorld: newUsageWorld(t, append(configure, func(c *Config) { c.Nodes = append(c.Nodes, "n2", "n3") })...), uids: map[string]string{}}
 	system := auth.WithPrincipal(context.Background(), auth.SystemPrincipal)
 	if _, err := w.s.backend(registry.Image).Apply(system, image("noble")); err != nil {
 		t.Fatal(err)

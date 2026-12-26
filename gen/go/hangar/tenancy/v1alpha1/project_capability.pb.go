@@ -10,6 +10,7 @@ import (
 	v1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -223,6 +224,106 @@ func (x *ProjectUsageResponse) GetNodesUnread() int32 {
 	return 0
 }
 
+type WatchProjectUsageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Project       string                 `protobuf:"bytes,1,opt,name=project,proto3" json:"project,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchProjectUsageRequest) Reset() {
+	*x = WatchProjectUsageRequest{}
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchProjectUsageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchProjectUsageRequest) ProtoMessage() {}
+
+func (x *WatchProjectUsageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchProjectUsageRequest.ProtoReflect.Descriptor instead.
+func (*WatchProjectUsageRequest) Descriptor() ([]byte, []int) {
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *WatchProjectUsageRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+type WatchProjectUsageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The usage, its points only those no message before had. The minutes a
+	// node was not read in stay without it: once nodes_unread is back to
+	// zero, ProjectUsage has them whole.
+	Usage *ProjectUsageResponse `protobuf:"bytes,1,opt,name=usage,proto3" json:"usage,omitempty"`
+	// How often the watch answers now, and the nodes sample what latest says.
+	Interval      *durationpb.Duration `protobuf:"bytes,2,opt,name=interval,proto3" json:"interval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchProjectUsageResponse) Reset() {
+	*x = WatchProjectUsageResponse{}
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchProjectUsageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchProjectUsageResponse) ProtoMessage() {}
+
+func (x *WatchProjectUsageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchProjectUsageResponse.ProtoReflect.Descriptor instead.
+func (*WatchProjectUsageResponse) Descriptor() ([]byte, []int) {
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WatchProjectUsageResponse) GetUsage() *ProjectUsageResponse {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+func (x *WatchProjectUsageResponse) GetInterval() *durationpb.Duration {
+	if x != nil {
+		return x.Interval
+	}
+	return nil
+}
+
 // ProjectUsagePoint is a project's totals at one time, or over the minute
 // from it: a minute's are its samples' mean by time, but for disk space,
 // the last sample's, and pressure.
@@ -272,7 +373,7 @@ type ProjectUsagePoint struct {
 
 func (x *ProjectUsagePoint) Reset() {
 	*x = ProjectUsagePoint{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[2]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -284,7 +385,7 @@ func (x *ProjectUsagePoint) String() string {
 func (*ProjectUsagePoint) ProtoMessage() {}
 
 func (x *ProjectUsagePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[2]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -297,7 +398,7 @@ func (x *ProjectUsagePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectUsagePoint.ProtoReflect.Descriptor instead.
 func (*ProjectUsagePoint) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{2}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ProjectUsagePoint) GetTime() *timestamppb.Timestamp {
@@ -469,7 +570,7 @@ type ProjectUsageTotal struct {
 
 func (x *ProjectUsageTotal) Reset() {
 	*x = ProjectUsageTotal{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[3]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -481,7 +582,7 @@ func (x *ProjectUsageTotal) String() string {
 func (*ProjectUsageTotal) ProtoMessage() {}
 
 func (x *ProjectUsageTotal) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[3]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -494,7 +595,7 @@ func (x *ProjectUsageTotal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectUsageTotal.ProtoReflect.Descriptor instead.
 func (*ProjectUsageTotal) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{3}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProjectUsageTotal) GetValue() float64 {
@@ -543,7 +644,7 @@ type ProjectMachine struct {
 
 func (x *ProjectMachine) Reset() {
 	*x = ProjectMachine{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[4]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -555,7 +656,7 @@ func (x *ProjectMachine) String() string {
 func (*ProjectMachine) ProtoMessage() {}
 
 func (x *ProjectMachine) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[4]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -568,7 +669,7 @@ func (x *ProjectMachine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectMachine.ProtoReflect.Descriptor instead.
 func (*ProjectMachine) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{4}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProjectMachine) GetKind() string {
@@ -643,7 +744,7 @@ type ProjectMachinePoint struct {
 
 func (x *ProjectMachinePoint) Reset() {
 	*x = ProjectMachinePoint{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[5]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +756,7 @@ func (x *ProjectMachinePoint) String() string {
 func (*ProjectMachinePoint) ProtoMessage() {}
 
 func (x *ProjectMachinePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[5]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +769,7 @@ func (x *ProjectMachinePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectMachinePoint.ProtoReflect.Descriptor instead.
 func (*ProjectMachinePoint) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{5}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ProjectMachinePoint) GetTime() *timestamppb.Timestamp {
@@ -734,7 +835,7 @@ type ProjectMachineDiskIO struct {
 
 func (x *ProjectMachineDiskIO) Reset() {
 	*x = ProjectMachineDiskIO{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[6]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +847,7 @@ func (x *ProjectMachineDiskIO) String() string {
 func (*ProjectMachineDiskIO) ProtoMessage() {}
 
 func (x *ProjectMachineDiskIO) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[6]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +860,7 @@ func (x *ProjectMachineDiskIO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectMachineDiskIO.ProtoReflect.Descriptor instead.
 func (*ProjectMachineDiskIO) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{6}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProjectMachineDiskIO) GetReadBytes() float64 {
@@ -803,7 +904,7 @@ type ProjectMachineNetworkIO struct {
 
 func (x *ProjectMachineNetworkIO) Reset() {
 	*x = ProjectMachineNetworkIO{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[7]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -815,7 +916,7 @@ func (x *ProjectMachineNetworkIO) String() string {
 func (*ProjectMachineNetworkIO) ProtoMessage() {}
 
 func (x *ProjectMachineNetworkIO) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[7]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -828,7 +929,7 @@ func (x *ProjectMachineNetworkIO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectMachineNetworkIO.ProtoReflect.Descriptor instead.
 func (*ProjectMachineNetworkIO) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{7}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ProjectMachineNetworkIO) GetReceiveBytes() float64 {
@@ -859,7 +960,7 @@ type ProjectMachinePressure struct {
 
 func (x *ProjectMachinePressure) Reset() {
 	*x = ProjectMachinePressure{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[8]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -871,7 +972,7 @@ func (x *ProjectMachinePressure) String() string {
 func (*ProjectMachinePressure) ProtoMessage() {}
 
 func (x *ProjectMachinePressure) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[8]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -884,7 +985,7 @@ func (x *ProjectMachinePressure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectMachinePressure.ProtoReflect.Descriptor instead.
 func (*ProjectMachinePressure) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{8}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ProjectMachinePressure) GetCpu() float64 {
@@ -922,7 +1023,7 @@ type ProjectMachineDisk struct {
 
 func (x *ProjectMachineDisk) Reset() {
 	*x = ProjectMachineDisk{}
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[9]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -934,7 +1035,7 @@ func (x *ProjectMachineDisk) String() string {
 func (*ProjectMachineDisk) ProtoMessage() {}
 
 func (x *ProjectMachineDisk) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[9]
+	mi := &file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -947,7 +1048,7 @@ func (x *ProjectMachineDisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectMachineDisk.ProtoReflect.Descriptor instead.
 func (*ProjectMachineDisk) Descriptor() ([]byte, []int) {
-	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{9}
+	return file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ProjectMachineDisk) GetDisk() string {
@@ -982,7 +1083,7 @@ var File_hangar_tenancy_v1alpha1_project_capability_proto protoreflect.FileDescr
 
 const file_hangar_tenancy_v1alpha1_project_capability_proto_rawDesc = "" +
 	"\n" +
-	"0hangar/tenancy/v1alpha1/project_capability.proto\x12\x17hangar.tenancy.v1alpha1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a0hangar/compute/v1alpha1/machine_capability.proto\"a\n" +
+	"0hangar/tenancy/v1alpha1/project_capability.proto\x12\x17hangar.tenancy.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a0hangar/compute/v1alpha1/machine_capability.proto\"a\n" +
 	"\x13ProjectUsageRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xc8\x02\n" +
@@ -991,7 +1092,12 @@ const file_hangar_tenancy_v1alpha1_project_capability_proto_rawDesc = "" +
 	"\x06latest\x18\x02 \x01(\v2*.hangar.tenancy.v1alpha1.ProjectUsagePointR\x06latest\x12C\n" +
 	"\bmachines\x18\x03 \x03(\v2'.hangar.tenancy.v1alpha1.ProjectMachineR\bmachines\x12@\n" +
 	"\x05other\x18\x04 \x01(\v2*.hangar.tenancy.v1alpha1.ProjectUsagePointR\x05other\x12!\n" +
-	"\fnodes_unread\x18\x05 \x01(\x05R\vnodesUnread\"\x9a\r\n" +
+	"\fnodes_unread\x18\x05 \x01(\x05R\vnodesUnread\"4\n" +
+	"\x18WatchProjectUsageRequest\x12\x18\n" +
+	"\aproject\x18\x01 \x01(\tR\aproject\"\x97\x01\n" +
+	"\x19WatchProjectUsageResponse\x12C\n" +
+	"\x05usage\x18\x01 \x01(\v2-.hangar.tenancy.v1alpha1.ProjectUsageResponseR\x05usage\x125\n" +
+	"\binterval\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\binterval\"\x9a\r\n" +
 	"\x11ProjectUsagePoint\x12.\n" +
 	"\x04time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x1a\n" +
 	"\bmachines\x18\x02 \x01(\x05R\bmachines\x12>\n" +
@@ -1064,9 +1170,10 @@ const file_hangar_tenancy_v1alpha1_project_capability_proto_rawDesc = "" +
 	"\x14ProjectDiskSpaceKind\x12'\n" +
 	"#PROJECT_DISK_SPACE_KIND_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"PROJECT_DISK_SPACE_KIND_FILESYSTEM\x10\x01\x12#\n" +
-	"\x1fPROJECT_DISK_SPACE_KIND_STORAGE\x10\x022\x87\x01\n" +
+	"\x1fPROJECT_DISK_SPACE_KIND_STORAGE\x10\x022\x85\x02\n" +
 	"\x18ProjectCapabilityService\x12k\n" +
-	"\fProjectUsage\x12,.hangar.tenancy.v1alpha1.ProjectUsageRequest\x1a-.hangar.tenancy.v1alpha1.ProjectUsageResponseB\x85\x02\n" +
+	"\fProjectUsage\x12,.hangar.tenancy.v1alpha1.ProjectUsageRequest\x1a-.hangar.tenancy.v1alpha1.ProjectUsageResponse\x12|\n" +
+	"\x11WatchProjectUsage\x121.hangar.tenancy.v1alpha1.WatchProjectUsageRequest\x1a2.hangar.tenancy.v1alpha1.WatchProjectUsageResponse0\x01B\x85\x02\n" +
 	"\x1bcom.hangar.tenancy.v1alpha1B\x16ProjectCapabilityProtoP\x01ZPgithub.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1;tenancyv1alpha1\xa2\x02\x03HTX\xaa\x02\x17Hangar.Tenancy.V1alpha1\xca\x02\x17Hangar\\Tenancy\\V1alpha1\xe2\x02#Hangar\\Tenancy\\V1alpha1\\GPBMetadata\xea\x02\x19Hangar::Tenancy::V1alpha1b\x06proto3"
 
 var (
@@ -1082,64 +1189,71 @@ func file_hangar_tenancy_v1alpha1_project_capability_proto_rawDescGZIP() []byte 
 }
 
 var file_hangar_tenancy_v1alpha1_project_capability_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_hangar_tenancy_v1alpha1_project_capability_proto_goTypes = []any{
-	(ProjectDiskSpaceKind)(0),       // 0: hangar.tenancy.v1alpha1.ProjectDiskSpaceKind
-	(*ProjectUsageRequest)(nil),     // 1: hangar.tenancy.v1alpha1.ProjectUsageRequest
-	(*ProjectUsageResponse)(nil),    // 2: hangar.tenancy.v1alpha1.ProjectUsageResponse
-	(*ProjectUsagePoint)(nil),       // 3: hangar.tenancy.v1alpha1.ProjectUsagePoint
-	(*ProjectUsageTotal)(nil),       // 4: hangar.tenancy.v1alpha1.ProjectUsageTotal
-	(*ProjectMachine)(nil),          // 5: hangar.tenancy.v1alpha1.ProjectMachine
-	(*ProjectMachinePoint)(nil),     // 6: hangar.tenancy.v1alpha1.ProjectMachinePoint
-	(*ProjectMachineDiskIO)(nil),    // 7: hangar.tenancy.v1alpha1.ProjectMachineDiskIO
-	(*ProjectMachineNetworkIO)(nil), // 8: hangar.tenancy.v1alpha1.ProjectMachineNetworkIO
-	(*ProjectMachinePressure)(nil),  // 9: hangar.tenancy.v1alpha1.ProjectMachinePressure
-	(*ProjectMachineDisk)(nil),      // 10: hangar.tenancy.v1alpha1.ProjectMachineDisk
-	(*timestamppb.Timestamp)(nil),   // 11: google.protobuf.Timestamp
-	(v1alpha1.MachineMemoryKind)(0), // 12: hangar.compute.v1alpha1.MachineMemoryKind
+	(ProjectDiskSpaceKind)(0),         // 0: hangar.tenancy.v1alpha1.ProjectDiskSpaceKind
+	(*ProjectUsageRequest)(nil),       // 1: hangar.tenancy.v1alpha1.ProjectUsageRequest
+	(*ProjectUsageResponse)(nil),      // 2: hangar.tenancy.v1alpha1.ProjectUsageResponse
+	(*WatchProjectUsageRequest)(nil),  // 3: hangar.tenancy.v1alpha1.WatchProjectUsageRequest
+	(*WatchProjectUsageResponse)(nil), // 4: hangar.tenancy.v1alpha1.WatchProjectUsageResponse
+	(*ProjectUsagePoint)(nil),         // 5: hangar.tenancy.v1alpha1.ProjectUsagePoint
+	(*ProjectUsageTotal)(nil),         // 6: hangar.tenancy.v1alpha1.ProjectUsageTotal
+	(*ProjectMachine)(nil),            // 7: hangar.tenancy.v1alpha1.ProjectMachine
+	(*ProjectMachinePoint)(nil),       // 8: hangar.tenancy.v1alpha1.ProjectMachinePoint
+	(*ProjectMachineDiskIO)(nil),      // 9: hangar.tenancy.v1alpha1.ProjectMachineDiskIO
+	(*ProjectMachineNetworkIO)(nil),   // 10: hangar.tenancy.v1alpha1.ProjectMachineNetworkIO
+	(*ProjectMachinePressure)(nil),    // 11: hangar.tenancy.v1alpha1.ProjectMachinePressure
+	(*ProjectMachineDisk)(nil),        // 12: hangar.tenancy.v1alpha1.ProjectMachineDisk
+	(*timestamppb.Timestamp)(nil),     // 13: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),       // 14: google.protobuf.Duration
+	(v1alpha1.MachineMemoryKind)(0),   // 15: hangar.compute.v1alpha1.MachineMemoryKind
 }
 var file_hangar_tenancy_v1alpha1_project_capability_proto_depIdxs = []int32{
-	11, // 0: hangar.tenancy.v1alpha1.ProjectUsageRequest.since:type_name -> google.protobuf.Timestamp
-	3,  // 1: hangar.tenancy.v1alpha1.ProjectUsageResponse.points:type_name -> hangar.tenancy.v1alpha1.ProjectUsagePoint
-	3,  // 2: hangar.tenancy.v1alpha1.ProjectUsageResponse.latest:type_name -> hangar.tenancy.v1alpha1.ProjectUsagePoint
-	5,  // 3: hangar.tenancy.v1alpha1.ProjectUsageResponse.machines:type_name -> hangar.tenancy.v1alpha1.ProjectMachine
-	3,  // 4: hangar.tenancy.v1alpha1.ProjectUsageResponse.other:type_name -> hangar.tenancy.v1alpha1.ProjectUsagePoint
-	11, // 5: hangar.tenancy.v1alpha1.ProjectUsagePoint.time:type_name -> google.protobuf.Timestamp
-	4,  // 6: hangar.tenancy.v1alpha1.ProjectUsagePoint.cpus:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 7: hangar.tenancy.v1alpha1.ProjectUsagePoint.vcpus:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 8: hangar.tenancy.v1alpha1.ProjectUsagePoint.guest_used_memory:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 9: hangar.tenancy.v1alpha1.ProjectUsagePoint.guest_used_memory_limit:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 10: hangar.tenancy.v1alpha1.ProjectUsagePoint.host_held_memory:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 11: hangar.tenancy.v1alpha1.ProjectUsagePoint.host_held_memory_limit:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 12: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_read_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 13: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_write_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 14: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_read_ops:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 15: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_write_ops:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 16: hangar.tenancy.v1alpha1.ProjectUsagePoint.network_receive_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 17: hangar.tenancy.v1alpha1.ProjectUsagePoint.network_transmit_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 18: hangar.tenancy.v1alpha1.ProjectUsagePoint.filesystem_used:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 19: hangar.tenancy.v1alpha1.ProjectUsagePoint.filesystem_size:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 20: hangar.tenancy.v1alpha1.ProjectUsagePoint.storage_used:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 21: hangar.tenancy.v1alpha1.ProjectUsagePoint.storage_size:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 22: hangar.tenancy.v1alpha1.ProjectUsagePoint.cpu_pressure:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 23: hangar.tenancy.v1alpha1.ProjectUsagePoint.memory_pressure:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	4,  // 24: hangar.tenancy.v1alpha1.ProjectUsagePoint.io_pressure:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
-	12, // 25: hangar.tenancy.v1alpha1.ProjectMachine.memory_kind:type_name -> hangar.compute.v1alpha1.MachineMemoryKind
-	6,  // 26: hangar.tenancy.v1alpha1.ProjectMachine.points:type_name -> hangar.tenancy.v1alpha1.ProjectMachinePoint
-	6,  // 27: hangar.tenancy.v1alpha1.ProjectMachine.latest:type_name -> hangar.tenancy.v1alpha1.ProjectMachinePoint
-	11, // 28: hangar.tenancy.v1alpha1.ProjectMachinePoint.time:type_name -> google.protobuf.Timestamp
-	7,  // 29: hangar.tenancy.v1alpha1.ProjectMachinePoint.disk:type_name -> hangar.tenancy.v1alpha1.ProjectMachineDiskIO
-	8,  // 30: hangar.tenancy.v1alpha1.ProjectMachinePoint.network:type_name -> hangar.tenancy.v1alpha1.ProjectMachineNetworkIO
-	9,  // 31: hangar.tenancy.v1alpha1.ProjectMachinePoint.pressure:type_name -> hangar.tenancy.v1alpha1.ProjectMachinePressure
-	10, // 32: hangar.tenancy.v1alpha1.ProjectMachinePoint.disks:type_name -> hangar.tenancy.v1alpha1.ProjectMachineDisk
-	0,  // 33: hangar.tenancy.v1alpha1.ProjectMachineDisk.kind:type_name -> hangar.tenancy.v1alpha1.ProjectDiskSpaceKind
-	1,  // 34: hangar.tenancy.v1alpha1.ProjectCapabilityService.ProjectUsage:input_type -> hangar.tenancy.v1alpha1.ProjectUsageRequest
-	2,  // 35: hangar.tenancy.v1alpha1.ProjectCapabilityService.ProjectUsage:output_type -> hangar.tenancy.v1alpha1.ProjectUsageResponse
-	35, // [35:36] is the sub-list for method output_type
-	34, // [34:35] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	13, // 0: hangar.tenancy.v1alpha1.ProjectUsageRequest.since:type_name -> google.protobuf.Timestamp
+	5,  // 1: hangar.tenancy.v1alpha1.ProjectUsageResponse.points:type_name -> hangar.tenancy.v1alpha1.ProjectUsagePoint
+	5,  // 2: hangar.tenancy.v1alpha1.ProjectUsageResponse.latest:type_name -> hangar.tenancy.v1alpha1.ProjectUsagePoint
+	7,  // 3: hangar.tenancy.v1alpha1.ProjectUsageResponse.machines:type_name -> hangar.tenancy.v1alpha1.ProjectMachine
+	5,  // 4: hangar.tenancy.v1alpha1.ProjectUsageResponse.other:type_name -> hangar.tenancy.v1alpha1.ProjectUsagePoint
+	2,  // 5: hangar.tenancy.v1alpha1.WatchProjectUsageResponse.usage:type_name -> hangar.tenancy.v1alpha1.ProjectUsageResponse
+	14, // 6: hangar.tenancy.v1alpha1.WatchProjectUsageResponse.interval:type_name -> google.protobuf.Duration
+	13, // 7: hangar.tenancy.v1alpha1.ProjectUsagePoint.time:type_name -> google.protobuf.Timestamp
+	6,  // 8: hangar.tenancy.v1alpha1.ProjectUsagePoint.cpus:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 9: hangar.tenancy.v1alpha1.ProjectUsagePoint.vcpus:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 10: hangar.tenancy.v1alpha1.ProjectUsagePoint.guest_used_memory:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 11: hangar.tenancy.v1alpha1.ProjectUsagePoint.guest_used_memory_limit:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 12: hangar.tenancy.v1alpha1.ProjectUsagePoint.host_held_memory:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 13: hangar.tenancy.v1alpha1.ProjectUsagePoint.host_held_memory_limit:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 14: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_read_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 15: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_write_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 16: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_read_ops:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 17: hangar.tenancy.v1alpha1.ProjectUsagePoint.disk_write_ops:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 18: hangar.tenancy.v1alpha1.ProjectUsagePoint.network_receive_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 19: hangar.tenancy.v1alpha1.ProjectUsagePoint.network_transmit_bytes:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 20: hangar.tenancy.v1alpha1.ProjectUsagePoint.filesystem_used:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 21: hangar.tenancy.v1alpha1.ProjectUsagePoint.filesystem_size:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 22: hangar.tenancy.v1alpha1.ProjectUsagePoint.storage_used:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 23: hangar.tenancy.v1alpha1.ProjectUsagePoint.storage_size:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 24: hangar.tenancy.v1alpha1.ProjectUsagePoint.cpu_pressure:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 25: hangar.tenancy.v1alpha1.ProjectUsagePoint.memory_pressure:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	6,  // 26: hangar.tenancy.v1alpha1.ProjectUsagePoint.io_pressure:type_name -> hangar.tenancy.v1alpha1.ProjectUsageTotal
+	15, // 27: hangar.tenancy.v1alpha1.ProjectMachine.memory_kind:type_name -> hangar.compute.v1alpha1.MachineMemoryKind
+	8,  // 28: hangar.tenancy.v1alpha1.ProjectMachine.points:type_name -> hangar.tenancy.v1alpha1.ProjectMachinePoint
+	8,  // 29: hangar.tenancy.v1alpha1.ProjectMachine.latest:type_name -> hangar.tenancy.v1alpha1.ProjectMachinePoint
+	13, // 30: hangar.tenancy.v1alpha1.ProjectMachinePoint.time:type_name -> google.protobuf.Timestamp
+	9,  // 31: hangar.tenancy.v1alpha1.ProjectMachinePoint.disk:type_name -> hangar.tenancy.v1alpha1.ProjectMachineDiskIO
+	10, // 32: hangar.tenancy.v1alpha1.ProjectMachinePoint.network:type_name -> hangar.tenancy.v1alpha1.ProjectMachineNetworkIO
+	11, // 33: hangar.tenancy.v1alpha1.ProjectMachinePoint.pressure:type_name -> hangar.tenancy.v1alpha1.ProjectMachinePressure
+	12, // 34: hangar.tenancy.v1alpha1.ProjectMachinePoint.disks:type_name -> hangar.tenancy.v1alpha1.ProjectMachineDisk
+	0,  // 35: hangar.tenancy.v1alpha1.ProjectMachineDisk.kind:type_name -> hangar.tenancy.v1alpha1.ProjectDiskSpaceKind
+	1,  // 36: hangar.tenancy.v1alpha1.ProjectCapabilityService.ProjectUsage:input_type -> hangar.tenancy.v1alpha1.ProjectUsageRequest
+	3,  // 37: hangar.tenancy.v1alpha1.ProjectCapabilityService.WatchProjectUsage:input_type -> hangar.tenancy.v1alpha1.WatchProjectUsageRequest
+	2,  // 38: hangar.tenancy.v1alpha1.ProjectCapabilityService.ProjectUsage:output_type -> hangar.tenancy.v1alpha1.ProjectUsageResponse
+	4,  // 39: hangar.tenancy.v1alpha1.ProjectCapabilityService.WatchProjectUsage:output_type -> hangar.tenancy.v1alpha1.WatchProjectUsageResponse
+	38, // [38:40] is the sub-list for method output_type
+	36, // [36:38] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_hangar_tenancy_v1alpha1_project_capability_proto_init() }
@@ -1147,15 +1261,15 @@ func file_hangar_tenancy_v1alpha1_project_capability_proto_init() {
 	if File_hangar_tenancy_v1alpha1_project_capability_proto != nil {
 		return
 	}
-	file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[3].OneofWrappers = []any{}
 	file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[5].OneofWrappers = []any{}
+	file_hangar_tenancy_v1alpha1_project_capability_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_tenancy_v1alpha1_project_capability_proto_rawDesc), len(file_hangar_tenancy_v1alpha1_project_capability_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -36,6 +36,9 @@ const (
 	// ProjectCapabilityServiceProjectUsageProcedure is the fully-qualified name of the
 	// ProjectCapabilityService's ProjectUsage RPC.
 	ProjectCapabilityServiceProjectUsageProcedure = "/hangar.tenancy.v1alpha1.ProjectCapabilityService/ProjectUsage"
+	// ProjectCapabilityServiceWatchProjectUsageProcedure is the fully-qualified name of the
+	// ProjectCapabilityService's WatchProjectUsage RPC.
+	ProjectCapabilityServiceWatchProjectUsageProcedure = "/hangar.tenancy.v1alpha1.ProjectCapabilityService/WatchProjectUsage"
 )
 
 // ProjectCapabilityServiceClient is a client for the
@@ -51,6 +54,16 @@ type ProjectCapabilityServiceClient interface {
 	// time fails nothing: the totals say what they leave out. See
 	// docs/decisions/project-usage.md.
 	ProjectUsage(context.Context, *connect.Request[v1alpha1.ProjectUsageRequest]) (*connect.Response[v1alpha1.ProjectUsageResponse], error)
+	// WatchProjectUsage answers as ProjectUsage does, again at each interval:
+	// the first message has the whole kept hour, each later one the latest
+	// sample and the minutes finished since the one before. The interval is
+	// ten seconds, or two in a project whose spec.fast_usage_sampling is set,
+	// whose machines the nodes then sample as often for as long as anyone
+	// watches; a change of the setting changes the interval of the watches
+	// open. It needs what ProjectUsage needs, and ends once the caller has it
+	// no longer. Each watch holds one of the tenant's machine_calls for each
+	// node.
+	WatchProjectUsage(context.Context, *connect.Request[v1alpha1.WatchProjectUsageRequest]) (*connect.ServerStreamForClient[v1alpha1.WatchProjectUsageResponse], error)
 }
 
 // NewProjectCapabilityServiceClient constructs a client for the
@@ -71,17 +84,29 @@ func NewProjectCapabilityServiceClient(httpClient connect.HTTPClient, baseURL st
 			connect.WithSchema(projectCapabilityServiceMethods.ByName("ProjectUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		watchProjectUsage: connect.NewClient[v1alpha1.WatchProjectUsageRequest, v1alpha1.WatchProjectUsageResponse](
+			httpClient,
+			baseURL+ProjectCapabilityServiceWatchProjectUsageProcedure,
+			connect.WithSchema(projectCapabilityServiceMethods.ByName("WatchProjectUsage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // projectCapabilityServiceClient implements ProjectCapabilityServiceClient.
 type projectCapabilityServiceClient struct {
-	projectUsage *connect.Client[v1alpha1.ProjectUsageRequest, v1alpha1.ProjectUsageResponse]
+	projectUsage      *connect.Client[v1alpha1.ProjectUsageRequest, v1alpha1.ProjectUsageResponse]
+	watchProjectUsage *connect.Client[v1alpha1.WatchProjectUsageRequest, v1alpha1.WatchProjectUsageResponse]
 }
 
 // ProjectUsage calls hangar.tenancy.v1alpha1.ProjectCapabilityService.ProjectUsage.
 func (c *projectCapabilityServiceClient) ProjectUsage(ctx context.Context, req *connect.Request[v1alpha1.ProjectUsageRequest]) (*connect.Response[v1alpha1.ProjectUsageResponse], error) {
 	return c.projectUsage.CallUnary(ctx, req)
+}
+
+// WatchProjectUsage calls hangar.tenancy.v1alpha1.ProjectCapabilityService.WatchProjectUsage.
+func (c *projectCapabilityServiceClient) WatchProjectUsage(ctx context.Context, req *connect.Request[v1alpha1.WatchProjectUsageRequest]) (*connect.ServerStreamForClient[v1alpha1.WatchProjectUsageResponse], error) {
+	return c.watchProjectUsage.CallServerStream(ctx, req)
 }
 
 // ProjectCapabilityServiceHandler is an implementation of the
@@ -97,6 +122,16 @@ type ProjectCapabilityServiceHandler interface {
 	// time fails nothing: the totals say what they leave out. See
 	// docs/decisions/project-usage.md.
 	ProjectUsage(context.Context, *connect.Request[v1alpha1.ProjectUsageRequest]) (*connect.Response[v1alpha1.ProjectUsageResponse], error)
+	// WatchProjectUsage answers as ProjectUsage does, again at each interval:
+	// the first message has the whole kept hour, each later one the latest
+	// sample and the minutes finished since the one before. The interval is
+	// ten seconds, or two in a project whose spec.fast_usage_sampling is set,
+	// whose machines the nodes then sample as often for as long as anyone
+	// watches; a change of the setting changes the interval of the watches
+	// open. It needs what ProjectUsage needs, and ends once the caller has it
+	// no longer. Each watch holds one of the tenant's machine_calls for each
+	// node.
+	WatchProjectUsage(context.Context, *connect.Request[v1alpha1.WatchProjectUsageRequest], *connect.ServerStream[v1alpha1.WatchProjectUsageResponse]) error
 }
 
 // NewProjectCapabilityServiceHandler builds an HTTP handler from the service implementation. It
@@ -112,10 +147,18 @@ func NewProjectCapabilityServiceHandler(svc ProjectCapabilityServiceHandler, opt
 		connect.WithSchema(projectCapabilityServiceMethods.ByName("ProjectUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	projectCapabilityServiceWatchProjectUsageHandler := connect.NewServerStreamHandler(
+		ProjectCapabilityServiceWatchProjectUsageProcedure,
+		svc.WatchProjectUsage,
+		connect.WithSchema(projectCapabilityServiceMethods.ByName("WatchProjectUsage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hangar.tenancy.v1alpha1.ProjectCapabilityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProjectCapabilityServiceProjectUsageProcedure:
 			projectCapabilityServiceProjectUsageHandler.ServeHTTP(w, r)
+		case ProjectCapabilityServiceWatchProjectUsageProcedure:
+			projectCapabilityServiceWatchProjectUsageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -127,4 +170,8 @@ type UnimplementedProjectCapabilityServiceHandler struct{}
 
 func (UnimplementedProjectCapabilityServiceHandler) ProjectUsage(context.Context, *connect.Request[v1alpha1.ProjectUsageRequest]) (*connect.Response[v1alpha1.ProjectUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hangar.tenancy.v1alpha1.ProjectCapabilityService.ProjectUsage is not implemented"))
+}
+
+func (UnimplementedProjectCapabilityServiceHandler) WatchProjectUsage(context.Context, *connect.Request[v1alpha1.WatchProjectUsageRequest], *connect.ServerStream[v1alpha1.WatchProjectUsageResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("hangar.tenancy.v1alpha1.ProjectCapabilityService.WatchProjectUsage is not implemented"))
 }

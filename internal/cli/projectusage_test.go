@@ -2,8 +2,10 @@ package cli_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	tenancyv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/tenancy/v1alpha1"
@@ -24,19 +27,37 @@ import (
 type fakeUsage struct {
 	tenancyv1alpha1connect.UnimplementedProjectCapabilityServiceHandler
 	res *tenancyv1alpha1.ProjectUsageResponse
+	// then are the later messages of a watch, whose first is res, and whole
+	// what ProjectUsage answers during it, if not res.
+	then  []*tenancyv1alpha1.ProjectUsageResponse
+	whole *tenancyv1alpha1.ProjectUsageResponse
+}
+
+func (f fakeUsage) WatchProjectUsage(_ context.Context, _ *connect.Request[tenancyv1alpha1.WatchProjectUsageRequest], stream *connect.ServerStream[tenancyv1alpha1.WatchProjectUsageResponse]) error {
+	for _, res := range append([]*tenancyv1alpha1.ProjectUsageResponse{f.res}, f.then...) {
+		if err := stream.Send(&tenancyv1alpha1.WatchProjectUsageResponse{Usage: res, Interval: durationpb.New(2 * time.Second)}); err != nil {
+			return err
+		}
+	}
+	return connect.NewError(connect.CodePermissionDenied, errors.New("no longer"))
 }
 
 func (f fakeUsage) ProjectUsage(_ context.Context, req *connect.Request[tenancyv1alpha1.ProjectUsageRequest]) (*connect.Response[tenancyv1alpha1.ProjectUsageResponse], error) {
 	if req.Msg.GetProject() != "web" {
 		return nil, connect.NewError(connect.CodeNotFound, nil)
 	}
-	return connect.NewResponse(f.res), nil
+	return connect.NewResponse(cmp.Or(f.whole, f.res)), nil
 }
 
 func runUsage(t *testing.T, res *tenancyv1alpha1.ProjectUsageResponse, args ...string) (int, string, string) {
 	t.Helper()
+	return runUsageOf(t, fakeUsage{res: res}, args...)
+}
+
+func runUsageOf(t *testing.T, usage fakeUsage, args ...string) (int, string, string) {
+	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(tenancyv1alpha1connect.NewProjectCapabilityServiceHandler(fakeUsage{res: res}))
+	mux.Handle(tenancyv1alpha1connect.NewProjectCapabilityServiceHandler(usage))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	config := filepath.Join(t.TempDir(), "config.yaml")
@@ -152,5 +173,55 @@ func TestProjectUsageAsJSON(t *testing.T) {
 	}
 	if code, _, errs := runUsage(t, webUsage(), "absent"); code == 0 || !strings.Contains(errs, "not_found") {
 		t.Errorf("an absent project: exit %d %q", code, errs)
+	}
+}
+
+// TestWatchProjectUsage: --watch prints the table again with each message,
+// its hour made of every message's minutes, read again whole once a node
+// that was not read is, but for the minutes that then lack more, and says
+// how often one comes; with -o json, each message is a line. It ends with
+// why the watch did.
+func TestWatchProjectUsage(t *testing.T) {
+	// The first message lacks a node in its second minute, and the others
+	// none; read again, the first minute lacks one, which restarted.
+	first, whole := webUsage(), webUsage()
+	first.Points[1].Cpus.NodesMissing = 1
+	whole.NodesUnread = 0
+	whole.Points[0].Cpus, whole.Points[1].Cpus = total(100, 0, 1), total(5, 0, 0)
+	usage := fakeUsage{res: first, whole: whole, then: []*tenancyv1alpha1.ProjectUsageResponse{
+		{Points: []*tenancyv1alpha1.ProjectUsagePoint{{Time: timestamppb.New(logT0), Cpus: total(3, 0, 0)}}, Latest: webUsage().GetLatest()},
+		{Latest: webUsage().GetLatest()},
+	}}
+	code, out, errs := runUsageOf(t, usage, "--watch")
+	if code == 0 || !strings.Contains(errs, "no longer") {
+		t.Errorf("exit %d %q, want why the watch ended", code, errs)
+	}
+	tables := strings.Split(out, "every 2s, project web: 4 machines running")
+	if len(tables) != 4 || tables[0] != "" || strings.Contains(out, "\x1b") {
+		t.Fatalf("%d tables, want 3, and no terminal's escapes:\n%s", len(tables)-1, out)
+	}
+	// A minute without the value is in no mean.
+	for i, want := range []string{"", "1.00        1.00", "3.00        5.00", "3.00        5.00"} {
+		if !strings.Contains(tables[i], want) {
+			t.Errorf("table %d has no mean and most of %q:\n%s", i, want, tables[i])
+		}
+	}
+
+	_, out, _ = runUsageOf(t, usage, "-w", "-o", "json")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var doc struct {
+		Interval string `json:"interval"`
+		Usage    struct {
+			Points []any `json:"points"`
+		} `json:"usage"`
+	}
+	if len(lines) != 3 {
+		t.Fatalf("%d lines of json, want 3:\n%s", len(lines), out)
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &doc); err != nil || doc.Interval != "2s" || len(doc.Usage.Points) != 1 {
+		t.Errorf("the second line is %+v (%v), want the second message", doc, err)
+	}
+	if code, _, errs := runUsageOf(t, usage, "-w", "-o", "yaml"); code != cli.ExitUsage || !strings.Contains(errs, "not yaml") {
+		t.Errorf("--watch -o yaml: exit %d %q", code, errs)
 	}
 }

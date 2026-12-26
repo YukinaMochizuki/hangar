@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -20,7 +22,10 @@ import (
 )
 
 func (a *app) projectUsageCmd() *cobra.Command {
-	var output string
+	var (
+		output string
+		watch  bool
+	)
 	cmd := &cobra.Command{
 		Use:   "usage [NAME]",
 		Short: "Show what a project's machines and disks use now, and used over the last hour",
@@ -40,12 +45,21 @@ traffic between the project's own machines too, once sent and once received.
 Pressure is the share of the time some task waited, of the machine that
 waited the most.
 
--o json prints the answer whole, every minute's point included.`,
-		Example: "  hangar project usage\n  hangar project usage web -o json",
+-o json prints the answer whole, every minute's point included.
+
+--watch prints it again with each new sample until interrupted: every ten
+seconds, or every two in a project a platform administrator has set
+spec.fastUsageSampling on, whose machines are sampled that often while
+someone watches. With -o json it prints one JSON object a line, the first
+with the whole hour and each later one with the minutes finished since.`,
+		Example: "  hangar project usage\n  hangar project usage web -o json\n  hangar project usage web --watch",
 		Args:    args(0, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if output != "" && output != "json" && output != "yaml" {
 				return usageErr("usage prints a table, json or yaml, not %q", output)
+			}
+			if watch && output == "yaml" {
+				return usageErr("--watch prints a table or json, not yaml")
 			}
 			c, err := a.current()
 			if err != nil {
@@ -61,6 +75,9 @@ waited the most.
 			}
 			hc, base := a.httpClient(c)
 			usage := tenancyv1alpha1connect.NewProjectCapabilityServiceClient(hc, base, connect.WithInterceptors(creds))
+			if watch {
+				return a.watchProjectUsage(cmd, usage, name, output == "json")
+			}
 			res, err := usage.ProjectUsage(cmd.Context(), connect.NewRequest(&tenancyv1alpha1.ProjectUsageRequest{Project: name}))
 			if err != nil {
 				return err
@@ -72,7 +89,92 @@ waited the most.
 		},
 	}
 	cmd.Flags().StringVarP(&output, "output", "o", "", "json or yaml")
+	cmd.Flags().BoolVarP(&watch, "watch", "w", false, "print it again with each new sample, until interrupted")
 	return cmd
+}
+
+// clearScreen has a terminal start over at its top.
+const clearScreen = "\x1b[H\x1b[2J"
+
+func (a *app) watchProjectUsage(cmd *cobra.Command, usage tenancyv1alpha1connect.ProjectCapabilityServiceClient, name string, js bool) error {
+	stream, err := usage.WatchProjectUsage(cmd.Context(), connect.NewRequest(&tenancyv1alpha1.WatchProjectUsageRequest{Project: name}))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = stream.Close() }()
+	out := cmd.OutOrStdout()
+	between := "\n"
+	if _, ok := terminalOf(out); ok {
+		between = clearScreen
+	}
+	var (
+		hour []*usagePoint
+		// unread is how many nodes hour is without.
+		unread int32
+	)
+	for first := true; stream.Receive(); first = false {
+		m := stream.Msg()
+		if js {
+			raw, err := protojson.MarshalOptions{EmitDefaultValues: true}.Marshal(m)
+			if err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintln(out, string(raw)); err != nil {
+				return err
+			}
+			continue
+		}
+		if !first || between == clearScreen {
+			if _, err := io.WriteString(out, between); err != nil {
+				return err
+			}
+		}
+		if n := m.GetUsage().GetNodesUnread(); n >= unread {
+			unread = n
+		} else if whole, err := usage.ProjectUsage(cmd.Context(), connect.NewRequest(&tenancyv1alpha1.ProjectUsageRequest{Project: name})); err == nil {
+			// A node is read again, whose minutes no message has. If this
+			// fails, the next message tries again.
+			hour, unread = fuller(hour, whole.Msg.GetPoints()), whole.Msg.GetNodesUnread()
+		}
+		hour = withMinutes(hour, m.GetUsage().GetPoints())
+		m.GetUsage().Points = hour
+		if _, err := fmt.Fprintf(out, "every %s, ", m.GetInterval().AsDuration()); err != nil {
+			return err
+		}
+		if err := printProjectUsage(out, name, m.GetUsage(), a.opts.Now()); err != nil {
+			return err
+		}
+	}
+	return stream.Err()
+}
+
+// withMinutes is hour with the points later than its own, its last 60: a
+// watch's messages after the first have only the minutes since.
+func withMinutes(hour, later []*usagePoint) []*usagePoint {
+	for _, p := range later {
+		if n := len(hour); n == 0 || p.GetTime().AsTime().After(hour[n-1].GetTime().AsTime()) {
+			hour = append(hour, p)
+		}
+	}
+	return hour[max(0, len(hour)-60):]
+}
+
+// fuller is the minutes of either, oldest first, each as the one that leaves
+// out fewer nodes has it: a node that restarted no longer has what it said
+// before.
+func fuller(hour, again []*usagePoint) []*usagePoint {
+	minutes := map[time.Time]*usagePoint{}
+	for _, p := range slices.Concat(hour, again) {
+		at := p.GetTime().AsTime()
+		if have := minutes[at]; have == nil || p.GetCpus().GetNodesMissing() <= have.GetCpus().GetNodesMissing() {
+			minutes[at] = p
+		}
+	}
+	var out []*usagePoint
+	for _, at := range slices.SortedFunc(maps.Keys(minutes), time.Time.Compare) {
+		out = append(out, minutes[at])
+	}
+	return out
 }
 
 // printMessage prints a message that is no object, as json or yaml, its

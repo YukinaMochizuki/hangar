@@ -390,8 +390,15 @@ func (s nodeService) ProjectUsage(_ context.Context, req *connect.Request[nodev1
 	}
 	// As MachineUsage: more than three polls old, a pass is no longer the
 	// latest.
-	stale := s.a.cfg.Clock.Now().Add(-3 * s.a.cfg.UsagePoll)
-	return connect.NewResponse(s.a.usages.projectAnswer(project, since, stale)), nil
+	now := s.a.cfg.Clock.Now()
+	res := s.a.usages.projectAnswer(project, since, now.Add(-3*s.a.cfg.UsagePoll))
+	if req.Msg.GetFast() {
+		s.a.fast.ask(project, now)
+		if u := s.a.fast.ready(project); u != nil {
+			res = sampledFast(res, u.projectAnswer(project, now, now.Add(-3*fastUsagePoll)))
+		}
+	}
+	return connect.NewResponse(res), nil
 }
 
 // projectAnswer is what is kept of the project: the minutes that began

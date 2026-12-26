@@ -87,11 +87,34 @@ ones used.
   are summed into `other`, unnamed. Nothing says which nodes there are, what
   they hold or how busy they are, only how many of the project's own were not
   read.
+- **A watch is the same answer again at each interval.**
+  `WatchProjectUsage` sends the kept hour, then every 10 seconds the last
+  sample and the minutes finished since. The apiserver asks the nodes for
+  each message, over one call it holds at each node for the watch, which
+  counts in the tenant's `machine_calls`; so a node that drops comes back by
+  itself. One that lets an ask run out its time is not asked again for 10
+  seconds. The caller's grants are read again for each message, and at the
+  stream's recheck (`authentication.md`).
+- **Every 2 seconds is for projects the platform allows**, by the Project's
+  `spec.fastUsageSampling`: off by default, changed by platform
+  administrators alone, and kept by an apply that leaves it out, as a
+  tenant's plan is (`tenancy-and-iam.md`). A watch of any other project is
+  not refused but answers every 10 seconds; each message says its interval.
+  The setting is read for each message too, so a change of it speeds up or
+  slows down the watches open, and ends none.
+- **A node samples a project fast only while it is asked to**: for 10
+  seconds after each ask that says so. No watcher is counted, so none that
+  dies without closing is left counted, and any number of them share one
+  sampling. It is a second sampler with its own counters, of those projects'
+  machines alone: the hour, a machine's own usage, the CPU pools and the
+  credits go on being read every 10 seconds, the same whether anyone
+  watches. Its samples are answered as the latest and kept nowhere. ZFS is
+  asked no more often.
 
 Like a machine's, all of it is in the node agent's memory alone for one hour,
 empty after it restarts, and never a Prometheus label.
 
-`hangar project usage` prints it.
+`hangar project usage` prints it, and `--watch` goes on printing it.
 
 ## Consequences
 
@@ -104,7 +127,14 @@ empty after it restarts, and never a Prometheus label.
   read is left out of the minutes with nothing said.
 - While a node is not read, the minutes answered leave it out, and a caller
   that asks only for newer points keeps them so: it asks for the whole hour
-  again once `nodes_unread` is back to zero.
+  again once `nodes_unread` is back to zero. A watch's client does
+  too, as the table of `hangar project usage --watch` does; with `-o json`
+  that is its reader's to do.
+- Sampling fast costs little: on the testbed, with 6 idle containers watched,
+  the node agent went from about 0.004 to 0.008 CPUs, the watch's answers
+  included, and each VMM with its guest from about 0.0043 to 0.0061. The
+  setting is there because it grows with the machines, on a host the tenants
+  share.
 - A guest that booted before `Stats` answers its memory alone until its next
   boot, and a VMM started before it served an API says nothing of what it
   moved.
