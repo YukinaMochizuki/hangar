@@ -4,6 +4,7 @@
 // width never stretches a label.
 
 import type { ReactNode } from "react";
+import { PlotHover } from "@/components/plot-hover";
 import { Card, CardHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { axisTime, formatValue, rangeSeconds, type Series, type SeriesRange } from "@/lib/monitoring";
@@ -108,6 +109,7 @@ export function SeriesPlot({
   now = new Date(),
   axis = "beside",
   mark,
+  hover = false,
 }: {
   title: string;
   series: ChartSeries;
@@ -116,6 +118,8 @@ export function SeriesPlot({
   axis?: "beside" | "inside";
   /** A value drawn as a dashed line as an alert is, such as what a Shared machine's pool leaves it now. */
   mark?: number;
+  /** Whether the pointer reads a point's time and value; for a range of an hour, whose times are minutes. */
+  hover?: boolean;
 }) {
   const max = axisMax(series);
   const { line, area, dots } = plotPaths(series, range, max, now);
@@ -160,6 +164,7 @@ export function SeriesPlot({
               <span className="bg-surface px-1.5 text-[12px] text-subtle">No data in this range</span>
             </span>
           )}
+          {hover && last && <PlotHover lines={[{ label: "", points: series.points, text: fmt }]} start={start.getTime()} end={now.getTime()} />}
         </div>
       </div>
       <div className={cn("mt-1 flex justify-between font-mono text-[10.5px] text-subtle tabular", axis === "beside" && "ml-16")}>
