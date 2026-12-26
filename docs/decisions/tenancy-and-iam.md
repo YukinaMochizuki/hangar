@@ -346,12 +346,12 @@ tenant's: what all its projects together hold, against its Plan.
   Invitation names, cannot be deleted.
 - A Plan's `machine_calls` is not a quota on what a tenant holds but on
   the calls to machines' nodes (logs, exec, ssh, console, port forwards,
-  upload chunks) its callers keep open at once: together, and each caller
-  alone, so one token may use the tenant's whole allowance. Unset is 64,
-  not unlimited; admission takes 1 to 512, below what one node takes. The
-  apiserver reads it at each call, so a change holds from the next one;
-  `usage` does not count it, and a project may not set it. How the calls
-  are counted is in `node-tunnel.md`.
+  upload chunks, reads of a project's usage) its callers keep open at once:
+  together, and each caller alone, so one token may use the tenant's whole
+  allowance. Unset is 64, not unlimited; admission takes 1 to 512, below
+  what one node takes. The apiserver reads it at each call, so a change
+  holds from the next one; `usage` does not count it, and a project may not
+  set it. How the calls are counted is in `node-tunnel.md`.
 - Memory counts two sums of the machines asked to run. `limits.memory`
   holds their reservations, `resources.memory_reserved`, each its memory
   when empty; a Plan's `memory_limit_percent`, from 100 to 400 and only

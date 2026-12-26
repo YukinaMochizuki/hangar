@@ -80,5 +80,6 @@ each VM's unit, and, for what a guest uses of its memory, the guest itself.
 - A VM's memory graph shows what the host holds for it, which a guest that
   fills its page cache brings close to its whole memory; it says nothing of
   what the guest's processes use.
-- The machine list, the CLI and anything beyond an hour are later work, and
-  would need storage of their own.
+- `hangar project usage` shows a project's machines together
+  (`project-usage.md`). Anything beyond an hour is later work, and would need
+  storage of its own.

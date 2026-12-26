@@ -63,12 +63,48 @@ ones used.
   answer names the minute being gathered, and those before it do not change,
   so a caller that asks only for what is newer than its last point misses
   nothing.
+- **One call answers the project, from every node.**
+  `ProjectCapabilityService.ProjectUsage` answers the totals and each running
+  machine by kind and name, for the hour and for the last sample; `since`
+  leaves out what the caller has. The apiserver asks every connected node, as
+  one with nothing of the project's now may keep what a deleted machine used,
+  at most as many at once as the tenant's `machine_calls`, and gives each 5
+  seconds. A node that takes no more calls, whoever holds them, is one not
+  read; the call is refused only when the caller or its tenant has no call
+  left. A minute is answered once every node sampling lately is done with it.
+- **What a total leaves out is counted, by machine and by node.** A machine
+  that runs and is in no node's last sample is counted as left out. So is a
+  node that holds one of the project's machines or Disks and says nothing for
+  a time: one not connected, or whose agent has no sample then, as before it
+  restarted. For a minute so is a node that held one in the last hour, deleted
+  or moved since: the apiserver remembers, in memory, which nodes reported on
+  each project's machines and Disks, and had those that moved. A total of
+  nothing but unknowns is unset, though other nodes, with nothing of the
+  project's, say zero.
+- **Access is the objects' own get, as a machine's usage has it.** A caller
+  who may get Containers or VirtualMachines in the project may ask, and gets
+  the project's totals whole; the running machines of a kind it may not get
+  are summed into `other`, unnamed. Nothing says which nodes there are, what
+  they hold or how busy they are, only how many of the project's own were not
+  read.
 
 Like a machine's, all of it is in the node agent's memory alone for one hour,
 empty after it restarts, and never a Prometheus label.
 
+`hangar project usage` prints it.
+
 ## Consequences
 
+- After a node's agent restarts, the project's hour there starts empty. With
+  one node, the minutes before have no points; with others, theirs say one
+  node is missing. An idle minute has a point of zeros, so the two are told
+  apart.
+- For an hour after the apiserver restarts, it may not know which nodes a
+  project's deleted or moved machines were on: one of those that is then not
+  read is left out of the minutes with nothing said.
+- While a node is not read, the minutes answered leave it out, and a caller
+  that asks only for newer points keeps them so: it asks for the whole hour
+  again once `nodes_unread` is back to zero.
 - A guest that booted before `Stats` answers its memory alone until its next
   boot, and a VMM started before it served an API says nothing of what it
   moved.

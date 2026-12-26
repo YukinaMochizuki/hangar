@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+package hangar.tenancy.v1alpha1;
+
+import "google/protobuf/timestamp.proto";
+import "hangar/compute/v1alpha1/machine_capability.proto";
+
+// ProjectCapabilityService answers what a project's machines do together,
+// read from the nodes when asked, never stored. It is not a resource's
+// service, so it is written by hand rather than generated.
+service ProjectCapabilityService {
+  // ProjectUsage says what the project uses: its totals, for each minute
+  // of the last hour and as last sampled, and each running machine's own
+  // values, as its node samples it every ten seconds. The nodes keep it in
+  // memory alone: a restart of a node's agent empties what that node had.
+  // It needs the get of Containers or VirtualMachines in the project; the
+  // running machines of the kind the caller may not get are summed into
+  // other, unnamed, and are in the totals. A node that does not answer in
+  // time fails nothing: the totals say what they leave out. See
+  // docs/decisions/project-usage.md.
+  rpc ProjectUsage(ProjectUsageRequest) returns (ProjectUsageResponse);
+}
+
+message ProjectUsageRequest {
+  string project = 1;
+  // Leaves out the points, the project's and its machines', of minutes
+  // that began at this time or before, such as the time of the last point
+  // the caller has; unset leaves out none.
+  google.protobuf.Timestamp since = 2;
+}
+
+message ProjectUsageResponse {
+  // The project's totals, a point for each minute of the last hour, oldest
+  // first, at most 60. A minute is here once every node read is done with
+  // it, and no longer changes while the same nodes are read. A minute no
+  // node read has samples of, as while their agents were down, has no
+  // point; one in which the project ran nothing has a point of zeros.
+  repeated ProjectUsagePoint points = 1;
+  // The totals of each node's last sample, together, at the time of the
+  // oldest of them; unset when no node has one lately.
+  ProjectUsagePoint latest = 2;
+  // The running machines the caller may read, by kind and name.
+  repeated ProjectMachine machines = 3;
+  // The running machines the caller may not read, summed as latest is, and
+  // any deleted since it was sampled; unset when there are none.
+  ProjectUsagePoint other = 4;
+  // How many of the nodes the project's machines and Disks are on, or were
+  // on in the last hour, could not be read, as one not connected; one they
+  // are on now counts too while it has no sample lately.
+  int32 nodes_unread = 5;
+}
+
+// ProjectUsagePoint is a project's totals at one time, or over the minute
+// from it: a minute's are its samples' mean by time, but for disk space,
+// the last sample's, and pressure.
+message ProjectUsagePoint {
+  google.protobuf.Timestamp time = 1;
+  // The project's running machines, FileShares' servers not counted: the
+  // most each node ran at once in a minute.
+  int32 machines = 2;
+  // The CPUs in use, and the running machines' vCPUs.
+  ProjectUsageTotal cpus = 3;
+  ProjectUsageTotal vcpus = 4;
+  // The memory in use and the machines' own, in bytes, apart by what it
+  // counts: MACHINE_MEMORY_KIND_GUEST_USED, containers', and
+  // MACHINE_MEMORY_KIND_HOST_HELD, virtual machines'.
+  ProjectUsageTotal guest_used_memory = 5;
+  ProjectUsageTotal guest_used_memory_limit = 6;
+  ProjectUsageTotal host_held_memory = 7;
+  ProjectUsageTotal host_held_memory_limit = 8;
+  // What the machines read from and wrote to their disks, in bytes and in
+  // operations a second.
+  ProjectUsageTotal disk_read_bytes = 9;
+  ProjectUsageTotal disk_write_bytes = 10;
+  ProjectUsageTotal disk_read_ops = 11;
+  ProjectUsageTotal disk_write_ops = 12;
+  // What the machines received and sent, in bytes a second, to each other
+  // and to FileShares included: traffic between two of the project's
+  // machines is in both, once each.
+  ProjectUsageTotal network_receive_bytes = 13;
+  ProjectUsageTotal network_transmit_bytes = 14;
+  // The disk space used and its size, in bytes, apart by what it counts:
+  // PROJECT_DISK_SPACE_KIND_FILESYSTEM, of the disks running containers
+  // mount read-write, and PROJECT_DISK_SPACE_KIND_STORAGE, of every other,
+  // those no running machine has included. No disk is in both.
+  ProjectUsageTotal filesystem_used = 15;
+  ProjectUsageTotal filesystem_size = 16;
+  ProjectUsageTotal storage_used = 17;
+  ProjectUsageTotal storage_size = 18;
+  // The most any one machine's tasks waited for each resource, from 0 to 1
+  // of the time, as ProjectMachinePressure has it.
+  ProjectUsageTotal cpu_pressure = 19;
+  ProjectUsageTotal memory_pressure = 20;
+  ProjectUsageTotal io_pressure = 21;
+}
+
+// ProjectUsageTotal is one value of a project's, and what it leaves out.
+message ProjectUsageTotal {
+  // The sum, or the highest pressure, of the machines whose own is known;
+  // unset when none is and some are left out. Zero is a value: nothing was
+  // used.
+  optional double value = 1;
+  // How many running machines the value leaves out, their own not known; in
+  // a minute, the most at once. A virtual machine has no pressure, so each
+  // is counted in those.
+  int32 machines_missing = 2;
+  // How many of the nodes the project's machines and Disks are on, and for a
+  // minute, were on in the last hour, said nothing of the value for that
+  // time: ones not read, and ones whose agent has no sample of it. Whatever
+  // the project had there is left out.
+  int32 nodes_missing = 3;
+}
+
+// ProjectMachine is a running machine's usage.
+message ProjectMachine {
+  // The kind of the object it runs, Container or VirtualMachine, and that
+  // object's name.
+  string kind = 1;
+  string name = 2;
+  // The machine's vCPUs, of which each cpu is a share.
+  int32 vcpus = 3;
+  // The machine's memory, in bytes, and what memory_bytes counts.
+  int64 memory_limit_bytes = 4;
+  hangar.compute.v1alpha1.MachineMemoryKind memory_kind = 5;
+  // A point a minute, oldest first, at most 60, of the minutes its node
+  // sampled it in since it last started running; none is of a minute the
+  // project's points do not reach yet.
+  repeated ProjectMachinePoint points = 6;
+  // Its last sample; unset when its node has none lately, or could not be
+  // read.
+  ProjectMachinePoint latest = 7;
+}
+
+// ProjectMachinePoint is a machine's usage at one time, or over the minute
+// from it. A value its node could not tell is unset.
+message ProjectMachinePoint {
+  google.protobuf.Timestamp time = 1;
+  // How busy the machine's vCPUs were, from 0 to 1 of them all, its VMM's
+  // own work on the host included.
+  optional double cpu = 2;
+  // The memory it used, in bytes, as memory_kind says.
+  optional int64 memory_bytes = 3;
+  ProjectMachineDiskIO disk = 4;
+  ProjectMachineNetworkIO network = 5;
+  // Never set for a virtual machine, whose guest the platform does not
+  // ask.
+  ProjectMachinePressure pressure = 6;
+  // The machine's disks whose space is known.
+  repeated ProjectMachineDisk disks = 7;
+}
+
+// ProjectMachineDiskIO is what a machine read from and wrote to its disks,
+// all of them together, a second, as its guest sees them.
+message ProjectMachineDiskIO {
+  double read_bytes = 1;
+  double write_bytes = 2;
+  double read_ops = 3;
+  double write_ops = 4;
+}
+
+// ProjectMachineNetworkIO is what a machine received and sent on its
+// interfaces, all of them together, in bytes a second, wherever from and
+// to.
+message ProjectMachineNetworkIO {
+  double receive_bytes = 1;
+  double transmit_bytes = 2;
+}
+
+// ProjectMachinePressure is the share of the time, from 0 to 1, at least
+// one of a container's tasks waited for each resource, as its guest's own
+// kernel says (/proc/pressure).
+message ProjectMachinePressure {
+  double cpu = 1;
+  double memory = 2;
+  double io = 3;
+}
+
+// ProjectMachineDisk is what is used of one of a machine's disks.
+message ProjectMachineDisk {
+  // The Disk's name; empty for a container's root disk, which is no Disk.
+  string disk = 1;
+  ProjectDiskSpaceKind kind = 2;
+  int64 used_bytes = 3;
+  int64 size_bytes = 4;
+}
+
+// ProjectDiskSpaceKind is what a disk's space figures count.
+enum ProjectDiskSpaceKind {
+  PROJECT_DISK_SPACE_KIND_UNSPECIFIED = 0;
+  // What the guest's filesystem on it says is used, and its size: of a
+  // disk a running container mounts read-write.
+  PROJECT_DISK_SPACE_KIND_FILESYSTEM = 1;
+  // The data the disk holds on its storage, before compression, its
+  // image's included, and the disk's size: of every other disk, a virtual
+  // machine's among them. What the guest deleted counts until it discards
+  // it.
+  PROJECT_DISK_SPACE_KIND_STORAGE = 2;
+}
