@@ -201,6 +201,67 @@ describe("Rename", () => {
   });
 });
 
+describe("Usage sampling", () => {
+  const admin = [...both, "tenancy.tenants.apply"];
+  const applyButton = () => within(screen.getByRole("dialog")).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
+  const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
+
+  it("is offered only to whoever may apply the project and holds the tenants' apply at the platform", async () => {
+    const offered = async (at: { project: string[]; platform: string[] }) => {
+      const a = fakeApi((r) =>
+        r.service(AccountService, {
+          testPermissions: async (req) => ({ permissions: req.permissions.filter((p) => (req.scope?.target.case === "platform" ? at.platform : at.project).includes(p)) }),
+        }),
+      );
+      render(<Head p={opened} />, { wrapper: withApi(a, "web") });
+      await waitFor(() => expect(a.calls.filter((c) => c === "TestPermissions")).toHaveLength(2));
+      fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+      const items = screen.getAllByRole("menuitem").map((m) => m.textContent?.trim());
+      cleanup();
+      return items.includes("Usage sampling…");
+    };
+    expect(await offered({ project: admin, platform: [] })).toBe(false);
+    expect(await offered({ project: ["tenancy.projects.delete"], platform: admin })).toBe(false);
+    expect(await offered({ project: both, platform: admin })).toBe(true);
+  });
+
+  it("opens on what is set, and applies the project with its sampling alone changed", async () => {
+    const a = show({ held: admin });
+    await choose("Usage sampling…");
+    expect(screen.getByRole("radio", { name: /Every 10 s/ }).getAttribute("aria-checked")).toBe("true");
+    expect(applyButton().disabled).toBe(true);
+    pick(/Every 2 s/);
+    expect(screen.getByText(/fastUsageSampling: true/)).toBeTruthy();
+    fireEvent.click(applyButton());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const [p] = applied(a);
+    expect(p.metadata?.resourceVersion).toBe(7n);
+    expect(p.spec).toEqual({ ...opened.spec, fastUsageSampling: true });
+  });
+
+  it("turns it off by saying so, since an apply that leaves it out keeps it", async () => {
+    const a = api({ held: admin });
+    render(<Head p={readAt(7n, (p) => (p.spec!.fastUsageSampling = true))} />, { wrapper: withApi(a, "web") });
+    await choose("Usage sampling…");
+    pick(/Every 10 s/);
+    fireEvent.click(applyButton());
+    await waitFor(() => expect(applied(a)[0]?.spec?.fastUsageSampling).toBe(false));
+  });
+
+  it("says when someone changed it meanwhile, and starts again from that on Reload", async () => {
+    const a = show({ held: admin, applies: [stale(), "ok"], fresh: readAt(8n, (p) => (p.spec!.fastUsageSampling = true)) });
+    await choose("Usage sampling…");
+    pick(/Every 2 s/);
+    fireEvent.click(applyButton());
+    expect(await screen.findByText("The usage sampling of web changed since this dialog opened.")).toBeTruthy();
+    expect(applied(a)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(screen.queryByText(/changed since/)).toBeNull());
+    expect(screen.getByRole("radio", { name: /Every 2 s/ }).getAttribute("aria-checked")).toBe("true");
+    expect(applyButton().disabled).toBe(true);
+  });
+});
+
 describe("Delete", () => {
   it("says what goes with it and what it stops, waits for the ID, deletes, and goes to the tenant", async () => {
     const a = show();

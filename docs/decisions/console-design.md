@@ -206,7 +206,8 @@ what the project holds, from the kind's own list; none, or a list not
 loaded or not the caller's to read, shows no number. Images (the
 platform's) and Members (whose list holds only the project's own
 bindings) are not counted. The Overview counts nothing the sidebar does:
-it shows the project's usage against its limits.
+it shows what the project holds against its limits, and under that a row of
+what it uses now ("A project's usage" below).
 
 ### The command palette
 
@@ -983,6 +984,59 @@ plain, for people whose English is a second language.
   its baseline too, so a burstable machine reads B2, not S.
 - **Billing names the burstable items** "vCPU, burstable 20%" and "vCPU,
   burstable 40%" on statements and price lists.
+
+### A project's usage
+
+Settled with the owner on screenshots of mock data. What the figures count is
+in `project-usage.md`; the pages read `ProjectCapabilityService`
+(`web/src/lib/project-usage.ts`, `web/src/components/project-usage.tsx`).
+
+- **How busy the whole project is comes first, which machine is using it
+  second.** The Overview has one row, "In use now": CPU, memory, disk and
+  network now, over a small line of the hour. The whole row leads to Usage,
+  a page of its own under Overview in the sidebar
+  (`/projects/<project>/usage`): a chart of each, the running machines, disk
+  space, and the time spent waiting.
+- **The machines are a table sorted by any column**, by CPU at first, the
+  busiest first and one with no value last; on a phone, a list with "Sort
+  by". "Fullest disk" is the one of a machine's disks with the least room
+  left, amber from 80% as limits are. Machines the caller may not read are
+  one line, "2 more machines your role does not show".
+- **What counts differently is not added up.** Containers' memory and VMs'
+  ("VMs, on host") are two lines of one chart, and containers' files and
+  what other disks store are two bars. A kind the project has none of is not
+  shown.
+- **Pressure is called "Waiting"**, "34% on IO": the share of the time some
+  task of a container waited. The project's is its highest container's, and
+  says so. It is never amber, as no share of it is bad by itself. A VM has
+  none and shows "–".
+- **Unknown is "–", never 0**, and breaks a line. A figure without some of
+  the running machines says "Leaves out 2 machines" under it, on the
+  Overview's row too. Hosts not read are a page banner on Usage and a word
+  in the row's head, "1 host could not be read"; what only they could tell
+  is "not known", not none. A value too small to show is "<0.01".
+- **A machine's Usage card has the same for it alone**, under its CPU and
+  memory: disk, network, its disks' space and, for a container, the time
+  spent waiting.
+- **The pointer on a chart reads the minute under it**, its time and every
+  line's value: on the Usage page's charts and the card's CPU and memory. The
+  small lines have no such note, nor do Monitoring's charts.
+- **It is asked every 10 s, and watched only on the Usage page of a project
+  sampled fast**, as each watch holds one of the tenant's machine calls on
+  every node. A watch closes with the tab hidden or the page left. One that
+  fails, or says nothing for 30 s, gives way to asking every 10 s and is
+  tried again 30 s later; asking goes on until a watch answers. The page's
+  head says how often its figures come. Later answers have only what is new,
+  and are joined to the hour held; when a host is read again the whole hour
+  is asked for, and each minute kept from the answer that leaves out fewer
+  hosts. A machine's own minutes from
+  before it stopped, or was another size, are dropped; a restart within a
+  minute at the same size cannot be told and keeps them. A hidden tab asks
+  nothing.
+- **"Usage sampling…"**, every 10 s or every 2 s, is in a project's "..." and
+  its row's menu, after Rename. It shows only to whoever may apply the
+  project and holds `tenancy.tenants.apply` at the platform, as the API lets
+  no one else change it, and applies as Rename does.
 
 ### Disks and images
 

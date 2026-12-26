@@ -2,7 +2,7 @@
 // groups. The sidebar and the command palette both list them from here, so
 // a page joins both when it is added.
 
-import { ArrowRightLeft, AtSign, Box, Disc3, Folders, Globe, HardDrive, KeyRound, LayoutGrid, Network, Receipt, Route, Server, ShieldCheck, Terminal, Users, Waypoints, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRightLeft, AtSign, Box, Disc3, Folders, Globe, HardDrive, KeyRound, LayoutGrid, Network, Receipt, Route, Server, ShieldCheck, Terminal, Users, Waypoints, type LucideIcon } from "lucide-react";
 
 export type PageLink = { label: string; icon: LucideIcon; to: string };
 
@@ -12,7 +12,12 @@ export type PageSection = { group?: string; items: PageLink[] };
 export function projectPages(project: string): PageSection[] {
   const base = `/projects/${project}`;
   return [
-    { items: [{ label: "Overview", icon: LayoutGrid, to: base }] },
+    {
+      items: [
+        { label: "Overview", icon: LayoutGrid, to: base },
+        { label: "Usage", icon: Activity, to: `${base}/usage` },
+      ],
+    },
     {
       group: "Compute",
       items: [

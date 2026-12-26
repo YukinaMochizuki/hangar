@@ -46,6 +46,8 @@ import { ContainerSecretsCard } from "@/components/container-secrets";
 import { VmSecretsCard } from "@/components/vm-secrets";
 import { MachinePortForwards } from "@/components/port-forwards";
 import { UsageCard, UsageNote, UsagePlaceholder } from "@/components/machine-usage";
+import { MachineMore } from "@/components/project-usage";
+import { useProjectUsage } from "@/lib/project-usage";
 import { isNotRunning, useMachineUsage } from "@/lib/usage";
 import { MemoryBanners, MemoryRow, SharedBadge } from "@/components/machine-memory";
 import { balloonStuck, machineMemory } from "@/lib/memory-pool";
@@ -58,11 +60,20 @@ import { BurstableBadge } from "@/components/cpu-baseline";
 function Usage({ m }: { m: MachineView }) {
   const running = !m.stopped && m.phase === MachinePhase.RUNNING;
   const { data, loading, error } = useMachineUsage(m.project, m.kind, m.name, running);
+  const { data: project, error: projectError } = useProjectUsage(m.project, { ask: running });
+  const more = project?.machines.find((x) => x.kind === m.kind && x.name === m.name);
   const memoryKind = m.kind === "Container" ? "guest" : "host";
   if (!running || isNotRunning(error)) return <UsageNote>{m.name} is not running.</UsageNote>;
   // A failed ask hides the last answer, which would read as the value now.
   if (error) return <UsagePlaceholder memoryKind={memoryKind}>Usage did not load.</UsagePlaceholder>;
-  if (data) return <UsageCard usage={data} shared={machineMemory(m).shared && !balloonStuck(m)} vcpus={m.cpu} />;
+  if (data) {
+    return (
+      <UsageCard usage={data} shared={machineMemory(m).shared && !balloonStuck(m)} vcpus={m.cpu}>
+        {project && more && <MachineMore m={more} end={project.at} />}
+        {!!projectError && <div className="px-4 py-3 text-[12px] text-subtle">Disk and network did not load.</div>}
+      </UsageCard>
+    );
+  }
   return <UsagePlaceholder memoryKind={memoryKind}>{loading ? "Loading…" : ""}</UsagePlaceholder>;
 }
 

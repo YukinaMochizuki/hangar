@@ -16,6 +16,8 @@ import { HeadActions } from "@/components/object-actions";
 import { useProjectActions, useProjectCan } from "@/components/project-actions";
 import { EditLimitsButton } from "@/components/project-limits-dialog";
 import { computeTiles, OtherLimits, otherTiles, QuotaTiles } from "@/components/quota";
+import { UsageRow, UsageRowPlaceholder } from "@/components/project-usage";
+import { useProjectUsage } from "@/lib/project-usage";
 import { usePoolTile } from "@/lib/memory-pool";
 import { useCpuPoolTile } from "@/lib/cpu-pool";
 import { Topbar, useProjectName } from "@/components/shell";
@@ -245,6 +247,7 @@ export function Overview() {
   const p = q.data?.project;
   const pool = usePoolTile(p?.spec?.tenant ?? "", p?.status?.limits, p?.status?.usage);
   const cpuPool = useCpuPoolTile(p?.spec?.tenant ?? "", p?.status?.limits, p?.status?.usage);
+  const usage = useProjectUsage(project);
   const actions = useProjectActions(p, useProjectCan(project).can);
 
   // Either answer means this member sees no project of that name.
@@ -292,6 +295,12 @@ export function Overview() {
       <div className="space-y-5 px-4 pb-10 md:px-8">
         <QuotaTiles tiles={computeTiles(p?.status?.limits, p?.status?.usage, p?.status?.available)} loading={q.isPending} pool={pool} cpuPool={cpuPool} />
         <PoolCard tenant={p?.spec?.tenant ?? ""} project={project} enabled={!!pool} cpu={cpuPool} />
+        {usage.data ? (
+          <UsageRow u={usage.data} project={project} />
+        ) : (
+          // Someone who may read no machine has no row, as there is no page behind it.
+          !isPermissionDenied(usage.error) && <UsageRowPlaceholder project={project}>{usage.error ? "Usage did not load." : undefined}</UsageRowPlaceholder>
+        )}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0 space-y-5">
             <MachineTable project={project} />

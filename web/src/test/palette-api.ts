@@ -24,6 +24,11 @@ import { DiskService } from "@hangar/api/hangar/storage/v1alpha1/disk_pb";
 import { FileShareService } from "@hangar/api/hangar/storage/v1alpha1/file_share_pb";
 import { ImageService } from "@hangar/api/hangar/storage/v1alpha1/image_pb";
 import { ConditionStatus } from "@hangar/api/hangar/meta/v1/meta_pb";
+import {
+  ProjectCapabilityService,
+  type ProjectUsageRequest,
+  type ProjectUsageResponseSchema,
+} from "@hangar/api/hangar/tenancy/v1alpha1/project_capability_pb";
 import { NameService } from "@hangar/api/hangar/tenancy/v1alpha1/names_pb";
 import { ProjectService } from "@hangar/api/hangar/tenancy/v1alpha1/project_pb";
 import { TenantService } from "@hangar/api/hangar/tenancy/v1alpha1/tenant_pb";
@@ -111,6 +116,8 @@ export type PaletteFake = {
   perms?: (scope: string) => string[] | Promise<string[]>;
   /** What a machine's Usage answers; unset, no samples yet. */
   usage?: (req: UsageRequest) => MessageInitShape<typeof UsageResponseSchema> | Promise<MessageInitShape<typeof UsageResponseSchema>>;
+  /** What a project's ProjectUsage answers; unset, no samples yet. */
+  projectUsage?: (req: ProjectUsageRequest) => MessageInitShape<typeof ProjectUsageResponseSchema> | Promise<MessageInitShape<typeof ProjectUsageResponseSchema>>;
 };
 
 /** paletteApi is the in-memory API, with what f replaces. */
@@ -136,6 +143,7 @@ export function paletteApi(f: PaletteFake = {}) {
       },
       usage: (req) => (f.usage ? f.usage(req) : {}),
     });
+    r.service(ProjectCapabilityService, { projectUsage: (req) => (f.projectUsage ? f.projectUsage(req) : {}) });
     // Creates answer as the API does, with the object made.
     r.service(DiskService, { listDisks: () => l("listDisks")(), applyDisk: (req) => ({ disk: req.disk, created: true }) });
     r.service(FileShareService, {

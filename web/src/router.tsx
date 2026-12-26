@@ -41,6 +41,7 @@ import { TerminalPage } from "@/pages/machine-terminal";
 import { ConsolePage } from "@/pages/machine-console";
 import { ProjectMembers, TenantMembers } from "@/pages/members";
 import { Overview } from "@/pages/overview";
+import { ProjectUsagePage } from "@/pages/project-usage";
 import { TenantOverview } from "@/pages/tenant-overview";
 import { AddressDetail, AddressList } from "@/pages/addresses";
 import { NetworkDetail, NetworkList } from "@/pages/networks";
@@ -101,6 +102,8 @@ const projectRoute = createRoute({
 });
 
 const overviewRoute = createRoute({ getParentRoute: () => projectRoute, path: "/", component: Overview });
+
+const usageRoute = createRoute({ getParentRoute: () => projectRoute, path: "/usage", component: ProjectUsagePage });
 
 const containersRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -651,6 +654,7 @@ export const routeTree = rootRoute.addChildren([
   homeRoute,
   projectRoute.addChildren([
     overviewRoute,
+    usageRoute,
     containersRoute,
     containerRoute,
     containerTerminalRoute,

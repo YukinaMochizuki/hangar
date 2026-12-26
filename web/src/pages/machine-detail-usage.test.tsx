@@ -12,6 +12,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MachineDetail } from "@/pages/machine-detail";
 import { never, withApi } from "@/test/harness";
 import { paletteApi } from "@/test/palette-api";
+import { answer as projectAnswer, container } from "@/test/project-usage";
 import { toUsage } from "@/lib/usage";
 import { plotPaths } from "@/components/series-chart";
 
@@ -54,6 +55,30 @@ describe("a machine's Usage", () => {
     expect(api.requests.find((c) => c.method === "Usage")?.request).toMatchObject({ project: "demo", kind: "Container", name: "web" });
   });
 
+  it("adds the disk, network, disk space and waiting its project's usage has of it", async () => {
+    const api = paletteApi({
+      usage: () => answer(MachineMemoryKind.GUEST_USED),
+      projectUsage: () => projectAnswer([0, 1], { machines: [container("other", [0], 2), container("web", [0, 1], 2)] }),
+    });
+    render(<MachineDetail kind="Container" name="web" />, { wrapper: withApi(api) });
+    await waitFor(() => expect(within(usageCard()).getByText("Time spent waiting")).toBeTruthy());
+    for (const v of ["1 KiB/s", "2 KiB/s", "3 KiB/s", "4 KiB/s", "Root disk", "30%"]) expect(within(usageCard()).getByText(v)).toBeTruthy();
+    // Its CPU and memory charts, and no other, say the minute under the pointer.
+    expect(within(usageCard()).getAllByTestId("plot-hover")).toHaveLength(2);
+  });
+
+  it("keeps its CPU and memory when its project's usage does not load", async () => {
+    const api = paletteApi({
+      usage: () => answer(MachineMemoryKind.GUEST_USED),
+      projectUsage: () => {
+        throw new ConnectError("down", Code.Unavailable);
+      },
+    });
+    render(<MachineDetail kind="Container" name="web" />, { wrapper: withApi(api) });
+    await waitFor(() => expect(within(usageCard()).getByText("Disk and network did not load.")).toBeTruthy());
+    expect(within(usageCard()).getByText("37%")).toBeTruthy();
+  });
+
   it("names a VM's memory as what it holds on the host", async () => {
     render(<MachineDetail kind="VirtualMachine" name="postgres" />, { wrapper: withApi(paletteApi({ usage: () => answer(MachineMemoryKind.HOST_HELD) })) });
     expect(await screen.findByText("Host memory")).toBeTruthy();
@@ -65,6 +90,7 @@ describe("a machine's Usage", () => {
     render(<MachineDetail kind="Container" name="api-web" />, { wrapper: withApi(api) });
     await waitFor(() => expect(within(usageCard()).getByText("api-web is not running.")).toBeTruthy());
     expect(api.calls).not.toContain("Usage");
+    expect(api.calls).not.toContain("ProjectUsage");
   });
 
   it("takes FailedPrecondition, a machine stopped since its page loaded, as not running", async () => {

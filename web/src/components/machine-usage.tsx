@@ -64,14 +64,14 @@ function Section({ title, value, children }: { title: string; value?: ReactNode;
  * machine's (`shared`) memory also shows what its pool leaves it now, a
  * dashed line on the plot (docs/decisions/memory-pool.md).
  */
-export function UsageCard({ usage, now, shared, vcpus }: { usage: Usage; now?: Date; shared?: boolean; vcpus?: number }) {
+export function UsageCard({ usage, now, shared, vcpus, children }: { usage: Usage; now?: Date; shared?: boolean; vcpus?: number; children?: ReactNode }) {
   const memory = memoryTitle(usage.memoryKind);
   const sizeNow = shared ? usage.sizeNowBytes : undefined;
   const sizeNowGi = sizeNow === undefined ? undefined : formatNumber(sizeNow / 2 ** 30);
   return (
     <Frame>
       <Section title="CPU" value={<SeriesValue series={usage.cpu} />}>
-        <SeriesPlot title="CPU" series={usage.cpu} range="1h" now={now} axis="inside" />
+        <SeriesPlot title="CPU" series={usage.cpu} range="1h" now={now} axis="inside" hover />
         {usage.cpuPool && <div className="mt-1.5 text-[11.5px] text-subtle">{cpuPoolLine(usage.cpuPool)}</div>}
         {/* One line, in amber while the node holds it to its baseline. */}
         {usage.credits && vcpus !== undefined && (
@@ -89,7 +89,7 @@ export function UsageCard({ usage, now, shared, vcpus }: { usage: Usage; now?: D
           </>
         }
       >
-        <SeriesPlot title={memory} series={usage.memory} range="1h" now={now} axis="inside" mark={sizeNow} />
+        <SeriesPlot title={memory} series={usage.memory} range="1h" now={now} axis="inside" hover mark={sizeNow} />
         {sizeNowGi !== undefined && (
           <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-subtle">
             <svg viewBox="0 0 12 2" className="h-0.5 w-3" aria-hidden>
@@ -99,6 +99,7 @@ export function UsageCard({ usage, now, shared, vcpus }: { usage: Usage; now?: D
           </div>
         )}
       </Section>
+      {children}
     </Frame>
   );
 }

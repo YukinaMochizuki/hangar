@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /** A table header cell. */
-export function Th({ children, className }: { children?: ReactNode; className?: string }) {
-  return <th className={cn("px-4 py-2 font-medium", className)}>{children}</th>;
+export function Th({ children, className, "aria-sort": sorted }: { children?: ReactNode; className?: string; "aria-sort"?: "ascending" | "descending" }) {
+  return <th aria-sort={sorted} className={cn("px-4 py-2 font-medium", className)}>{children}</th>;
 }
 
 export const theadRow = "border-b bg-surface-2/60 text-left text-[11.5px] text-subtle";
