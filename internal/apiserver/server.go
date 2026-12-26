@@ -151,11 +151,15 @@ type Server struct {
 	backends map[string]*backend
 	// heartbeats is when each node agent was last heard from.
 	heartbeats heartbeats
+	// projectNodes is where each project had something lately.
+	projectNodes projectNodes
 	// tunnels are the node agents' tunnels, through which the apiserver
 	// calls them.
 	tunnels *tunnel.Hub
 	// nodeCalls caps the calls to nodes open at once.
 	nodeCalls *nodeCalls
+	// projectUsageTimeout is defaultProjectUsageTimeout, but in tests.
+	projectUsageTimeout time.Duration
 	// capacity serializes every decision that reserves memory or disk on a node:
 	// placing a machine, and growing a placed one.
 	capacity sync.Mutex
@@ -322,6 +326,8 @@ func New(cfg Config) *Server {
 		tokenUses:  make(chan tokenUse, 256),
 		rpc:        newRPCMetrics(),
 		boots:      newBootTracker(cfg.Clock),
+
+		projectUsageTimeout: defaultProjectUsageTimeout,
 	}
 	s.access = &accessLog{s: s}
 	s.bootWatch = &controller.Controller{
@@ -384,6 +390,7 @@ func (s *Server) mux(chain auth.Chain) *http.ServeMux {
 	mux.Handle(tenancyv1alpha1connect.NewNameServiceHandler(names{s}, s.interceptors(chain)))
 	mux.Handle(tenancyv1alpha1connect.NewMoveServiceHandler(moves{s}, s.interceptors(chain)))
 	mux.Handle(tenancyv1alpha1connect.NewTenantCapabilityServiceHandler(tenantCapabilities{s}, s.interceptors(chain)))
+	mux.Handle(tenancyv1alpha1connect.NewProjectCapabilityServiceHandler(projectCapabilities{s}, s.interceptors(chain)))
 	mux.Handle(discoveryv1alpha1connect.NewDiscoveryServiceHandler(newDiscovery(s), s.interceptors(chain)))
 	mux.Handle(iamv1alpha1connect.NewAccountServiceHandler(account{s}, s.interceptors(chain)))
 	mux.Handle(iamv1alpha1connect.NewMemberServiceHandler(members{s}, s.interceptors(chain)))

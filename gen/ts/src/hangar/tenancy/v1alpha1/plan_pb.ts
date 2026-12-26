@@ -253,7 +253,8 @@ export type Limits = Message<"hangar.tenancy.v1alpha1.Limits"> & {
    * Calls to machines' nodes the tenant's callers may keep open at once,
    * together, and each caller alone: each log read or follow, exec, ssh,
    * console or port-forward session, and each chunk of a CustomImage's
-   * upload, from its start to its end. A call over it fails at once with
+   * upload, from its start to its end, and at each node a read of a
+   * project's usage, while it is asked. A call over it fails at once with
    * RESOURCE_EXHAUSTED, and a change applies from the next call. Only a
    * Plan sets it, from 1 to 512; unset, it is 64. Usage does not count it.
    * See docs/decisions/node-tunnel.md.

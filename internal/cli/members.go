@@ -224,13 +224,14 @@ func (a *app) memberRemoveCmd(tenant *string) *cobra.Command {
 }
 
 // projectCmd is "project": the projects the caller reaches, which one the
-// context uses, and a project's own limits (projectlimits.go).
+// context uses, a project's own limits (projectlimits.go) and what it uses
+// (projectusage.go).
 func (a *app) projectCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "project",
-		Short: "List the projects you reach, switch the context's project, and set a project's own limits",
+		Short: "List the projects you reach, switch the context's project, set a project's own limits, and see what it uses",
 	}
-	cmd.AddCommand(a.projectListCmd(), a.projectUseCmd(), a.projectLimitsCmd(), a.projectSetLimitsCmd())
+	cmd.AddCommand(a.projectListCmd(), a.projectUseCmd(), a.projectLimitsCmd(), a.projectSetLimitsCmd(), a.projectUsageCmd())
 	return cmd
 }
 

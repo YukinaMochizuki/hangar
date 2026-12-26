@@ -1122,6 +1122,9 @@ func (b *backend) UpdateStatus(ctx context.Context, key resource.Key, status pro
 		if p.Type == auth.Node && b.r.Kind == registry.Node.Kind {
 			b.s.heartbeats.record(key.Name, b.s.clock.Now())
 		}
+		if p.Type == auth.Node && countsInUsage(obj) {
+			b.s.projectNodes.record(key.Project, p.ID, b.s.clock.Now())
+		}
 		b.answer(p, obj)
 		return obj, nil
 	}

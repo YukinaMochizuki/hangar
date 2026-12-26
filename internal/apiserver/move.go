@@ -2302,6 +2302,8 @@ func (mv *move) moveObject(ctx context.Context, r registry.Resource, was, moved 
 	if _, err := txOf(ctx).Move(ctx, from, to, data, object.Meta(was).GetResourceVersion()); err != nil {
 		return err
 	}
+	// True of a move that is then not written too: it is there now.
+	mv.s.recordLeaving(mv.from(), was)
 	mv.res.Objects = append(mv.res.Objects, &tenancyv1alpha1.MoveObject{Kind: r.Kind, Name: meta.GetName()})
 	mv.change(movesWith, r.Kind, meta.GetName(), "project", mv.from(), mv.to(), note)
 	return nil

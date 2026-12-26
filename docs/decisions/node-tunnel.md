@@ -45,8 +45,9 @@ called the apiserver, over the node socket that `SO_PEERCRED` authenticates
     holds from the next, with no restart; calls already open stay open
     when it is lowered. A call over a cap fails at once with
     `ResourceExhausted`; none waits. Logs, exec, ssh, console, port
-    forwards and uploads share the caps. They are counted in each
-    apiserver process, which holds while there is one.
+    forwards, uploads and reads of a project's usage, one at each node
+    asked, share the caps. They are counted in each apiserver process,
+    which holds while there is one.
   - Each end of a tunnel receives with a window of 1 MiB per stream and of
     1000 MiB for the connection, every stream's at once. A call whose
     caller stops reading holds its stream's window until it ends; were the

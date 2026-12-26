@@ -66,6 +66,16 @@ func ofNoTenant(p auth.Principal) bool {
 	return p.Type == auth.System || p.Type == auth.Local
 }
 
+// callsSpentError refuses a call as its caller, or its tenant, has all it may
+// open: at any node, not at the one asked for alone.
+type callsSpentError struct{ msg string }
+
+func (e *callsSpentError) Error() string { return e.msg }
+
+func callsSpent(format string, args ...any) error {
+	return connect.NewError(connect.CodeResourceExhausted, &callsSpentError{fmt.Sprintf(format, args...)})
+}
+
 // take takes a slot for a call by p, the authenticated caller, in tenant
 // to node, where tenant's Plan allows maxTenant calls, and returns what
 // gives it back.
@@ -74,17 +84,14 @@ func (n *nodeCalls) take(p auth.Principal, tenant string, maxTenant int, node st
 	defer n.mu.Unlock()
 	if ofNoTenant(p) {
 		if n.perPrincipal[p] >= n.maxNoTenant {
-			return nil, connect.NewError(connect.CodeResourceExhausted,
-				fmt.Errorf("%s has %d calls open to nodes, the most it may; end one first", p, n.maxNoTenant))
+			return nil, callsSpent("%s has %d calls open to nodes, the most it may; end one first", p, n.maxNoTenant)
 		}
 	} else if n.perPrincipal[p] >= maxTenant {
-		return nil, connect.NewError(connect.CodeResourceExhausted,
-			fmt.Errorf("%s has %d calls open to nodes, and tenant %q's plan lets a caller hold %d (machine_calls); end one first",
-				p, n.perPrincipal[p], tenant, maxTenant))
+		return nil, callsSpent("%s has %d calls open to nodes, and tenant %q's plan lets a caller hold %d (machine_calls); end one first",
+			p, n.perPrincipal[p], tenant, maxTenant)
 	}
 	if n.perTenant[tenant] >= maxTenant {
-		return nil, connect.NewError(connect.CodeResourceExhausted,
-			fmt.Errorf("tenant %q has %d calls open to nodes, the most its plan allows (machine_calls); end one first", tenant, maxTenant))
+		return nil, callsSpent("tenant %q has %d calls open to nodes, the most its plan allows (machine_calls); end one first", tenant, maxTenant)
 	}
 	if n.perNode[node] >= n.maxPerNode {
 		return nil, connect.NewError(connect.CodeResourceExhausted,
@@ -162,12 +169,15 @@ func (s *Server) callNode(ctx context.Context, p auth.Principal, tenant, node, w
 	if err != nil {
 		return nil, err
 	}
-	return &nodeCall{
-		nodes:   nodev1connect.NewNodeServiceClient(t.HTTPClient(), "http://"+node, connect.WithReadMaxBytes(maxNodeMessage)),
-		tunnel:  t,
-		what:    fmt.Sprintf("%s's node %s", what, node),
-		release: release,
-	}, nil
+	call := &nodeCall{tunnel: t, what: fmt.Sprintf("%s's node %s", what, node), release: release}
+	call.nodes = call.reading(maxNodeMessage)
+	return call, nil
+}
+
+// reading is the node's NodeService, taking messages of up to maxBytes,
+// for a call whose answer may be larger than maxNodeMessage.
+func (c *nodeCall) reading(maxBytes int) nodev1connect.NodeServiceClient {
+	return nodev1connect.NewNodeServiceClient(c.tunnel.HTTPClient(), "http://"+c.tunnel.Node(), connect.WithReadMaxBytes(maxBytes))
 }
 
 // failed is what the call fails with when the node's answer is err: one
