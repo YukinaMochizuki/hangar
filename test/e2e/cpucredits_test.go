@@ -71,8 +71,8 @@ func (w *world) spendUntilHeld(machine string) string {
 		w.t.Fatal(err)
 	}
 	testutil.Eventually(w.t, "the VM held to its baseline", func() (bool, string) {
-		// Spent again until held: a stall over two polls drops the span the
-		// minutes are in.
+		// Spent again until held: the node charges nothing for a span over
+		// two polls, as in a stall, nor for what its first read finds spent.
 		if err := w.host.RunCPU(uid, 15*time.Minute); err != nil {
 			w.t.Fatal(err)
 		}
@@ -148,8 +148,6 @@ func TestABurstableVirtualMachineStartsHeld(t *testing.T) {
 // balance it accounted past its last checkpoint, however long before its
 // next.
 func TestAStoppingAgentWritesItsBalances(t *testing.T) {
-	// A runner stall over two polls drops the span RunCPU's minutes are in.
-	testutil.Quarantine(t, "#285")
 	t.Parallel()
 	w := creditWorld(t, time.Hour)
 	c := cpuContainer("burst", "2", "1Gi")
@@ -161,11 +159,12 @@ func TestAStoppingAgentWritesItsBalances(t *testing.T) {
 		st := w.machine("burst").GetStatus().GetCpuCredits()
 		return st.GetBalance() > 11, fmt.Sprint(st)
 	})
-	if err := w.host.RunCPU(uid, 5*time.Minute); err != nil {
-		t.Fatal(err)
-	}
 	api := w.logsAs(apiservertest.Root)
 	testutil.Eventually(t, "5 CPU-minutes spent", func() (bool, string) {
+		// Spent again until charged, as spendUntilHeld does.
+		if err := w.host.RunCPU(uid, 5*time.Minute); err != nil {
+			t.Fatal(err)
+		}
 		r, err := api.Usage(context.Background(), connect.NewRequest(&computev1alpha1.UsageRequest{Project: project, Kind: registry.Container.Kind, Name: "burst"}))
 		if err != nil {
 			return false, err.Error()
@@ -218,15 +217,7 @@ func TestABurstableMachineSpendsDownToItsBaselineAndRecovers(t *testing.T) {
 		t.Errorf("free with its launch credits, its usage says %v", u)
 	}
 
-	if err := w.host.SpinCPU(uid, 1); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.host.RunCPU(uid, 15*time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	testutil.Eventually(t, "the VM held to its baseline", func() (bool, string) {
-		return w.host.CPULimit(uid) == 400, fmt.Sprintf("held to %d millicores", w.host.CPULimit(uid))
-	})
+	w.spendUntilHeld("ct-burst")
 	if u := usage(); !u.GetCpuHeld() || u.GetCpuCredits() > 1 {
 		t.Errorf("held, its usage says %v", u)
 	}
