@@ -968,7 +968,7 @@ func (b *backend) remove(ctx context.Context, key resource.Key, expected *int64)
 		}
 		if len(meta.GetFinalizers()) > 0 {
 			if meta.GetDeleteTime() != nil {
-				if err := b.afterDelete(ctx, key); err != nil {
+				if err := b.afterDelete(ctx, key, meta.GetUid()); err != nil {
 					return nil, err
 				}
 				b.answer(p, old)
@@ -987,7 +987,7 @@ func (b *backend) remove(ctx context.Context, key resource.Key, expected *int64)
 				return nil, apiError(err)
 			}
 			meta.ResourceVersion = rev
-			if err := b.afterDelete(ctx, key); err != nil {
+			if err := b.afterDelete(ctx, key, meta.GetUid()); err != nil {
 				return nil, err
 			}
 			b.answer(p, old)
@@ -1000,7 +1000,7 @@ func (b *backend) remove(ctx context.Context, key resource.Key, expected *int64)
 		if err != nil {
 			return nil, apiError(err)
 		}
-		if err := b.afterDelete(ctx, key); err != nil {
+		if err := b.afterDelete(ctx, key, meta.GetUid()); err != nil {
 			return nil, err
 		}
 		b.answer(p, old)
@@ -1020,13 +1020,13 @@ func (b *backend) lockOthers(ctx context.Context, p auth.Principal) (unlock func
 }
 
 // afterDelete runs the kind's afterDelete hook, if it has one, once a delete
-// is stored. Its failure fails the call, which the caller retries: the
-// object is still there, being deleted, and the hook runs again.
-func (b *backend) afterDelete(ctx context.Context, key resource.Key) error {
+// is stored. Its failure fails the call. An object still there, being
+// deleted, has the hook run again by the next delete of it.
+func (b *backend) afterDelete(ctx context.Context, key resource.Key, uid string) error {
 	if b.hooks.afterDelete == nil {
 		return nil
 	}
-	if err := b.hooks.afterDelete(context.WithoutCancel(ctx), b.s, key); err != nil {
+	if err := b.hooks.afterDelete(context.WithoutCancel(ctx), b.s, key, uid); err != nil {
 		return apiError(err)
 	}
 	return nil

@@ -267,7 +267,8 @@ credentials. The node is a separate root process on the same host.
     and revokes it again if the token is being deleted, so no secret
     outlives its token. Deleting the project deletes its tokens the same
     way. The token is gone only once a last revoke, before its finalizer
-    is removed, has succeeded.
+    is removed, has succeeded. Each revoke names the token's uid, so one
+    that comes late leaves a later token of the same name its secret.
   - A credential's family starts with its token's uid, and every use asks
     whether a token of that uid exists and is not being deleted. So a
     secret whose revoke failed still authenticates nothing, and never

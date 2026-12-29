@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/YukinaMochizuki/hangar/internal/store"
@@ -116,7 +117,7 @@ func (s *Store) RevokeCredentialFamily(ctx context.Context, family string, until
 	return int(n), err
 }
 
-func (s *Store) RevokeCredentialsOf(ctx context.Context, principal string, until time.Time) (int, error) {
+func (s *Store) RevokeCredentialsOf(ctx context.Context, principal, familyPrefix string, until time.Time) (int, error) {
 	var n int64
 	err := s.credTx(ctx, func(q *db.Queries) error {
 		families, err := q.FamiliesOf(ctx, principal)
@@ -124,6 +125,9 @@ func (s *Store) RevokeCredentialsOf(ctx context.Context, principal string, until
 			return err
 		}
 		for _, f := range families {
+			if !strings.HasPrefix(f.Family, familyPrefix) {
+				continue
+			}
 			d, err := revokeFamily(ctx, q, f.Family, max(f.ExpiresAt, millis(until)))
 			if err != nil {
 				return err

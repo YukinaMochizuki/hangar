@@ -6,12 +6,15 @@ import (
 	"sync"
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	iamv1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/iam/v1alpha1"
 	metav1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/meta/v1"
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
 	"github.com/YukinaMochizuki/hangar/internal/apimachinery/resource"
+	"github.com/YukinaMochizuki/hangar/internal/auth/session"
+	"github.com/YukinaMochizuki/hangar/internal/auth/token"
 	"github.com/YukinaMochizuki/hangar/internal/store"
 	"github.com/YukinaMochizuki/hangar/internal/testutil"
 )
@@ -138,5 +141,94 @@ func TestNoBindingOutlivesItsToken(t *testing.T) {
 	}
 	if gone != rounds {
 		t.Errorf("saw %d tokens go, want %d", gone, rounds)
+	}
+}
+
+// issueToken creates the service token of key and returns its secret, which
+// works.
+func issueToken(t *testing.T, s *Server, user context.Context, key resource.Key) token.Secret {
+	t.Helper()
+	res, err := tokenIssuer{s}.CreateServiceToken(user, connect.NewRequest(&iamv1alpha1.CreateServiceTokenRequest{Project: key.Project, Name: key.Name}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := token.Secret(res.Msg.GetSecret())
+	if err := s.sessions.Stands(user, secret, session.TypeService, ""); err != nil {
+		t.Fatalf("the secret just issued: %v", err)
+	}
+	return secret
+}
+
+// TestACascadeLeavesALaterTokensSecret: a sweep cascades a token as it
+// listed it. The secret of one that took its name since keeps working.
+func TestACascadeLeavesALaterTokensSecret(t *testing.T) {
+	t.Parallel()
+	s, system, user := runningWith(t, func(c *Config) { c.Credentials = c.Store.(store.Credentials) })
+	b := s.backend(registry.ServiceToken)
+	key := resource.Key{Project: "web", Name: "deployer"}
+	serviceToken(t, s, system, key.Project, key.Name)
+	if _, err := s.backend(registry.RoleBinding).Apply(system, &iamv1alpha1.RoleBinding{
+		Metadata: &metav1.ObjectMeta{Name: "held", Finalizers: []string{holdFinalizer}},
+		Spec: &iamv1alpha1.RoleBindingSpec{
+			Subject: &iamv1alpha1.Subject{Subject: &iamv1alpha1.Subject_ServiceToken{ServiceToken: "web/deployer"}},
+			Role:    "project.viewer",
+			Scope:   &iamv1alpha1.BindingScope{Target: &iamv1alpha1.BindingScope_Project{Project: "web"}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Delete(system, key, nil); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := b.Get(system, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.isCascading(b, listed) {
+		t.Fatal("the old token is not cascading")
+	}
+	waitSettled(t, s)
+	if err := s.RemoveFinalizer(system, registry.RoleBinding, resource.Key{Name: "held"}, holdFinalizer); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, "the old token gone", deleted(b, system, key))
+
+	secret := issueToken(t, s, user, key)
+	s.sweepObject(system, b, key, listed)
+	if err := s.sessions.Stands(system, secret, session.TypeService, ""); err != nil {
+		t.Errorf("a cascade of the old token revoked the new one's secret: %v", err)
+	}
+}
+
+// TestADeleteLeavesALaterTokensSecret: a delete revokes the token's secret
+// after it is stored, by when the token may be gone and its name another's.
+func TestADeleteLeavesALaterTokensSecret(t *testing.T) {
+	t.Parallel()
+	s, system, user := runningWith(t, func(c *Config) { c.Credentials = c.Store.(store.Credentials) })
+	b := s.backend(registry.ServiceToken)
+	key := resource.Key{Project: "web", Name: "deployer"}
+	issueToken(t, s, user, key)
+
+	revoke, release := b.hooks.afterDelete, make(chan struct{})
+	b.hooks.afterDelete = func(ctx context.Context, s *Server, key resource.Key, uid string) error {
+		<-release
+		return revoke(ctx, s, key, uid)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := b.Delete(system, key, nil)
+		done <- err
+	}()
+	free := sync.OnceFunc(func() { close(release) })
+	defer free()
+	testutil.Eventually(t, "the old token gone", deleted(b, system, key))
+	secret := issueToken(t, s, user, key)
+
+	free()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.sessions.Stands(system, secret, session.TypeService, ""); err != nil {
+		t.Errorf("the old token's delete revoked the new one's secret: %v", err)
 	}
 }

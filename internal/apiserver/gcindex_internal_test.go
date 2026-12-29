@@ -387,6 +387,75 @@ func TestASweepCollectsOnlyTheObjectItJudged(t *testing.T) {
 	}
 }
 
+// holdFinalizer keeps a test's dependent, being deleted, until the test
+// removes it.
+const holdFinalizer = "hangarlab.cloud/machine"
+
+// heldContainer makes a container of the name, owned by owner, which stays
+// once deleted until holdFinalizer is removed.
+func heldContainer(t *testing.T, s *Server, system context.Context, name string, owner *computev1alpha1.Container) {
+	t.Helper()
+	c := ctr(name)
+	c.Metadata.Finalizers = []string{holdFinalizer}
+	if _, err := s.backend(registry.Container).Apply(system, c); err != nil {
+		t.Fatal(err)
+	}
+	ownBy(t, s, system, name, owner)
+}
+
+// TestACascadeFinishesOnlyTheObjectItChecked: a sweep cascades an object as
+// it listed it. One that took its name since keeps its finalizer, and with
+// it its place after its own dependents, whether it is being deleted or not.
+func TestACascadeFinishesOnlyTheObjectItChecked(t *testing.T) {
+	t.Parallel()
+	for _, deleting := range []bool{true, false} {
+		t.Run(fmt.Sprintf("newer one being deleted: %v", deleting), func(t *testing.T) {
+			t.Parallel()
+			s, system, _ := running(t)
+			b := s.backend(registry.Container)
+			heldContainer(t, s, system, "old-dep", container(t, s, system, "owner"))
+			if _, err := b.Delete(system, ctrKey("owner"), nil); err != nil {
+				t.Fatal(err)
+			}
+			listed, err := b.Get(system, ctrKey("owner"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !s.isCascading(b, listed) {
+				t.Fatal("the old owner is not cascading")
+			}
+			waitSettled(t, s)
+			if err := s.RemoveFinalizer(system, registry.Container, ctrKey("old-dep"), holdFinalizer); err != nil {
+				t.Fatal(err)
+			}
+			testutil.Eventually(t, "the old owner gone", deleted(b, system, ctrKey("owner")))
+
+			now := container(t, s, system, "owner")
+			heldContainer(t, s, system, "dep", now)
+			if deleting {
+				if _, err := b.Delete(system, ctrKey("owner"), nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			waitSettled(t, s)
+
+			s.sweepObject(system, b, ctrKey("owner"), listed)
+			waitSettled(t, s)
+			got, err := b.Get(system, ctrKey("owner"))
+			if err != nil {
+				t.Fatalf("a cascade of the old owner let the new one go before its dependent: %v", err)
+			}
+			meta := got.(*computev1alpha1.Container).GetMetadata()
+			if meta.GetUid() != now.GetMetadata().GetUid() {
+				t.Errorf("owner has uid %s, want the new one's, %s", meta.GetUid(), now.GetMetadata().GetUid())
+			}
+			if !slices.Contains(meta.GetFinalizers(), dependentsFinalizer) {
+				t.Errorf("a cascade of the old owner took the new one's finalizer: it has %v", meta.GetFinalizers())
+			}
+		})
+	}
+}
+
 // TestOwnerIndexReplaysWhatItsListingSaw checks the start: the listing
 // that builds the index may already show writes the watch then delivers
 // again, which must leave it as the store is.

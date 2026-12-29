@@ -467,7 +467,14 @@ func (m *Manager) Revoke(ctx context.Context, s token.Secret) error {
 // RevokePrincipal ends every login of a principal, as Revoke does each, and
 // returns how many credentials that deleted.
 func (m *Manager) RevokePrincipal(ctx context.Context, p auth.Principal) (int, error) {
-	return m.store.RevokeCredentialsOf(ctx, p.String(), m.now())
+	return m.store.RevokeCredentialsOf(ctx, p.String(), "", m.now())
+}
+
+// RevokeService ends what IssueService issued the principal for the token of
+// the uid, and nothing issued for another token of its name, and returns how
+// many credentials that deleted.
+func (m *Manager) RevokeService(ctx context.Context, p auth.Principal, uid string) (int, error) {
+	return m.store.RevokeCredentialsOf(ctx, p.String(), uid+familySep, m.now())
 }
 
 // Run deletes expired credentials and logins in progress until ctx is done.
