@@ -26,9 +26,13 @@ streams through Cloudflare are risky.
     read any Connect error. After the upgrade, a failure closes the
     WebSocket with 4000 plus the Connect code and the message as its
     reason; a normal close follows the last message.
-  - Each end pings the other every 30 s, as `Watch` sends bookmarks, and
-    writes a message with no field set, which the other ignores; how
-    either tells the other gone is in `node-tunnel.md`.
+  - Each end sends a message with no field set at least every 30 s, as
+    `Watch` sends bookmarks, on a timer: one that comes only in answer to
+    the other's is late behind data still to be read. The console answers
+    the apiserver's too, since a browser slows a hidden tab's timers to one
+    a minute. A client that only answers WebSocket
+    pings is taken to be gone, as none are sent; how either end tells the
+    other gone is in `node-tunnel.md`.
   - The server checks the handshake's `Origin`, refusing another site's
     with 403. A browser sends the console's session cookie with any
     WebSocket to this host, whichever site opens it, so without the check

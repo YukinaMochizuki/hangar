@@ -315,8 +315,8 @@ func noCommonHostKey(err error) bool {
 	return errors.As(err, &ne) && ne.What == "host key"
 }
 
-// vmKeepalive asks the guest's sshd to answer at each tick, as the
-// exec's own liveness pings its client, and returns errVMSilent once a
+// vmKeepalive asks the guest's sshd to answer at each tick, as often as
+// the exec's client gets an empty message, and returns errVMSilent once a
 // request fails or goes unanswered for timeout: a guest gone without a
 // reset, as a VM that froze, would otherwise leave the exec looking up.
 // Any answer counts, OpenSSH's refusal of the request included. It times

@@ -84,9 +84,9 @@ type Config struct {
 	// zero means DefaultMachineCalls.
 	DefaultMachineCalls int
 	// ExecPing, ExecPong and ExecStart time a container's exec: how often
-	// its client is pinged, how long a pong may take, and how long the
-	// start may; zero means DefaultExecPing, DefaultExecPong and
-	// DefaultExecStart.
+	// its client is written an empty message, how much longer than that the
+	// client may stay silent, and how long the start may take; zero means
+	// DefaultExecPing, DefaultExecPong and DefaultExecStart.
 	ExecPing, ExecPong, ExecStart time.Duration
 	// ExtraRoles are roles beyond the built-in ones, by name, as tests
 	// need; none replaces a built-in role.

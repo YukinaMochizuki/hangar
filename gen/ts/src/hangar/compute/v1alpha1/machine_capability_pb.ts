@@ -1002,9 +1002,14 @@ export const MachineLogStreamSchema: GenEnum<MachineLogStream> = /*@__PURE__*/
  * trusting its host key as ForgetSSHHostKeys says (docs/decisions/vm-ssh.md).
  * Each binary message is one MachineExecRequest
  * from the client, the first of them a start, or one MachineExecResponse
- * from the server. After the exit the server closes it with 1000. Either
- * end may send a message with no field set, which the other ignores: a
- * keepalive.
+ * from the server. After the exit the server closes it with 1000. On
+ * every WebSocket here the server sends an empty message, a keepalive,
+ * every 30 seconds, and ignores the client's. A client must send something
+ * as often, on a timer of its own, such as an empty message: one silent for
+ * about a minute is taken to be gone, and the server's own messages reach a
+ * client late behind output it has yet to read. The server sends no
+ * WebSocket pings, and may not answer a client's while data flows, so a
+ * client must not take a missing pong for a dead server.
  *
  * An SSH tunnel has the subprotocol hangar.ssh.v1alpha1 and needs
  * compute.machines.ssh. Its binary messages are the SSH connection's

@@ -363,7 +363,7 @@ stand in front of the internet with nothing else in front of it.
     one whose app or client sends a heartbeat is never idle to it, and is
     bounded by fair eviction alone. Exec and SSH WebSockets are the API's, which
     the door proxies to the apiserver, never through the endpoints' edge:
-    their own pings, every 30 s, keep them, and fair eviction may still
+    their own messages, every 30 s, keep them, and fair eviction may still
     close one of a client holding more than its share.
   - A client that sends no request on a connection is closed by the
     handshake and header timeout, then by the idle timeout; over HTTP/2,

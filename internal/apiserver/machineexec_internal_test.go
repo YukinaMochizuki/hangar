@@ -19,10 +19,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
+	"github.com/jonboulle/clockwork"
 	"google.golang.org/protobuf/proto"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
@@ -42,9 +44,9 @@ import (
 // scriptedNode serves NodeService.Exec as a node would, running scripted
 // programs named by the first argument: echo prints its arguments, fail
 // fails the call as a VM that is not running does, flood writes output
-// until it is stopped, sink reads no input, and anything else echoes
-// stdin, ends with stdin's close or a signal, records resizes, and runs on
-// past the caller closing its side, as a node's process does.
+// until it is stopped, and anything else echoes stdin, ends with stdin's
+// close or a signal, records resizes, and runs on past the caller closing
+// its side, as a node's process does.
 type scriptedNode struct {
 	nodev1connect.UnimplementedNodeServiceHandler
 	starts  chan *nodev1.ExecStart
@@ -91,10 +93,6 @@ func (n *scriptedNode) Exec(ctx context.Context, s *connect.BidiStream[nodev1.Ex
 		return exit(3, 0)
 	case "fail":
 		return connect.NewError(connect.CodeFailedPrecondition, errors.New("machine m1's VM is not running"))
-	case "sink":
-		// Reads nothing more, as a process that never reads its stdin.
-		<-ctx.Done()
-		return ctx.Err()
 	case "flood":
 		// Random, as compression on the tunnel would make anything else
 		// small on the wire.
@@ -140,6 +138,9 @@ type execWorld struct {
 	url  string
 	node *scriptedNode
 	log  *syncBuffer
+	// wire is the connection hc makes to url.
+	wire *testutil.Wire
+	hc   *http.Client
 	// uid is the machine's.
 	uid string
 	// agents stop, by node, the agent connectNodeAs runs for it.
@@ -168,7 +169,7 @@ const readerRole = "test.reader"
 
 func newExecWorld(t *testing.T, configure func(*Config)) *execWorld {
 	t.Helper()
-	w := &execWorld{node: newScriptedNode(), log: &syncBuffer{}}
+	w := &execWorld{node: newScriptedNode(), log: &syncBuffer{}, wire: &testutil.Wire{}}
 	s, system, user := runningWith(t, func(c *Config) {
 		c.Nodes = []string{"n1"}
 		c.ExtraRoles = map[string]authz.Role{readerRole: authz.NewRole(authz.TenantLevel,
@@ -210,8 +211,13 @@ func newExecWorld(t *testing.T, configure func(*Config)) *execWorld {
 	w.uid = applied.Object.(*computev1alpha1.Machine).GetMetadata().GetUid()
 	reportMachine(t, s, system, applied.Object.(*computev1alpha1.Machine), computev1alpha1.MachinePhase_MACHINE_PHASE_RUNNING, 1)
 
-	srv := httptest.NewServer(s.Handler(auth.Chain{auth.Dev{}}))
+	srv := httptest.NewUnstartedServer(s.Handler(auth.Chain{auth.Dev{}}))
+	srv.Listener = w.wire.Listener(srv.Listener)
+	srv.Start()
 	t.Cleanup(srv.Close)
+	transport := &http.Transport{DialContext: w.wire.Dial}
+	t.Cleanup(transport.CloseIdleConnections)
+	w.hc = &http.Client{Transport: transport}
 	w.url = srv.URL
 	return w
 }
@@ -279,6 +285,7 @@ func (w *execWorld) connectNodeAs(t *testing.T, node string, h nodev1connect.Nod
 func (w *execWorld) dial(t *testing.T, user, name string) (*websocket.Conn, error) {
 	t.Helper()
 	c, resp, err := websocket.Dial(t.Context(), w.url+execws.Path("web", "containers", name), &websocket.DialOptions{
+		HTTPClient:   w.hc,
 		HTTPHeader:   http.Header{auth.DevUserHeader: []string{user}},
 		Subprotocols: []string{execws.Subprotocol},
 	})
@@ -652,18 +659,29 @@ func TestAnExecFailsAfterTheUpgradeWithItsCode(t *testing.T) {
 	wantCodeOf(t, readAll(t, c).err, connect.CodeInvalidArgument, "no command")
 }
 
+// execPeriod and execSilence are the timing of the execs whose clock a
+// test drives: the server writes an empty message a period, and ends the
+// exec after execSilent periods with nothing from the client. A few times
+// that stays clear of the streams' rechecks, every 30 s on the same clock.
+const (
+	execPeriod  = 100 * time.Millisecond
+	execSilence = time.Second
+	execSilent  = int((execPeriod + execSilence) / execPeriod)
+)
+
+func onExecPeriods(c *Config) { c.ExecPing, c.ExecPong = execPeriod, execSilence }
+
 // TestAClientGoingAwayEndsTheNodesCall: the node's call, and with it the
-// process, ends with the client, whether it closes, drops, or stops
-// answering pings.
+// process, ends with the client, whether it closes, drops, or falls
+// silent.
 func TestAClientGoingAwayEndsTheNodesCall(t *testing.T) {
 	t.Parallel()
-	w := newExecWorld(t, func(c *Config) { c.ExecPing, c.ExecPong = 50*time.Millisecond, 100*time.Millisecond })
+	w := newExecWorld(t, onExecPeriods)
 	w.connectNode(t)
 	for _, end := range []func(c *websocket.Conn){
 		func(c *websocket.Conn) { _ = c.CloseNow() },
 		func(c *websocket.Conn) { _ = c.Close(websocket.StatusNormalClosure, "") },
-		// It never reads, so it never answers a ping.
-		func(*websocket.Conn) {},
+		func(*websocket.Conn) { w.passUntilEnded(t) },
 	} {
 		c, err := w.dial(t, "alice@example.com", "api")
 		if err != nil {
@@ -676,33 +694,97 @@ func TestAClientGoingAwayEndsTheNodesCall(t *testing.T) {
 			t.Errorf("the node's call ended with %v, want cancelled", err)
 		}
 	}
+	var ended []map[string]any
+	testutil.Eventually(t, "the three execs' ends logged", func() bool {
+		ended = w.auditLines("exec ended")
+		return len(ended) >= 3
+	})
+	for _, line := range ended {
+		wantFields(t, line, map[string]any{"code": "canceled", "error": errClientGone.Error()})
+	}
 }
 
-// TestAClientThatAnswersPingsStaysConnected: pings keep an idle exec up.
-func TestAClientThatAnswersPingsStaysConnected(t *testing.T) {
+// passUntilEnded passes the exec's periods until the node's call has ended.
+func (w *execWorld) passUntilEnded(t *testing.T) {
+	t.Helper()
+	testutil.Eventually(t, "the node's call ended", func() bool {
+		fakeClock(w.s).Advance(execPeriod)
+		return len(w.node.ended) > 0
+	})
+}
+
+// execClient reads an exec's output, handing on the server's empty
+// messages.
+type execClient struct {
+	c *websocket.Conn
+	// kept gets each empty message, and err why reading ended.
+	kept chan struct{}
+	err  chan error
+}
+
+func readExecOf(c *websocket.Conn) *execClient {
+	r := &execClient{c: c, kept: make(chan struct{}, 100), err: make(chan error, 1)}
+	go func() {
+		for {
+			_, b, err := c.Read(context.Background())
+			if err != nil {
+				r.err <- err
+				return
+			}
+			if len(b) == 0 {
+				r.kept <- struct{}{}
+			}
+		}
+	}()
+	return r
+}
+
+// period passes one of the exec's periods, and returns once the server has
+// judged by it whether r's client is there, failing the test if it took it
+// to be gone. The server writes its empty message after that.
+func (w *execWorld) period(t *testing.T, r *execClient) {
+	t.Helper()
+	fakeClock(w.s).Advance(execPeriod)
+	select {
+	case <-r.kept:
+	case err := <-w.node.ended:
+		t.Fatalf("the node's call ended with %v while the client was there", err)
+	case err := <-r.err:
+		t.Fatalf("the exec ended for the client: %v", err)
+	case <-time.After(testutil.Wait):
+		t.Fatal("no empty message came for a period")
+	}
+}
+
+// TestAClientThatSendsEmptyMessagesStays: a client that sends nothing but
+// an empty message a period, as one whose reader is held up still does,
+// stays.
+func TestAClientThatSendsEmptyMessagesStays(t *testing.T) {
 	t.Parallel()
-	w := newExecWorld(t, func(c *Config) { c.ExecPing, c.ExecPong = 20*time.Millisecond, 200*time.Millisecond })
+	w := newExecWorld(t, onExecPeriods)
 	w.connectNode(t)
 	c, err := w.dial(t, "alice@example.com", "api")
 	if err != nil {
 		t.Fatal(err)
 	}
 	send(t, c, startReq(&computev1alpha1.MachineExecStart{Command: []string{"cat"}, Stdin: true}))
-	done := make(chan wsResult, 1)
-	go func() { done <- readAll(t, c) }()
-	// Many pings, idle longer than ExecPing and ExecPong together. It is
-	// real time: the server is on SQLite, which synctest cannot hold.
-	time.Sleep(500 * time.Millisecond) //nolint:forbidigo // real elapsed time the pings must outlast
-	select {
-	case r := <-done:
-		t.Fatalf("the exec ended while idle: %+v", r)
-	case err := <-w.node.ended:
-		t.Fatalf("the node's call ended while idle: %v", err)
-	default:
+	<-w.node.starts
+	r := readExecOf(c)
+	for range 3 * execSilent {
+		if err := c.Write(t.Context(), websocket.MessageBinary, nil); err != nil {
+			t.Fatal(err)
+		}
+		testutil.Eventually(t, "the client's message taken", w.wire.ServerTook)
+		w.period(t, r)
 	}
 	send(t, c, &computev1alpha1.MachineExecRequest{Message: &computev1alpha1.MachineExecRequest_StdinClose{StdinClose: &computev1alpha1.MachineExecStdinClose{}}})
-	if r := <-done; r.err != nil || r.exit.GetCode() != 0 {
-		t.Errorf("%+v", r)
+	select {
+	case err := <-r.err:
+		if execws.ErrorOf(err) != nil {
+			t.Errorf("the exec ended with %v", err)
+		}
+	case <-time.After(testutil.Wait):
+		t.Error("the exec did not end with its process")
 	}
 }
 
@@ -788,107 +870,93 @@ func TestExecsLeaveNothingRunning(t *testing.T) {
 	})
 }
 
-// liveFor fails the test if the exec on c, or its node's call, ends
-// within d.
-func (w *execWorld) liveFor(t *testing.T, c *websocket.Conn, d time.Duration, readErr <-chan error) {
-	t.Helper()
-	select {
-	case err := <-w.node.ended:
-		t.Fatalf("the node's call ended with %v while the client was there", err)
-	case err := <-readErr:
-		t.Fatalf("the exec ended for the client: %v", err)
-	case <-time.After(d):
-	}
-}
+// heldStream is a node's call whose process takes stdin only as took is
+// read.
+type heldStream struct{ took chan *nodev1.ExecRequest }
+
+func (h heldStream) Send(req *nodev1.ExecRequest) error { h.took <- req; return nil }
+func (h heldStream) CloseRequest() error                { return nil }
 
 // TestAClientWhoseStdinIsBackedUpStays: a client sending stdin a process
 // does not read is held up, not taken to be gone, though the apiserver's
-// reader, held up too, takes none of its pongs.
+// reader, held up too, takes in nothing it sends. Once it has gone, the
+// next empty message finds that out.
 func TestAClientWhoseStdinIsBackedUpStays(t *testing.T) {
 	t.Parallel()
-	w := newExecWorld(t, func(c *Config) { c.ExecPing, c.ExecPong = 100*time.Millisecond, 300*time.Millisecond })
-	w.connectNode(t)
-	c, err := w.dial(t, "alice@example.com", "api")
-	if err != nil {
-		t.Fatal(err)
-	}
-	send(t, c, startReq(&computev1alpha1.MachineExecStart{Command: []string{"sink"}, Stdin: true}))
-	<-w.node.starts
-	readErr := make(chan error, 1)
-	go func() {
-		for {
-			if _, _, err := c.Read(context.Background()); err != nil {
-				readErr <- err
-				return
+	synctest.Test(t, func(t *testing.T) {
+		live := execws.NewLiveness(clockwork.NewRealClock(), DefaultExecPing, DefaultExecPong)
+		client, server := testutil.WebSocketPipe(t, &websocket.DialOptions{}, &websocket.AcceptOptions{OnPingReceived: live.OnPing, OnPongReceived: live.OnPong})
+		server.SetReadLimit(execws.MaxMessage)
+		stream := heldStream{make(chan *nodev1.ExecRequest)}
+		ctx, cancel := context.WithCancel(t.Context())
+		ended := make(chan error, 2)
+		go func() { ended <- live.Run(ctx, server) }()
+		go func() {
+			ended <- relayInput(ctx, context.WithoutCancel(ctx), server, &nodeSender{stream: stream, live: live}, true)
+		}()
+		readExecOf(client)
+		chunk, _ := proto.Marshal(&computev1alpha1.MachineExecRequest{Message: &computev1alpha1.MachineExecRequest_Stdin{Stdin: make([]byte, 32<<10)}})
+		go func() {
+			for client.Write(context.Background(), websocket.MessageBinary, chunk) == nil {
+			}
+		}()
+		stays := func() {
+			t.Helper()
+			time.Sleep(10 * time.Minute) //nolint:forbidigo // virtual time
+			select {
+			case err := <-ended:
+				t.Fatalf("the exec ended with %v while the client was there", err)
+			default:
 			}
 		}
-	}()
-	chunk, _ := proto.Marshal(&computev1alpha1.MachineExecRequest{Message: &computev1alpha1.MachineExecRequest_Stdin{Stdin: make([]byte, 32<<10)}})
-	go func() {
-		for c.Write(context.Background(), websocket.MessageBinary, chunk) == nil {
+		stays()
+		if got := len((<-stream.took).GetStdin()); got != 32<<10 {
+			t.Errorf("the process took %d bytes of stdin", got)
 		}
-	}()
-	w.liveFor(t, c, 1500*time.Millisecond, readErr)
-	_ = c.CloseNow()
-	_ = w.node.waitEnded(t)
+		stays()
+
+		_ = client.CloseNow()
+		time.Sleep(DefaultExecPing) //nolint:forbidigo // virtual time
+		synctest.Wait()
+		select {
+		case err := <-ended:
+			if err == nil {
+				t.Error("the exec ended without saying why")
+			}
+		default:
+			t.Error("the exec did not end with its client")
+		}
+		cancel()
+		_ = server.CloseNow()
+		<-stream.took
+	})
 }
 
-// TestAClientReadingSlowlyStays: a client reading a flood slower than it
-// comes is held up, not taken to be gone, though its pongs wait behind the
-// output.
+// TestAClientReadingSlowlyStays: a client that takes a flood of output only
+// as the periods pass, and sends nothing, is held up, not taken to be gone.
 func TestAClientReadingSlowlyStays(t *testing.T) {
 	t.Parallel()
-	w := newExecWorld(t, func(c *Config) { c.ExecPing, c.ExecPong = 100*time.Millisecond, 300*time.Millisecond })
+	w := newExecWorld(t, onExecPeriods)
 	w.connectNode(t)
 	c, err := w.dial(t, "alice@example.com", "api")
 	if err != nil {
 		t.Fatal(err)
 	}
 	send(t, c, startReq(&computev1alpha1.MachineExecStart{Command: []string{"flood"}}))
-	readErr := make(chan error, 1)
-	go func() {
-		for { // 64 KiB every 20 ms: about 3 MiB/s
-			if _, _, err := c.Read(context.Background()); err != nil {
-				readErr <- err
-				return
+	for range 3 * execSilent {
+		fakeClock(w.s).Advance(execPeriod)
+		ctx, cancel := context.WithTimeout(t.Context(), testutil.Wait)
+		// Output after the period's empty message is of the next period, so
+		// that one is not silent, however slowly the node sends.
+		for empty, output := false, false; !output; {
+			_, b, err := c.Read(ctx)
+			if err != nil {
+				t.Fatalf("the exec ended for the client: %v", err)
 			}
-			time.Sleep(20 * time.Millisecond) //nolint:forbidigo // stands for a client that reads slowly
+			empty, output = empty || len(b) == 0, empty && len(b) > 0
 		}
-	}()
-	w.liveFor(t, c, 1500*time.Millisecond, readErr)
-	_ = c.CloseNow()
-	_ = w.node.waitEnded(t)
-}
-
-// TestAClientThatStopsReadingButPingsStays: a client whose reader is held
-// up, as by a terminal that is not read, still pings, and so stays.
-func TestAClientThatStopsReadingButPingsStays(t *testing.T) {
-	t.Parallel()
-	w := newExecWorld(t, func(c *Config) { c.ExecPing, c.ExecPong = 100*time.Millisecond, 300*time.Millisecond })
-	w.connectNode(t)
-	c, err := w.dial(t, "alice@example.com", "api")
-	if err != nil {
-		t.Fatal(err)
+		cancel()
 	}
-	send(t, c, startReq(&computev1alpha1.MachineExecStart{Command: []string{"cat"}, Stdin: true}))
-	<-w.node.starts
-	pinging, stop := context.WithCancel(context.Background())
-	defer stop()
-	go func() {
-		ticker := time.NewTicker(100 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-pinging.Done():
-				return
-			case <-ticker.C:
-				// Its pong is never read: the client reads nothing.
-				go func() { _ = c.Ping(context.WithoutCancel(pinging)) }()
-			}
-		}
-	}()
-	w.liveFor(t, c, 1500*time.Millisecond, nil)
-	stop()
 	_ = c.CloseNow()
 	_ = w.node.waitEnded(t)
 }

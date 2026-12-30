@@ -13,8 +13,11 @@ import { MachineExecRequestSchema, MachineExecResponseSchema } from "@hangar/api
 /** The subprotocol the apiserver requires of an exec. */
 export const execSubprotocol = "hangar.exec.v1alpha1";
 
-// The server pings every 30 s; an empty message as often keeps a proxy that
-// drops idle connections (Cloudflare's, after 100 s) from closing it.
+// The server takes a client silent for about a minute to be gone, and a proxy
+// drops an idle connection (Cloudflare's, after 100 s). An empty message goes
+// out on a timer, since the server's may come late, behind output still to be
+// read, and in answer to each of the server's, since a browser slows a hidden
+// tab's timers to one a minute.
 const keepaliveMs = 30_000;
 
 // A close status of 4000 plus a Connect code is an exec that failed with it.
@@ -111,6 +114,9 @@ export function openExec(
     if (!opened) queued.push(m);
     else if (ws.readyState === open) send(m);
   };
+  const keepAlive = () => {
+    if (ws.readyState === open) ws.send(new Uint8Array(0));
+  };
   const end = (e: ExecEnd) => {
     if (ended) return;
     ended = true;
@@ -126,13 +132,15 @@ export function openExec(
     });
     for (const m of queued) send(m);
     queued = [];
-    keepalive = setInterval(() => {
-      if (ws.readyState === open) ws.send(new Uint8Array(0));
-    }, keepaliveMs);
+    keepalive = setInterval(keepAlive, keepaliveMs);
     events.onOpen?.();
   };
   ws.onmessage = (e: MessageEvent) => {
-    if (!(e.data instanceof ArrayBuffer) || e.data.byteLength === 0) return;
+    if (!(e.data instanceof ArrayBuffer)) return;
+    if (e.data.byteLength === 0) {
+      keepAlive();
+      return;
+    }
     const r = fromBinary(MachineExecResponseSchema, new Uint8Array(e.data));
     switch (r.message.case) {
       case "stdout":

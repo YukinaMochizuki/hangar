@@ -20,14 +20,7 @@ func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol stri
 	if err := sc.creds.set(ctx, header.Set); err != nil {
 		return err
 	}
-	every, timeout := a.opts.ExecPing, a.opts.ExecPong
-	if every <= 0 {
-		every = defaultExecPing
-	}
-	if timeout <= 0 {
-		timeout = defaultExecPong
-	}
-	live := execws.NewLiveness(every, timeout)
+	live := a.liveness()
 	hc, base := a.execHTTPClient(sc.c)
 	conn, resp, err := websocket.Dial(ctx, base+path, &websocket.DialOptions{
 		HTTPClient: hc, HTTPHeader: header, Subprotocols: []string{subprotocol},

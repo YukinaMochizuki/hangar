@@ -143,13 +143,6 @@ describe("openExec", () => {
     expect(ends).toEqual([{ kind: "exited", code: 130, signal: 2 }]);
   });
 
-  it("ignores the server's empty keepalive messages", () => {
-    const { socket, output } = start();
-    socket.accept();
-    socket.onmessage?.({ data: new ArrayBuffer(0) });
-    expect(output).toEqual([]);
-  });
-
   it("sends an empty message every 30 seconds while open, and stops once ended", () => {
     vi.useFakeTimers();
     const { socket } = start();
@@ -160,6 +153,19 @@ describe("openExec", () => {
     expect((socket.sent.at(-1) as Uint8Array).byteLength).toBe(0);
     socket.end(1006);
     vi.advanceTimersByTime(60_000);
+    expect(socket.sent.length).toBe(before + 1);
+  });
+
+  it("answers each of the server's empty messages with one, while open", () => {
+    const { socket, output } = start();
+    socket.accept();
+    const before = socket.sent.length;
+    socket.onmessage?.({ data: new ArrayBuffer(0) });
+    expect(output).toEqual([]);
+    expect(socket.sent.length).toBe(before + 1);
+    expect((socket.sent.at(-1) as Uint8Array).byteLength).toBe(0);
+    socket.readyState = 2; // closing
+    socket.onmessage?.({ data: new ArrayBuffer(0) });
     expect(socket.sent.length).toBe(before + 1);
   });
 

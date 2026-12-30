@@ -122,10 +122,10 @@ was for, and names no one.
 - **An exec never logs in as root**, whether the start or the image's
   `defaultUser` names it: it is refused before the login.
 - **A guest that stops answering ends the exec.** The apiserver sends the
-  guest's sshd `keepalive@openssh.com` as often as it pings an exec's
-  client, and ends the exec with Unavailable, the VM stopped answering,
-  when one fails or goes unanswered as long as a client may stay silent
-  (`streaming-transport.md`).
+  guest's sshd `keepalive@openssh.com` as often as it sends an exec's
+  client an empty message, and ends the exec with Unavailable, the VM
+  stopped answering, when one fails or goes unanswered as long as a client
+  may stay silent (`streaming-transport.md`).
 
 ## Consequences
 

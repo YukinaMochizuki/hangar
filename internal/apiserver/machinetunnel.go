@@ -169,7 +169,7 @@ func (s *Server) serveTunnel(chain auth.Chain, w http.ResponseWriter, r *http.Re
 		return
 	}
 	timing := s.execTiming()
-	live := execws.NewLiveness(timing.ping, timing.pong)
+	live := execws.NewLiveness(s.clock, timing.ping, timing.pong)
 	// The Origin check stays on, as an exec's.
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		Subprotocols:   []string{k.subprotocol},
