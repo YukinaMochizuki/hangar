@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/proto"
@@ -162,6 +163,16 @@ func (a *app) liveness() *execws.Liveness {
 	return execws.NewLiveness(a.opts.Clock, every, timeout)
 }
 
+// endOf is what a WebSocket ended with, from the read that failed with err:
+// nil for a normal close.
+func endOf(err error) error {
+	err = execws.ErrorOf(err)
+	if ce := new(connect.Error); err == nil || errors.As(err, &ce) {
+		return err
+	}
+	return fmt.Errorf("lost the connection to the server: %w", err)
+}
+
 // exec runs start at url. With term, the terminal is raw while it runs and
 // put back however it ends.
 func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds credentials, start *computev1alpha1.MachineExecStart, term Terminal) error {
@@ -200,7 +211,7 @@ func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds crede
 		return err
 	}
 	go func() {
-		if live.Run(ctx, conn) != nil {
+		if errors.Is(live.Run(ctx, conn), execws.ErrPeerGone) {
 			cancel(errServerGone)
 		}
 	}()
@@ -232,7 +243,7 @@ func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds crede
 				}
 				return errors.New("interrupted; the command's exec ends with hangar")
 			}
-			if err := execws.ErrorOf(err); err != nil {
+			if err := endOf(err); err != nil {
 				return err
 			}
 			if s.exit == nil {

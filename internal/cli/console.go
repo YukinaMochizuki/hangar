@@ -129,7 +129,7 @@ func (a *app) runConsole(ctx context.Context, name string, start *computev1alpha
 		return err
 	}
 	go func() {
-		if live.Run(ctx, conn) != nil {
+		if errors.Is(live.Run(ctx, conn), execws.ErrPeerGone) {
 			cancel(errServerGone)
 		}
 	}()
@@ -165,7 +165,7 @@ func (a *app) runConsole(ctx context.Context, name string, start *computev1alpha
 				}
 				return errors.New("interrupted")
 			}
-			if err := execws.ErrorOf(err); err != nil {
+			if err := endOf(err); err != nil {
 				return err
 			}
 			a.consoleNote("the console ended, with its VM")
