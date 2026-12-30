@@ -20,14 +20,7 @@ func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol stri
 	if err := sc.creds.set(ctx, header.Set); err != nil {
 		return err
 	}
-	every, timeout := a.opts.ExecPing, a.opts.ExecPong
-	if every <= 0 {
-		every = defaultExecPing
-	}
-	if timeout <= 0 {
-		timeout = defaultExecPong
-	}
-	live := execws.NewLiveness(every, timeout)
+	live := a.liveness()
 	hc, base := a.execHTTPClient(sc.c)
 	conn, resp, err := websocket.Dial(ctx, base+path, &websocket.DialOptions{
 		HTTPClient: hc, HTTPHeader: header, Subprotocols: []string{subprotocol},
@@ -51,8 +44,8 @@ func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol stri
 	stopOnCancel := context.AfterFunc(ctx, func() { _ = conn.CloseNow() })
 	defer stopOnCancel()
 	go func() {
-		if live.Run(ctx, conn) != nil {
-			cancel(errors.New("the server stopped answering"))
+		if errors.Is(live.Run(ctx, conn), execws.ErrPeerGone) {
+			cancel(errServerGone)
 		}
 	}()
 	go func() {
@@ -80,13 +73,16 @@ func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol stri
 			if cause := context.Cause(ctx); cause != nil {
 				return cause
 			}
-			return execws.ErrorOf(err)
+			return endOf(err)
 		}
 		live.Heard()
 		if typ != websocket.MessageBinary {
 			continue
 		}
-		if _, err := out.Write(b); err != nil {
+		done := live.Pending()
+		_, err = out.Write(b)
+		done()
+		if err != nil {
 			return err
 		}
 	}

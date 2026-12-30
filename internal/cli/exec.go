@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/proto"
@@ -150,13 +151,8 @@ func (a *app) execHTTPClient(c *Context) (*http.Client, string) {
 	return &http.Client{Transport: tr}, c.Endpoint
 }
 
-// exec runs start at url. With term, the terminal is raw while it runs and
-// put back however it ends.
-func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds credentials, start *computev1alpha1.MachineExecStart, term Terminal) error {
-	header := http.Header{}
-	if err := creds.set(ctx, header.Set); err != nil {
-		return err
-	}
+// liveness tells whether the server of a WebSocket is there.
+func (a *app) liveness() *execws.Liveness {
 	every, timeout := a.opts.ExecPing, a.opts.ExecPong
 	if every <= 0 {
 		every = defaultExecPing
@@ -164,7 +160,27 @@ func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds crede
 	if timeout <= 0 {
 		timeout = defaultExecPong
 	}
-	live := execws.NewLiveness(every, timeout)
+	return execws.NewLiveness(a.opts.Clock, every, timeout)
+}
+
+// endOf is what a WebSocket ended with, from the read that failed with err:
+// nil for a normal close.
+func endOf(err error) error {
+	err = execws.ErrorOf(err)
+	if ce := new(connect.Error); err == nil || errors.As(err, &ce) {
+		return err
+	}
+	return fmt.Errorf("lost the connection to the server: %w", err)
+}
+
+// exec runs start at url. With term, the terminal is raw while it runs and
+// put back however it ends.
+func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds credentials, start *computev1alpha1.MachineExecStart, term Terminal) error {
+	header := http.Header{}
+	if err := creds.set(ctx, header.Set); err != nil {
+		return err
+	}
+	live := a.liveness()
 	conn, resp, err := websocket.Dial(ctx, url, &websocket.DialOptions{
 		HTTPClient: hc, HTTPHeader: header, Subprotocols: []string{execws.Subprotocol},
 		OnPingReceived: live.OnPing, OnPongReceived: live.OnPong,
@@ -195,7 +211,7 @@ func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds crede
 		return err
 	}
 	go func() {
-		if live.Run(ctx, conn) != nil {
+		if errors.Is(live.Run(ctx, conn), execws.ErrPeerGone) {
 			cancel(errServerGone)
 		}
 	}()
@@ -227,7 +243,7 @@ func (a *app) exec(ctx context.Context, url string, hc *http.Client, creds crede
 				}
 				return errors.New("interrupted; the command's exec ends with hangar")
 			}
-			if err := execws.ErrorOf(err); err != nil {
+			if err := endOf(err); err != nil {
 				return err
 			}
 			if s.exit == nil {

@@ -129,6 +129,11 @@ and the e2e test waits on it rather than on time:
 testutil.Eventually(w.t, "the packets sent taken", func() bool { return w.host.PacketsTaken(networkUID, kind) })
 ```
 
+`testutil.Wire` says the same of a TCP connection. A test that drives a fake
+clock while the other side is on a real socket waits for `ServerTook` or
+`ClientTook` before each advance: otherwise the clock outruns a server short
+of CPU, and what was sent in time counts as late.
+
 Count only what really happened (a packet delivered, not one offered), and
 write down what the signal assumes ("one reader that answers a packet before
 it reads the next"), so the next reader can tell when it stops holding.

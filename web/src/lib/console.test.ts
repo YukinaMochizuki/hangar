@@ -129,7 +129,7 @@ describe("openConsole", () => {
     expect(stopped.ends).toEqual([{ kind: "closed" }]);
   });
 
-  it("keeps the connection alive every 30 seconds, and stops once ended", () => {
+  it("sends an empty message every 30 seconds while open, and stops once ended", () => {
     vi.useFakeTimers();
     const { socket } = attach();
     socket.accept();
@@ -139,6 +139,19 @@ describe("openConsole", () => {
     expect(socket.sent.at(-1)?.byteLength).toBe(0);
     socket.end(1006);
     vi.advanceTimersByTime(60_000);
+    expect(socket.sent.length).toBe(before + 1);
+  });
+
+  it("answers each of the server's empty messages with one, while open", () => {
+    const { socket, output, states } = attach();
+    socket.accept();
+    const before = socket.sent.length;
+    socket.onmessage?.({ data: new ArrayBuffer(0) });
+    expect([output, states]).toEqual([[], []]);
+    expect(socket.sent.length).toBe(before + 1);
+    expect(socket.sent.at(-1)?.byteLength).toBe(0);
+    socket.readyState = 2; // closing
+    socket.onmessage?.({ data: new ArrayBuffer(0) });
     expect(socket.sent.length).toBe(before + 1);
   });
 

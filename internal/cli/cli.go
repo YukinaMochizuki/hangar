@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jonboulle/clockwork"
 	"github.com/spf13/cobra"
 
 	"github.com/YukinaMochizuki/hangar/gen/go/hangar/registry"
@@ -56,8 +57,9 @@ type Options struct {
 	// Terminal returns the terminal IO.In is, if it is one.
 	Terminal func(in io.Reader) (Terminal, bool)
 	// ExecPing and ExecPong time how hangar exec tells the server is gone,
-	// as apiserver.Config's do the other way; zero means 30 s each.
+	// as apiserver.Config's do the other way, on Clock; zero means 30 s each.
 	ExecPing, ExecPong time.Duration
+	Clock              clockwork.Clock
 	// SSH is OpenSSH's ssh, which hangar ssh runs; empty looks it up on
 	// PATH. Self is how ssh runs hangar for ssh-proxy; empty is this
 	// executable.
@@ -84,6 +86,9 @@ func Run(ctx context.Context, args []string, stdio IO, opts Options) int {
 	}
 	if a.opts.Now == nil {
 		a.opts.Now = time.Now
+	}
+	if a.opts.Clock == nil {
+		a.opts.Clock = clockwork.NewRealClock()
 	}
 	if a.opts.Signals == nil {
 		a.opts.Signals = func(c chan<- os.Signal, sigs ...os.Signal) func() {

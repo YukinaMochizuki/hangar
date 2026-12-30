@@ -772,10 +772,11 @@ func TestAVMExecRefusesAGuestWithoutTheKindRecorded(t *testing.T) {
 // answers keeps the exec, and one that stops answering, without closing
 // anything, ends it with Unavailable once the pong window has passed. Its
 // timing keeps clear of the streams' rechecks, every 30 s on the same
-// clock.
+// clock, and the window outlasts a ping, so the next ping does not end the
+// wait for an answer the apiserver has yet to take.
 func TestAVMExecEndsWhenTheGuestFallsSilent(t *testing.T) {
 	t.Parallel()
-	const ping, pong = 7 * time.Second, 5 * time.Second
+	const ping, pong = 5 * time.Second, 7 * time.Second
 	w := newVMExecWorldWith(t, func(c *Config) { c.ExecPing, c.ExecPong = ping, pong })
 	clock := w.s.clock.(*clockwork.FakeClock)
 	c, err := w.dialVM(t, "alice@example.com", "web")
@@ -789,7 +790,10 @@ func TestAVMExecEndsWhenTheGuestFallsSilent(t *testing.T) {
 	send(t, c, stdinReq("still there"))
 	ctx, cancel := context.WithTimeout(t.Context(), testutil.Wait)
 	defer cancel()
-	_, b, err := c.Read(ctx)
+	var b []byte
+	for err == nil && len(b) == 0 { // past the empty message of the period
+		_, b, err = c.Read(ctx)
+	}
 	res := &computev1alpha1.MachineExecResponse{}
 	if err == nil {
 		err = proto.Unmarshal(b, res)

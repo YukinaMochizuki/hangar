@@ -19,6 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
+	"github.com/jonboulle/clockwork"
 	"google.golang.org/protobuf/proto"
 
 	computev1alpha1 "github.com/YukinaMochizuki/hangar/gen/go/hangar/compute/v1alpha1"
@@ -33,14 +34,16 @@ import (
 // exits 7; cat echoes stdin to stdout until it closes; wait ends with the
 // first signal; size prints the terminal's size at the start and on each
 // resize, until a signal; fail closes the exec with FailedPrecondition;
-// hang says and reads nothing; deaf reads nothing but pings. An object
-// named absent is refused before the upgrade.
+// hang says and reads nothing; stay answers an empty message with one and
+// ignores the rest. An object named absent is refused before the upgrade.
 type execServer struct {
 	mu     sync.Mutex
 	start  *computev1alpha1.MachineExecStart
 	user   string
 	path   string
 	inputs []*computev1alpha1.MachineExecRequest
+	// kept gets each empty message stay answered.
+	kept chan struct{}
 }
 
 func (f *execServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -96,16 +99,15 @@ func (f *execServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "hang":
 		<-ctx.Done()
 		return
-	case "deaf":
-		// Reads nothing, as a server held up, but pings.
-		ticker := time.NewTicker(50 * time.Millisecond)
-		defer ticker.Stop()
+	case "stay":
 		for {
-			select {
-			case <-ctx.Done():
+			_, b, err := c.Read(ctx)
+			if err != nil {
 				return
-			case <-ticker.C:
-				go func() { _ = c.Ping(context.WithoutCancel(ctx)) }()
+			}
+			if len(b) == 0 {
+				_ = c.Write(ctx, websocket.MessageBinary, nil)
+				f.kept <- struct{}{}
 			}
 		}
 	}
@@ -231,12 +233,16 @@ func (f *fakeTerminal) state() (raw bool, raws int) {
 type execRun struct {
 	// ping and pong time the CLI's liveness; zero is its default.
 	ping, pong time.Duration
-	server     *execServer
+	// clock is what they are timed on; nil is real time.
+	clock  *clockwork.FakeClock
+	server *execServer
 	// handler, if set, serves instead of server.
 	handler http.Handler
-	sigs    *signals
-	term    *fakeTerminal
-	stdin   io.Reader
+	// wire, if set, is the exec's connection, in place of hangar's own.
+	wire  *testutil.Wire
+	sigs  *signals
+	term  *fakeTerminal
+	stdin io.Reader
 	// out is hangar's stdout, which a test may read while it runs.
 	out lockedBuffer
 }
@@ -277,7 +283,11 @@ func (r *execRun) run(t *testing.T, args ...string) (int, string, string) {
 	if r.handler != nil {
 		h = r.handler
 	}
-	srv := httptest.NewServer(h)
+	srv := httptest.NewUnstartedServer(h)
+	if r.wire != nil {
+		srv.Listener = r.wire.Listener(srv.Listener)
+	}
+	srv.Start()
 	t.Cleanup(srv.Close)
 	config := filepath.Join(t.TempDir(), "config.yaml")
 	env := func(k string) string {
@@ -290,6 +300,12 @@ func (r *execRun) run(t *testing.T, args ...string) (int, string, string) {
 		ExecPing: r.ping, ExecPong: r.pong,
 		Signals:  r.sigs.notify,
 		Terminal: func(io.Reader) (cli.Terminal, bool) { return r.term, r.term != nil },
+	}
+	if r.clock != nil {
+		opts.Clock = r.clock
+	}
+	if r.wire != nil {
+		opts.HTTPClient = &http.Client{Transport: &http.Transport{DialContext: r.wire.Dial}}
 	}
 	var out, errb bytes.Buffer
 	if code := cli.Run(context.Background(), []string{"config", "set-context", "dev", "--endpoint", srv.URL, "--auth", "dev", "--user", "alice@example.com", "--project", "web", "--use"},
@@ -471,38 +487,57 @@ func TestExecFailures(t *testing.T) {
 	}
 }
 
-// TestExecGivesUpOnASilentServer: a server that says nothing, and answers
-// no ping, with nothing pending, ends hangar with 125.
+// TestExecGivesUpOnASilentServer: a server that says nothing, with nothing
+// pending, ends hangar with 125.
 func TestExecGivesUpOnASilentServer(t *testing.T) {
 	r := newExecRun(t)
-	r.ping, r.pong = 100*time.Millisecond, 300*time.Millisecond
-	began := time.Now()
-	code, _, errOut := r.run(t, "exec", "ct", "api", "--", "hang")
-	if code != cli.ExitExecFailed || !strings.Contains(errOut, "stopped answering") {
-		t.Errorf("exit %d, stderr %q", code, errOut)
-	}
-	if took := time.Since(began); took > 5*time.Second {
-		t.Errorf("gave up after %s", took)
-	}
-}
-
-// TestAServerThatPingsIsThere: a server whose reader is held up still
-// pings, so hangar stays; a second Ctrl-C within 2 s then ends it with 125,
-// the first having gone to the command.
-func TestAServerThatPingsIsThere(t *testing.T) {
-	r := newExecRun(t)
-	r.ping, r.pong = 100*time.Millisecond, 300*time.Millisecond
+	r.clock = clockwork.NewFakeClock()
 	done := make(chan int, 1)
 	var errOut string
 	go func() {
 		var code int
-		code, _, errOut = r.run(t, "exec", "ct", "api", "--", "deaf")
+		code, _, errOut = r.run(t, "exec", "ct", "api", "--", "hang")
 		done <- code
 	}()
-	select {
-	case code := <-done:
-		t.Fatalf("hangar ended with %d while the server pinged: %s", code, errOut)
-	case <-time.After(1500 * time.Millisecond):
+	testutil.Eventually(t, "hangar giving up", func() bool {
+		r.clock.Advance(30 * time.Second)
+		return len(done) > 0
+	})
+	if code := <-done; code != cli.ExitExecFailed || !strings.Contains(errOut, "stopped answering") {
+		t.Errorf("exit %d, stderr %q", code, errOut)
+	}
+}
+
+// TestAServerThatSendsEmptyMessagesIsThere: hangar stays while the server
+// sends nothing but an empty message a period, which hangar does too; a
+// second Ctrl-C within 2 s then ends it with 125, the first having gone to
+// the command.
+func TestAServerThatSendsEmptyMessagesIsThere(t *testing.T) {
+	const period, silentPeriods = time.Second, 20
+	r := newExecRun(t)
+	r.clock = clockwork.NewFakeClock()
+	r.ping, r.pong = period, (silentPeriods-1)*period
+	r.server.kept = make(chan struct{}, 1)
+	r.wire = &testutil.Wire{}
+	done := make(chan int, 1)
+	var errOut string
+	go func() {
+		var code int
+		code, _, errOut = r.run(t, "exec", "ct", "api", "--", "stay")
+		done <- code
+	}()
+	// Past here the exec's periods are counted.
+	r.sigs.subscribed(t, syscall.SIGHUP)
+	for range 3 * silentPeriods {
+		r.clock.Advance(period)
+		select {
+		case <-r.server.kept:
+		case code := <-done:
+			t.Fatalf("hangar ended with %d while the server was there: %s", code, errOut)
+		case <-time.After(testutil.Wait):
+			t.Fatal("hangar sent no empty message for a period")
+		}
+		testutil.Eventually(t, "the server's message taken", r.wire.ClientTook)
 	}
 	r.sigs.raise(t, os.Interrupt)
 	select {

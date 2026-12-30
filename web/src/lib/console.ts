@@ -13,8 +13,8 @@ import { capabilityURL, endOf, type ExecEnd } from "@/lib/exec";
 /** The subprotocol the apiserver requires of a serial console. */
 export const consoleSubprotocol = "hangar.console.v1alpha1";
 
-// As an exec's: the server pings every 30 s, and an empty message as often
-// keeps an idle-dropping proxy from closing it.
+// As an exec's (web/src/lib/exec.ts): an empty message on a timer, and one in
+// answer to each of the server's.
 const keepaliveMs = 30_000;
 
 // WebSocket.OPEN, which a test's stand-in socket need not define.
@@ -90,6 +90,9 @@ export function openConsole(
     if (!opened) queued.push(m);
     else if (ws.readyState === open) send(m);
   };
+  const keepAlive = () => {
+    if (ws.readyState === open) ws.send(new Uint8Array(0));
+  };
   const end = (e: ExecEnd) => {
     if (ended) return;
     ended = true;
@@ -102,13 +105,15 @@ export function openConsole(
     send({ case: "start", value: { readOnly: !!t.readOnly, force: !!t.force } });
     for (const m of queued) send(m);
     queued = [];
-    keepalive = setInterval(() => {
-      if (ws.readyState === open) ws.send(new Uint8Array(0));
-    }, keepaliveMs);
+    keepalive = setInterval(keepAlive, keepaliveMs);
     events.onOpen?.();
   };
   ws.onmessage = (e: MessageEvent) => {
-    if (!(e.data instanceof ArrayBuffer) || e.data.byteLength === 0) return;
+    if (!(e.data instanceof ArrayBuffer)) return;
+    if (e.data.byteLength === 0) {
+      keepAlive();
+      return;
+    }
     const r = fromBinary(MachineConsoleResponseSchema, new Uint8Array(e.data));
     switch (r.message.case) {
       case "output":

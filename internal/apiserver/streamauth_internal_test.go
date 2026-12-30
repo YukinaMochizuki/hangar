@@ -157,6 +157,9 @@ func newStreamWorld(t *testing.T) *streamWorld {
 	w := &streamWorld{creds: creds, execWorld: newExecWorld(t, func(c *Config) {
 		creds.Credentials = c.Store.(store.Credentials)
 		c.Credentials = creds
+		// The clients here send no empty messages. A period past what the
+		// tests advance the clock by keeps them from being taken for gone.
+		c.ExecPing = 2 * session.SessionIdle
 	})}
 	s := w.s
 	w.clock = s.clock.(*clockwork.FakeClock)

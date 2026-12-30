@@ -124,16 +124,26 @@ called the apiserver, over the node socket that `SO_PEERCRED` authenticates
     stream's window on the tunnel, never memory in the apiserver. A
     message is at most 256 KiB from a client and 64 KiB of output from a
     node.
-  - Data backed up never drops a live client (`internal/execws`). Each
-    end pings the other every 30 s, and hears it in anything it sends: a
-    pong, its own ping, a message. A reader held up by data backed up
-    takes no pong, so silence counts only once nothing has been pending,
-    either way, for a minute: no write to the client and no send to the
-    node held up. While something is, a dead peer is TCP's to tell: the
-    apiserver's connections have keepalive (30 s idle, then a probe every
-    10 s, three missed) and a user timeout of 60 s for unacknowledged
-    writes, and an empty message written each tick fails on a connection
-    that broke. `hangar exec` tells a server gone in the same way.
+  - Data backed up does not count as silence (`internal/execws`). Each
+    end writes the other an empty message every 30 s, and hears it in
+    anything it sends. A reader held up by data backed up takes nothing
+    in, so silence counts only while nothing is pending either way: no
+    write to the client and no send to the node held up. Two periods of
+    silence in a row end the exec. Periods are counted, not time, so a
+    process that was itself held up does not take that for the other
+    end's silence. While something is pending, a dead peer is TCP's to
+    tell: the apiserver's connections have keepalive (30 s idle, then a
+    probe every 10 s, three missed) and a user timeout of 60 s for
+    unacknowledged writes, and the empty message fails on a connection
+    that broke. Linux applies the user timeout to a peer that answers but
+    does not read too, so a live client is dropped once its data has been
+    backed up for 60 s. `hangar exec` tells a server gone in the same way.
+  - Neither end sends WebSocket pings. coder/websocket allows a ping or a
+    pong 5 s, its wait behind a write included, and fails the call after
+    that, so data backed up for 5 s would end the exec. A ping from
+    another client is answered only while nothing is pending, so most go
+    unanswered while output flows: a client that takes a missing pong for a
+    dead server has to turn that off.
   - Refused before the WebSocket opens, in this order: whoever is not
     authorized (`compute.machines.exec`, told nothing of the container,
     as a read is not; a kind without exec, such as a VM for now, is
@@ -159,7 +169,7 @@ called the apiserver, over the node socket that `SO_PEERCRED` authenticates
   which the node dials in the VM's directory
   (`docs/decisions/serial-console.md`). It needs
   `compute.machines.exec`, is held to the caps and rechecked as an exec
-  is, and pings the same way. Refused before the WebSocket opens as an
+  is, and told gone the same way. Refused before the WebSocket opens as an
   exec is, and as `FailedPrecondition` for an object with no firmware
   machine, a container's; after it opens, a VM whose console takes no
   client yet, started before it was interactive, ends it the same way.

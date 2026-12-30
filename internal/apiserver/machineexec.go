@@ -24,8 +24,8 @@ import (
 
 // Defaults of an exec's timing.
 const (
-	// DefaultExecPing is how often an exec's WebSocket is pinged: Cloudflare
-	// closes one idle for 100 s.
+	// DefaultExecPing is how often an exec's WebSocket is written an empty
+	// message: Cloudflare closes one idle for 100 s.
 	DefaultExecPing = 30 * time.Second
 	// DefaultExecPong is how much longer than DefaultExecPing a client may
 	// stay silent, with nothing pending, before it is taken to be gone.
@@ -81,7 +81,7 @@ func (s *Server) serveExec(chain auth.Chain, w http.ResponseWriter, r *http.Requ
 		return
 	}
 	timing := s.execTiming()
-	live := execws.NewLiveness(timing.ping, timing.pong)
+	live := execws.NewLiveness(s.clock, timing.ping, timing.pong)
 	// The Origin check stays on: see docs/decisions/streaming-transport.md.
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		Subprotocols:   []string{execws.Subprotocol},
