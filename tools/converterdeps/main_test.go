@@ -40,7 +40,7 @@ func TestTheRepositorysPinsParse(t *testing.T) {
 	}) {
 		t.Errorf("no community/qemu-img-10.0.0-r1 in %v", p.packages)
 	}
-	if k := p.packages[len(p.packages)-1]; k.name != "zstd-libs" || k.version != "1.5.7-r0" || k.file() != "zstd-libs-1.5.7-r0.apk" {
+	if k := p.packages[len(p.packages)-1]; k.name != "zstd-libs" || k.version != "1.6.0-r1" || k.file() != "zstd-libs-1.6.0-r1.apk" {
 		t.Errorf("the last pin %+v, file %s", k, k.file())
 	}
 }
