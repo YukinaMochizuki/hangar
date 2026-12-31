@@ -30,6 +30,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/node/ipv6pkt"
 	"github.com/YukinaMochizuki/hangar/internal/node/ra"
 	"github.com/YukinaMochizuki/hangar/internal/secgroup"
+	"github.com/YukinaMochizuki/hangar/internal/testutil"
 )
 
 // counters6 counts, in a namespace, marked IPv6 pings by source, router
@@ -490,22 +491,31 @@ func TestIPv6(t *testing.T) {
 	t.Run("the internet's neighbour discovery and listener messages are the groups' to let in", func(t *testing.T) {
 		addCounters6(t, a1.ns)
 		defer run(t, "ip", "netns", "exec", a1.ns, "nft", "delete", "table", "ip6", "tb6")
-		probe := func() int {
+		types := []byte{130, 131, 132, 133, 134, 135, 136, 143}
+		send := func() {
 			t.Helper()
-			count6(t, a1.ns, "internet-link")
-			for _, typ := range []byte{130, 131, 132, 133, 134, 135, 136, 143} {
+			for _, typ := range types {
 				sendICMPv6From(t, upstreamNS, a1.nic.IPv6, typ, 255)
 			}
-			time.Sleep(300 * time.Millisecond)
-			return count6(t, a1.ns, "internet-link")
 		}
-		firewall(netA, policy6(nics[0]), policy6(nics[1]))
-		if n := probe(); n > 0 {
-			t.Errorf("%d of the upstream's ICMPv6 neighbour discovery and listener messages reached a1, whose groups let in no IPv6", n)
-		}
+		// Let in first: an upstream that does not know a1's address holds
+		// the messages until the host's proxy NDP answers, after a random
+		// delay of up to the uplink's proxy_delay. Once all have come it
+		// knows it, so those sent next are not late, but kept out.
 		firewall(netA, policy6(nics[0], "::/0"), policy6(nics[1]))
-		if n := probe(); n == 0 {
-			t.Error("none reached a1 even once its groups let ICMPv6 in: the test sees nothing")
+		count6(t, a1.ns, "internet-link")
+		send()
+		got := 0
+		testutil.Eventually(t, "the upstream's messages at a1, whose groups let ICMPv6 in", func() (bool, string) {
+			got += count6(t, a1.ns, "internet-link")
+			return got >= len(types), fmt.Sprintf("%d of %d", got, len(types))
+		})
+		firewall(netA, policy6(nics[0]), policy6(nics[1]))
+		defer firewall(netA, policy6(nics[0], "::/0"), policy6(nics[1]))
+		send()
+		time.Sleep(300 * time.Millisecond)
+		if n := count6(t, a1.ns, "internet-link"); n > 0 {
+			t.Errorf("%d of the upstream's ICMPv6 neighbour discovery and listener messages reached a1, whose groups let in no IPv6", n)
 		}
 	})
 	t.Run("no mail out", func(t *testing.T) {
