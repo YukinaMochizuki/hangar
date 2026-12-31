@@ -289,6 +289,9 @@ func (s *Server) deleteDependents(ctx context.Context, ownerUID string) {
 // it are not waited for: they go after it, so whoever it grants keeps seeing
 // the deletion through to the end. A service token's own bindings are: its
 // name is free again only once nothing grants anything under it.
+//
+// The object at key may no longer be obj; one that took its name since is
+// left to its own cascade.
 func (s *Server) cascade(ctx context.Context, b *backend, key resource.Key, obj proto.Message) {
 	if b.hooks.cascadeLock != nil {
 		defer b.hooks.cascadeLock(s, key)()
@@ -313,14 +316,14 @@ func (s *Server) cascade(ctx context.Context, b *backend, key resource.Key, obj 
 		return
 	}
 	if b.hooks.beforeGone != nil {
-		if err := b.hooks.beforeGone(ctx, s, key); err != nil {
+		if err := b.hooks.beforeGone(ctx, s, key, uid); err != nil {
 			if ctx.Err() == nil {
 				s.log.Error("an object being deleted cannot go yet", "kind", b.r.Kind, "project", key.Project, "name", key.Name, "error", err)
 			}
 			return
 		}
 	}
-	if err := s.RemoveFinalizer(ctx, b.r, key, dependentsFinalizer); err != nil && ctx.Err() == nil {
+	if err := s.removeFinalizerOf(ctx, b, key, uid, dependentsFinalizer); err != nil && ctx.Err() == nil {
 		s.log.Error("finishing a cascading delete failed", "kind", b.r.Kind, "name", key.Name, "error", err)
 	}
 }
@@ -471,9 +474,26 @@ func (s *Server) collectOwned(ctx context.Context, b *backend, key resource.Key,
 }
 
 // RemoveFinalizer removes a finalizer from an object as the system, and
-// deletes the object if it was being deleted and that was the last one.
+// deletes the object if it was being deleted and that was the last one. It
+// acts on whatever object is at key: the one a caller read is still there
+// only if it had the finalizer then and nothing else removes it.
 func (s *Server) RemoveFinalizer(ctx context.Context, r registry.Resource, key resource.Key, finalizer string) error {
-	b := s.backend(r)
+	return s.removeFinalizer(ctx, s.backend(r), key, finalizer, func(*metav1.ObjectMeta) bool { return true })
+}
+
+// removeFinalizerOf is RemoveFinalizer for the object of the uid alone: if
+// it is gone, or another has its name, there is nothing to do.
+func (s *Server) removeFinalizerOf(ctx context.Context, b *backend, key resource.Key, uid, finalizer string) error {
+	err := s.removeFinalizer(ctx, b, key, finalizer, func(m *metav1.ObjectMeta) bool { return m.GetUid() == uid })
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil
+	}
+	return err
+}
+
+// removeFinalizer is RemoveFinalizer if the object, as read for the write,
+// is one that applies says to act on.
+func (s *Server) removeFinalizer(ctx context.Context, b *backend, key resource.Key, finalizer string, applies func(*metav1.ObjectMeta) bool) error {
 	sk := b.storeKey(key)
 	for range maxRetries {
 		cur, err := s.store.Get(ctx, sk)
@@ -485,7 +505,7 @@ func (s *Server) RemoveFinalizer(ctx context.Context, r registry.Resource, key r
 			return err
 		}
 		meta := object.Meta(obj)
-		if !slices.Contains(meta.GetFinalizers(), finalizer) {
+		if !applies(meta) || !slices.Contains(meta.GetFinalizers(), finalizer) {
 			return nil
 		}
 		meta.Finalizers = slices.DeleteFunc(meta.Finalizers, func(f string) bool { return f == finalizer })

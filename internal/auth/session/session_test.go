@@ -504,10 +504,17 @@ func TestServiceTokens(t *testing.T) {
 	if _, err := authn(bearer, second.Secret); !errors.Is(err, session.ErrInvalid) {
 		t.Errorf("an expired service token: %v", err)
 	}
-	// Revoking the principal ends it, as deleting the token does.
+	// Revoking the token of its uid ends it, as deleting the token does;
+	// revoking another of the name does not.
 	third, _ := m.IssueService(ctx, agent, "uid-1", time.Hour)
-	if _, err := m.RevokePrincipal(ctx, agent); err != nil {
-		t.Fatal(err)
+	if n, err := m.RevokeService(ctx, agent, "uid-0"); err != nil || n != 0 {
+		t.Fatalf("revoking another token's: %d, %v", n, err)
+	}
+	if _, err := authn(bearer, third.Secret); err != nil {
+		t.Errorf("a service token, once another of its name is revoked: %v", err)
+	}
+	if n, err := m.RevokeService(ctx, agent, "uid-1"); err != nil || n != 1 {
+		t.Fatalf("revoking the token's: %d, %v", n, err)
 	}
 	if _, err := authn(bearer, third.Secret); !errors.Is(err, session.ErrInvalid) {
 		t.Errorf("a revoked service token: %v", err)

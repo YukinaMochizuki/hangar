@@ -88,9 +88,10 @@ type Credentials interface {
 	// returns how many there were.
 	RevokeCredentialFamily(ctx context.Context, family string, until time.Time) (int, error)
 	// RevokeCredentialsOf revokes every family the principal holds a
-	// credential in, as RevokeCredentialFamily does, and returns how many
+	// credential in whose name starts with familyPrefix, empty for all of
+	// them, as RevokeCredentialFamily does, and returns how many
 	// credentials it deleted.
-	RevokeCredentialsOf(ctx context.Context, principal string, until time.Time) (int, error)
+	RevokeCredentialsOf(ctx context.Context, principal, familyPrefix string, until time.Time) (int, error)
 	// ReplaceCredentials revokes every family the principal holds a
 	// credential in, as RevokeCredentialsOf does, and stores c, all in one
 	// transaction: of any number of concurrent calls for one principal,

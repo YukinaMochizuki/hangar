@@ -340,11 +340,11 @@ type failingRevoke struct {
 	fails atomic.Int32
 }
 
-func (f *failingRevoke) RevokeCredentialsOf(ctx context.Context, principal string, until time.Time) (int, error) {
+func (f *failingRevoke) RevokeCredentialsOf(ctx context.Context, principal, familyPrefix string, until time.Time) (int, error) {
 	if f.fails.Add(-1) >= 0 {
 		return 0, errors.New("injected: the revoke failed")
 	}
-	return f.Credentials.RevokeCredentialsOf(ctx, principal, until)
+	return f.Credentials.RevokeCredentialsOf(ctx, principal, familyPrefix, until)
 }
 
 // TestAFailedRevokeLeavesNoSecret: when revoking a deleted token's secret

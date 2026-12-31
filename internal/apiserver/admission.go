@@ -117,13 +117,15 @@ type kindHooks struct {
 	// afterDelete runs once a delete is stored, whether it marked the
 	// object or removed it, and again on every later delete of an object
 	// being deleted, so it must be idempotent: it ends what the object
-	// stands for outside the store, as a ServiceToken's secret.
-	afterDelete func(ctx context.Context, s *Server, key resource.Key) error
+	// stands for outside the store, as a ServiceToken's secret. The object
+	// may be gone by then, and its name another's: it touches only what is
+	// the object's of the uid.
+	afterDelete func(ctx context.Context, s *Server, key resource.Key, uid string) error
 	// beforeGone runs when a cascading object has nothing left and is about
 	// to go; its failure keeps the object, being deleted, and the garbage
 	// collector tries again. It ends for good what afterDelete may have
-	// failed to.
-	beforeGone func(ctx context.Context, s *Server, key resource.Key) error
+	// failed to, and like it touches only what is the object's of the uid.
+	beforeGone func(ctx context.Context, s *Server, key resource.Key, uid string) error
 	// onCreate, if set, records on a new object what the apiserver keeps
 	// about who creates it; it runs once the caller's metadata is checked,
 	// before admission.

@@ -121,15 +121,16 @@ func lockTokenCascade(s *Server, key resource.Key) (unlock func()) {
 	return s.tokenBindings.lock(tokenPrincipal(key).ID)
 }
 
-// revokeServiceToken revokes a deleted token's secret, at once. It runs
-// after the delete is stored, so an issue racing it either sees the token
-// being deleted, and revokes what it issued itself (issueTokenSecret), or
-// issued before, and is revoked here.
-func revokeServiceToken(ctx context.Context, s *Server, key resource.Key) error {
+// revokeServiceToken revokes the secret of the deleted token of the uid, at
+// once, and never that of a later token of the same name. It runs after the
+// delete is stored, so an issue racing it either sees the token being
+// deleted, and revokes what it issued itself (issueTokenSecret), or issued
+// before, and is revoked here.
+func revokeServiceToken(ctx context.Context, s *Server, key resource.Key, uid string) error {
 	if s.sessions == nil {
 		return nil
 	}
-	n, err := s.sessions.RevokePrincipal(ctx, tokenPrincipal(key))
+	n, err := s.sessions.RevokeService(ctx, tokenPrincipal(key), uid)
 	if err != nil {
 		return fmt.Errorf("revoking the secret of service token %s/%s: %w", key.Project, key.Name, err)
 	}
@@ -316,7 +317,7 @@ func (s *Server) issueTokenSecret(ctx context.Context, key resource.Key, uid str
 		err = failedPrecondition("service token %q in project %q is being deleted", key.Name, key.Project)
 	}
 	if err != nil {
-		if _, rerr := s.sessions.RevokePrincipal(ctx, p); rerr != nil {
+		if _, rerr := s.sessions.RevokeService(ctx, p, uid); rerr != nil {
 			s.log.Error("revoking a service token's secret issued as it was deleted", "project", key.Project, "name", key.Name, "error", rerr)
 		}
 		return session.ServiceToken{}, nil, err

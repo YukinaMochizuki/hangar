@@ -161,7 +161,23 @@ func testCredentialRevoke(t *testing.T, s store.Credentials) {
 	if _, err := s.GetCredential(ctx, "a3"); err != nil {
 		t.Errorf("another family went too: %v", err)
 	}
-	if n, err := s.RevokeCredentialsOf(ctx, "user:a", at); err != nil || n != 1 {
+	for _, c := range []store.Credential{credential("a4", "uid-1.x", "user:a"), credential("b2", "uid-1.y", "user:b")} {
+		if err := s.CreateCredentials(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, err := s.RevokeCredentialsOf(ctx, "user:a", "uid-1.", at); err != nil || n != 1 {
+		t.Fatalf("delete principal's of a family prefix: %d, %v", n, err)
+	}
+	if _, err := s.GetCredential(ctx, "a4"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("the principal's credential of the prefix: %v, want ErrNotFound", err)
+	}
+	for h, what := range map[string]string{"a3": "the principal's of another prefix", "b2": "another principal's of the prefix"} {
+		if _, err := s.GetCredential(ctx, h); err != nil {
+			t.Errorf("%s went too: %v", what, err)
+		}
+	}
+	if n, err := s.RevokeCredentialsOf(ctx, "user:a", "", at); err != nil || n != 1 {
 		t.Fatalf("delete principal's: %d, %v", n, err)
 	}
 	if _, err := s.GetCredential(ctx, "b1"); err != nil {
@@ -344,7 +360,7 @@ func testRevokedFamilyTakesNothing(t *testing.T, s store.Credentials) {
 	if err := s.CreateCredentials(ctx, credential("a2", "fa", "user:a")); !errors.Is(err, store.ErrRevoked) {
 		t.Errorf("issuing into a revoked family: %v, want ErrRevoked", err)
 	}
-	if _, err := s.RevokeCredentialsOf(ctx, "user:b", at); err != nil {
+	if _, err := s.RevokeCredentialsOf(ctx, "user:b", "", at); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.CreateCredentials(ctx, credential("b2", "fb", "user:b")); !errors.Is(err, store.ErrRevoked) {
