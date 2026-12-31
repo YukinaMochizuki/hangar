@@ -3,6 +3,7 @@ package cli_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
@@ -129,6 +131,19 @@ func TestAServerGoneIsToldSo(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestAGuestsBreakIsNoConflict: a tunnel the guest broke fails as any other
+// failure, not as a write conflict, whose code the server's shares.
+func TestAGuestsBreakIsNoConflict(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		code, errOut := runPiped(t, []string{"ssh-proxy", "vm", "web"}, "", io.Discard, func(c *websocket.Conn) {
+			_ = c.Close(execws.CloseStatus(connect.NewError(connect.CodeAborted, errors.New("port 22's connection broke"))))
+		})
+		if code != cli.ExitError || !strings.Contains(errOut, "port 22's connection broke") {
+			t.Errorf("exit %d, stderr %q", code, errOut)
+		}
+	})
 }
 
 // runPiped runs hangar in a synctest bubble against serve, the server's side

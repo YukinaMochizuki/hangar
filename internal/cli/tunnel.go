@@ -3,9 +3,11 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
+	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 
 	"github.com/YukinaMochizuki/hangar/internal/execws"
@@ -13,8 +15,8 @@ import (
 
 // tunnel relays in and out over the WebSocket at path, a machine
 // capability's that carries one connection's bytes (an SSH tunnel, a port
-// forward), until either ends: in's end closes the WebSocket, and the
-// server's close ends the call.
+// forward), until either ends: in's end closes the WebSocket, its failing
+// drops the WebSocket, and the server's close ends the call.
 func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol string, maxMessage int64, in io.Reader, out io.Writer) error {
 	header := http.Header{}
 	if err := sc.creds.set(ctx, header.Set); err != nil {
@@ -60,9 +62,13 @@ func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol stri
 					return
 				}
 			}
-			if err != nil {
-				// The local side is done with the connection.
+			if errors.Is(err, io.EOF) {
 				_ = conn.Close(websocket.StatusNormalClosure, "")
+				return
+			}
+			if err != nil {
+				// Not a close, which would tell the guest that in ended.
+				cancel(fmt.Errorf("the local connection broke: %w", err))
 				return
 			}
 		}
@@ -73,7 +79,13 @@ func (a *app) tunnel(ctx context.Context, sc *sshContext, path, subprotocol stri
 			if cause := context.Cause(ctx); cause != nil {
 				return cause
 			}
-			return endOf(err)
+			err = endOf(err)
+			if connect.CodeOf(err) == connect.CodeAborted {
+				// The guest broke the connection: not the conflict exitCode has
+				// Aborted for.
+				return &exitError{code: ExitError, err: err}
+			}
+			return err
 		}
 		live.Heard()
 		if typ != websocket.MessageBinary {

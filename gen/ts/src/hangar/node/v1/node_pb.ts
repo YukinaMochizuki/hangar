@@ -1952,7 +1952,8 @@ export const NodeService: GenService<{
    * interface, from its network's gateway inside the network's namespace,
    * and relays bytes both ways for as long as the call lasts. The first
    * request names the machine, which must be on this node; the node picks
-   * the address. See docs/decisions/vm-ssh.md.
+   * the address. A guest that breaks the connection ends the call with
+   * ABORTED. See docs/decisions/vm-ssh.md.
    *
    * @generated from rpc hangar.node.v1.NodeService.SSH
    */
@@ -1966,8 +1967,10 @@ export const NodeService: GenService<{
    * interface, from its network's gateway inside the network's namespace,
    * and relays bytes both ways for as long as the call lasts, as SSH does
    * for port 22. The first request names the machine, which must be on this
-   * node, and the port; the node picks the address. See
-   * docs/decisions/port-forward.md.
+   * node, and the port; the node picks the address. A guest that breaks
+   * the connection ends the call with ABORTED. The end of the requests
+   * closes the guest's connection; the call ending before it resets the
+   * guest's connection. See docs/decisions/port-forward.md.
    *
    * @generated from rpc hangar.node.v1.NodeService.PortForward
    */

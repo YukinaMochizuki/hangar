@@ -39,6 +39,30 @@ shared address to the internet.
   is open: it closes as `Unavailable`, naming the port. The audit lines
   `portforward opened` and `portforward closed` say who, which object,
   machine and port, how long and how many bytes, never the bytes.
+- **A connection that broke does not read as one that ended**, either way:
+  a transfer with no length of its own would look complete.
+  - A guest that resets its connection, or stops answering, closes the
+    WebSocket as `Aborted` (4010); one that closes it, normally (1000).
+  - A client closes in good order with 1000 or with no status, as a
+    browser's `close()` does. The apiserver then ends its requests to the
+    node and waits up to 30 s for the guest to have what the client sent:
+    the node shuts down its side of the guest's connection, and closes it
+    once the guest's kernel has acknowledged all of it.
+    Any other status, 1001 included, a WebSocket dropped without a close,
+    or that wait running out resets the guest's connection.
+  - The node tells the two apart by whether the requests ended before the
+    call did, so an apiserver that dies or a tunnel that drops is a break
+    too. Not a message saying that the client broke: neither could send one.
+  - `hangar port-forward` does the same at its end: a local connection that
+    is reset drops the WebSocket, and a forward that fails, or is
+    interrupted, resets the local connection. It gives a good close 5 s to
+    be answered: with a guest so slow that what was sent before takes longer
+    to pass on, it reports the forward as lost, and the guest's connection
+    may be reset.
+  - An SSH tunnel tells its client of the guest's break the same way, but
+    closes the guest's connection plainly however its client ends: SSH's
+    own framing shows a cut, and every exec on a VM ends by resetting the
+    node's call.
 - **Security groups do not apply, and the opening is the node's socket
   mark.** A port forward reaches whatever listens on the port, as AWS
   SSM's port forwarding does; RBAC is the gate. The node marks a port
@@ -73,3 +97,9 @@ shared address to the internet.
   clients and `nc -N` do, gets nothing back; one that keeps its side open
   until it has read the reply, as interactive protocols, HTTP/1.1 and
   WebSockets do, is unaffected.
+  The guest ending its side ends the whole connection too, in good order
+  both ways. A guest that shuts its write side and reads on, as
+  `nc -l -N 8080 > file </dev/null` does, reads an upload still under way
+  as one that ended, though it was cut. The node does not reset it: it
+  cannot tell that guest from one that shut its side after the last byte
+  it wanted and waits for the client's end.

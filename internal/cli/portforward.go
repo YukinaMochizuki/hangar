@@ -2,11 +2,11 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -95,8 +95,12 @@ func portOf(s string) (uint16, error) {
 }
 
 // listenForward listens on addr and relays each connection over its own
-// port forward until ctx ends.
+// port forward until ctx ends, and returns once every connection has ended.
 func (a *app) listenForward(ctx context.Context, sc *sshContext, path, addr string) error {
+	ctx, cancel := context.WithCancel(ctx)
+	var conns sync.WaitGroup
+	defer conns.Wait()
+	defer cancel()
 	var lc net.ListenConfig
 	l, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -113,12 +117,27 @@ func (a *app) listenForward(ctx context.Context, sc *sshContext, path, addr stri
 			}
 			return err
 		}
-		go func() {
-			defer func() { _ = conn.Close() }()
-			err := a.tunnel(ctx, sc, path, portforwardws.Subprotocol, portforwardws.MaxMessage, conn, conn)
-			if err != nil && !errors.Is(err, context.Canceled) {
-				_, _ = fmt.Fprintf(a.io.Err, "connection from %s: %v\n", conn.RemoteAddr(), err)
-			}
-		}()
+		conns.Go(func() { a.forward(ctx, sc, path, conn.(*net.TCPConn)) })
+	}
+}
+
+// forward relays conn over a port forward of its own, and resets it if the
+// forward fails or ctx ends, so that its other end does not take that for
+// an end in good order.
+func (a *app) forward(ctx context.Context, sc *sshContext, path string, conn *net.TCPConn) {
+	defer func() { _ = conn.Close() }()
+	reset := func() {
+		_ = conn.SetLinger(0)
+		_ = conn.Close()
+	}
+	// At once: a write to a local end that reads nothing would outlast ctx.
+	defer context.AfterFunc(ctx, reset)()
+	err := a.tunnel(ctx, sc, path, portforwardws.Subprotocol, portforwardws.MaxMessage, conn, conn)
+	if err == nil {
+		return
+	}
+	reset()
+	if ctx.Err() == nil {
+		_, _ = fmt.Fprintf(a.io.Err, "connection from %s: %v\n", conn.RemoteAddr(), err)
 	}
 }

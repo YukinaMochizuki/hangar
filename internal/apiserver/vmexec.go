@@ -369,7 +369,8 @@ func (s *Server) vmNodeFailed(ctx context.Context, x *machineTarget, conn *nodeS
 	}
 	if nodeErr := conn.failure(); nodeErr != nil && !errors.Is(nodeErr, io.EOF) {
 		err = x.call.failed(nodeErr)
-		if connect.CodeOf(err) != connect.CodeUnavailable || x.call.tunnel.Closed() {
+		// Aborted is a guest that closed without reading what it was sent.
+		if code := connect.CodeOf(err); (code != connect.CodeUnavailable && code != connect.CodeAborted) || x.call.tunnel.Closed() {
 			return err
 		}
 	}
@@ -387,7 +388,10 @@ func vmSessionFailed(ctx context.Context, x *machineTarget, conn *nodeSSHConn, e
 		return err // the client's, as an output not written
 	}
 	if nodeErr := conn.failure(); nodeErr != nil && !errors.Is(nodeErr, io.EOF) {
-		return x.call.failed(nodeErr)
+		if connect.CodeOf(nodeErr) != connect.CodeAborted {
+			return x.call.failed(nodeErr)
+		}
+		err = nodeErr // the guest broke the connection
 	}
 	return connect.NewError(connect.CodeUnavailable, fmt.Errorf("the VM's SSH session ended: %w", err))
 }

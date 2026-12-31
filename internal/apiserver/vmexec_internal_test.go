@@ -257,6 +257,8 @@ type guestNode struct {
 	down     atomic.Bool
 	opened   atomic.Int64
 	machines chan string
+	// broke, once closed, breaks the guest's connections.
+	broke chan struct{}
 }
 
 func (n *guestNode) SSH(ctx context.Context, stream *connect.BidiStream[nodev1.SSHRequest, nodev1.SSHResponse]) error {
@@ -272,6 +274,13 @@ func (n *guestNode) SSH(ctx context.Context, stream *connect.BidiStream[nodev1.S
 	ours, theirs := net.Pipe()
 	go n.guest.serve(theirs)
 	defer func() { _ = ours.Close() }()
+	go func() {
+		select {
+		case <-n.broke:
+			_ = ours.Close()
+		case <-ctx.Done():
+		}
+	}()
 	go func() {
 		for {
 			req, err := stream.Receive()
@@ -293,7 +302,12 @@ func (n *guestNode) SSH(ctx context.Context, stream *connect.BidiStream[nodev1.S
 			}
 		}
 		if err != nil {
-			return nil
+			select {
+			case <-n.broke:
+				return connect.NewError(connect.CodeAborted, errors.New("port 22's connection broke: connection reset by peer"))
+			default:
+				return nil
+			}
 		}
 	}
 }
@@ -383,7 +397,7 @@ func newVMExecWorldWith(t *testing.T, configure func(*Config)) *vmExecWorld {
 		guest:     newTestGuest(t, caPub, uid),
 		system:    system,
 	}
-	w.node = &guestNode{guest: w.guest, machines: make(chan string, 100)}
+	w.node = &guestNode{broke: make(chan struct{}), guest: w.guest, machines: make(chan string, 100)}
 	w.connectNodeServing(t, w.node)
 	return w
 }
@@ -809,6 +823,26 @@ func TestAVMExecEndsWhenTheGuestFallsSilent(t *testing.T) {
 	r := readAll(t, c)
 	wantCodeOf(t, r.err, connect.CodeUnavailable, "a guest gone silent")
 	if r.err != nil && !strings.Contains(r.err.Error(), "the VM stopped answering") {
+		t.Errorf("the reason: %v", r.err)
+	}
+}
+
+// TestAVMExecWhoseGuestBreaksIsUnavailable: a guest that breaks the
+// connection after the login ends the exec with Unavailable, as one that
+// closes it does, and says that it broke.
+func TestAVMExecWhoseGuestBreaksIsUnavailable(t *testing.T) {
+	t.Parallel()
+	w := newVMExecWorld(t)
+	c, err := w.dialVM(t, "alice@example.com", "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	send(t, c, startReq(&computev1alpha1.MachineExecStart{Command: []string{"cat"}, Stdin: true}))
+	receive(t, w.guest.commands, "the session")
+	close(w.node.broke)
+	r := readAll(t, c)
+	wantCodeOf(t, r.err, connect.CodeUnavailable, "a guest that broke the connection")
+	if r.err != nil && !strings.Contains(r.err.Error(), "connection reset by peer") {
 		t.Errorf("the reason: %v", r.err)
 	}
 }
