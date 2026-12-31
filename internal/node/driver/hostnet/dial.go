@@ -14,19 +14,19 @@ import (
 // Dial connects in the network's namespace, from its gateway's address and
 // by its bridge, so the connection is the one the firewall lets through to
 // a tap: to port 22 (platformSSH) or one of its edge ports (edgePorts).
-func (d *Driver) Dial(ctx context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error) {
+func (d *Driver) Dial(ctx context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error) {
 	return d.dial(ctx, networkUID, addr, 0)
 }
 
 // DialAnyPort connects as Dial does, its socket marked anyPortMark, which
 // the firewall lets through to any TCP port of a tap (platformAnyPort).
-func (d *Driver) DialAnyPort(ctx context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error) {
+func (d *Driver) DialAnyPort(ctx context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error) {
 	return d.dial(ctx, networkUID, addr, anyPortMark)
 }
 
 // dial connects from the network's gateway by its bridge, its socket
 // marked mark unless it is 0.
-func (d *Driver) dial(ctx context.Context, networkUID string, addr netip.AddrPort, mark int) (net.Conn, error) {
+func (d *Driver) dial(ctx context.Context, networkUID string, addr netip.AddrPort, mark int) (*net.TCPConn, error) {
 	if err := checkUID(networkUID); err != nil {
 		return nil, err
 	}
@@ -75,5 +75,5 @@ func (d *Driver) dial(ctx context.Context, networkUID string, addr netip.AddrPor
 	if err != nil {
 		return nil, fmt.Errorf("network %s: %w", networkUID, err)
 	}
-	return conn, nil
+	return conn.(*net.TCPConn), nil
 }

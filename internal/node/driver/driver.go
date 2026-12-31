@@ -563,12 +563,14 @@ type Network interface {
 	// gateway in its namespace: the platform's own ways in, its SSH
 	// (docs/decisions/vm-ssh.md) and public endpoints
 	// (docs/decisions/public-endpoints.md). The firewall lets them in to
-	// port 22 of every interface, and to an interface's EdgePorts.
-	Dial(ctx context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error)
+	// port 22 of every interface, and to an interface's EdgePorts. It is the
+	// guest's own connection, not a relay's, so either end sees the other's
+	// reset.
+	Dial(ctx context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error)
 	// DialAnyPort connects as Dial does, as a port forward
 	// (docs/decisions/port-forward.md), which the firewall lets in to any
 	// TCP port of an interface, but none of a file share's server.
-	DialAnyPort(ctx context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error)
+	DialAnyPort(ctx context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error)
 	// Instance names what a network's sockets serve, until it is made again;
 	// "" means there is nothing to serve.
 	Instance(ctx context.Context, networkUID string) (string, error)

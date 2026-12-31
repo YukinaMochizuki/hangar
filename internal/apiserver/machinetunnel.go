@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -23,6 +24,11 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/portforwardws"
 	"github.com/YukinaMochizuki/hangar/internal/sshws"
 )
+
+// tunnelDrain is how long a client that closed a tunnel in good order, or
+// is no longer written to, may leave it open: for the guest to take what
+// the client sent, or for what the client sent last to be read.
+const tunnelDrain = 30 * time.Second
 
 // tunnelKind is a capability that relays one TCP connection to a port of
 // a machine over a WebSocket: an SSH tunnel (vm-ssh.md) or a port forward
@@ -48,6 +54,8 @@ type nodeTunnel interface {
 	send(b []byte) error
 	// receive is io.EOF once the guest closed the connection.
 	receive() ([]byte, error)
+	// closeRequest tells the node that the client closed in good order. A
+	// call that ends without it tells the node that the client broke.
 	closeRequest() error
 	closeResponse() error
 }
@@ -183,7 +191,8 @@ func (s *Server) serveTunnel(chain auth.Chain, w http.ResponseWriter, r *http.Re
 }
 
 // runTunnel relays the WebSocket and the node's call until either ends,
-// and closes the WebSocket.
+// and closes the WebSocket. Once the client closes in good order it waits
+// for the node to pass on what the client sent.
 func (s *Server) runTunnel(ctx context.Context, c *websocket.Conn, x *machineTarget, k tunnelKind, port uint16, live *execws.Liveness) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -234,21 +243,56 @@ func (s *Server) runTunnel(ctx context.Context, c *websocket.Conn, x *machineTar
 		defer done()
 		return stream.send(b)
 	}
+	// closed is closed once the client has closed in good order. Only reading
+	// tells: writes to the client fail from then on, as they do once it broke.
+	closed := make(chan struct{})
+	// closedInOrder is whether a client a write to failed had closed in good
+	// order; if not, the tunnel ends.
+	closedInOrder := func() bool {
+		t := s.clock.NewTimer(tunnelDrain)
+		defer t.Stop()
+		select {
+		case <-closed:
+			return true
+		case <-ctx.Done():
+		case <-t.Chan():
+		}
+		end(errClientGone)
+		return false
+	}
 	if err == nil {
 		go func() {
-			if live.Run(ctx, c) != nil {
-				end(errClientGone)
+			switch err := live.Run(ctx, c); {
+			case err == nil:
+			case errors.Is(err, execws.ErrPeerGone):
+				select {
+				case <-closed:
+				default:
+					end(errClientGone)
+				}
+			default:
+				closedInOrder()
 			}
 		}()
 		go func() {
 			for {
 				typ, b, err := c.Read(ws)
 				if err != nil {
-					// The client closed, or went: the node's side ends with it.
+					if !clientClosed(err) {
+						end(clientFailed(ctx, err))
+						return
+					}
+					close(closed)
+					t := s.clock.NewTimer(tunnelDrain)
+					defer t.Stop()
 					sendMu.Lock()
 					_ = stream.closeRequest()
 					sendMu.Unlock()
-					end(clientFailed(ctx, err))
+					select {
+					case <-ctx.Done():
+					case <-t.Chan():
+						end(connect.NewError(connect.CodeDeadlineExceeded, fmt.Errorf("the guest did not take what the client sent within %v of the client closing", tunnelDrain)))
+					}
 					return
 				}
 				live.Heard()
@@ -262,7 +306,7 @@ func (s *Server) runTunnel(ctx context.Context, c *websocket.Conn, x *machineTar
 				}
 			}
 		}()
-		err = relayTunnelOut(ctx, ws, c, stream.receive, live, k.maxMessage, &out)
+		err = relayTunnelOut(ctx, ws, c, stream.receive, closedInOrder, live, k.maxMessage, &out)
 		if err != nil && context.Cause(ctx) == nil {
 			err = x.call.failed(err)
 		}
@@ -278,9 +322,19 @@ func (s *Server) runTunnel(ctx context.Context, c *websocket.Conn, x *machineTar
 	end(err)
 }
 
+// clientClosed is whether a client whose reading failed with err closed the
+// WebSocket in good order: normally, or, as a browser's close() does, with
+// no status.
+func clientClosed(err error) bool {
+	code := websocket.CloseStatus(err)
+	return code == websocket.StatusNormalClosure || code == websocket.StatusNoStatusRcvd
+}
+
 // relayTunnelOut passes what the guest sends to the client until the
-// node's side ends: nil when the guest closed the connection.
-func relayTunnelOut(ctx, ws context.Context, c *websocket.Conn, receive func() ([]byte, error), live *execws.Liveness, maxMessage int, out *atomic.Int64) error {
+// node's side ends: nil when the guest closed the connection. Once a write
+// fails and closedInOrder, what the guest sends is dropped.
+func relayTunnelOut(ctx, ws context.Context, c *websocket.Conn, receive func() ([]byte, error), closedInOrder func() bool, live *execws.Liveness, maxMessage int, out *atomic.Int64) error {
+	drop := false
 	for {
 		data, err := receive()
 		switch {
@@ -291,13 +345,17 @@ func relayTunnelOut(ctx, ws context.Context, c *websocket.Conn, receive func() (
 		case err != nil:
 			return err
 		}
-		for len(data) > 0 {
+		for len(data) > 0 && !drop {
 			n := min(len(data), maxMessage)
 			done := live.Pending()
 			err := c.Write(ws, websocket.MessageBinary, data[:n])
 			done()
 			if err != nil {
-				return clientFailed(ctx, err)
+				if !closedInOrder() {
+					return clientFailed(ctx, err)
+				}
+				drop = true
+				break
 			}
 			out.Add(int64(n))
 			data = data[n:]

@@ -38,17 +38,17 @@ func (h *Host) Dials() []string {
 	return append([]string(nil), h.dials...)
 }
 
-func (d network) Dial(_ context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error) {
+func (d network) Dial(_ context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error) {
 	return d.dial(networkUID, addr, false)
 }
 
 // DialAnyPort is Dial as a port forward's, which the firewall lets in to
 // any port of an interface but a file share's server's.
-func (d network) DialAnyPort(_ context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error) {
+func (d network) DialAnyPort(_ context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error) {
 	return d.dial(networkUID, addr, true)
 }
 
-func (d network) dial(networkUID string, addr netip.AddrPort, anyPort bool) (net.Conn, error) {
+func (d network) dial(networkUID string, addr netip.AddrPort, anyPort bool) (*net.TCPConn, error) {
 	d.h.mu.Lock()
 	defer d.h.mu.Unlock()
 	if d.h.netErr != nil {
@@ -66,7 +66,30 @@ func (d network) dial(networkUID string, addr netip.AddrPort, anyPort bool) (net
 	if !ok {
 		return nil, fmt.Errorf("network %s: dial %s: %w", networkUID, addr, syscall.ECONNREFUSED)
 	}
-	client, server := net.Pipe()
+	client, server, err := tcpPair()
+	if err != nil {
+		return nil, err
+	}
 	go serve(server)
 	return client, nil
+}
+
+// tcpPair is a TCP connection's two ends: unlike net.Pipe's, either can
+// reset it.
+func tcpPair() (client, server *net.TCPConn, err error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = l.Close() }()
+	c, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		return nil, nil, err
+	}
+	s, err := l.Accept()
+	if err != nil {
+		_ = c.Close()
+		return nil, nil, err
+	}
+	return c.(*net.TCPConn), s.(*net.TCPConn), nil
 }

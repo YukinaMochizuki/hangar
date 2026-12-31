@@ -86,14 +86,17 @@ type NodeServiceClient interface {
 	// interface, from its network's gateway inside the network's namespace,
 	// and relays bytes both ways for as long as the call lasts. The first
 	// request names the machine, which must be on this node; the node picks
-	// the address. See docs/decisions/vm-ssh.md.
+	// the address. A guest that breaks the connection ends the call with
+	// ABORTED. See docs/decisions/vm-ssh.md.
 	SSH(context.Context) *connect.BidiStreamForClient[v1.SSHRequest, v1.SSHResponse]
 	// PortForward connects to a TCP port of a running machine's first
 	// interface, from its network's gateway inside the network's namespace,
 	// and relays bytes both ways for as long as the call lasts, as SSH does
 	// for port 22. The first request names the machine, which must be on this
-	// node, and the port; the node picks the address. See
-	// docs/decisions/port-forward.md.
+	// node, and the port; the node picks the address. A guest that breaks
+	// the connection ends the call with ABORTED. The end of the requests
+	// closes the guest's connection; the call ending before it resets the
+	// guest's connection. See docs/decisions/port-forward.md.
 	PortForward(context.Context) *connect.BidiStreamForClient[v1.PortForwardRequest, v1.PortForwardResponse]
 	// Console attaches to a running firmware machine's interactive serial
 	// console for as long as the call lasts. The first request is a start
@@ -322,14 +325,17 @@ type NodeServiceHandler interface {
 	// interface, from its network's gateway inside the network's namespace,
 	// and relays bytes both ways for as long as the call lasts. The first
 	// request names the machine, which must be on this node; the node picks
-	// the address. See docs/decisions/vm-ssh.md.
+	// the address. A guest that breaks the connection ends the call with
+	// ABORTED. See docs/decisions/vm-ssh.md.
 	SSH(context.Context, *connect.BidiStream[v1.SSHRequest, v1.SSHResponse]) error
 	// PortForward connects to a TCP port of a running machine's first
 	// interface, from its network's gateway inside the network's namespace,
 	// and relays bytes both ways for as long as the call lasts, as SSH does
 	// for port 22. The first request names the machine, which must be on this
-	// node, and the port; the node picks the address. See
-	// docs/decisions/port-forward.md.
+	// node, and the port; the node picks the address. A guest that breaks
+	// the connection ends the call with ABORTED. The end of the requests
+	// closes the guest's connection; the call ending before it resets the
+	// guest's connection. See docs/decisions/port-forward.md.
 	PortForward(context.Context, *connect.BidiStream[v1.PortForwardRequest, v1.PortForwardResponse]) error
 	// Console attaches to a running firmware machine's interactive serial
 	// console for as long as the call lasts. The first request is a start

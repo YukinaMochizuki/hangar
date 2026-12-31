@@ -43,7 +43,7 @@ func dialAnyPort(t *testing.T, h Host) {
 	}))
 	h.ServeGuest(t, nic, 22, 8080, 50000)
 	h.ServeGuest(t, srv, driver.ShareServerPort, 22, 8080)
-	type dialer func(context.Context, string, netip.AddrPort) (net.Conn, error)
+	type dialer func(context.Context, string, netip.AddrPort) (*net.TCPConn, error)
 	// reaches says whether a dial to addr gets its echo.
 	reaches := func(dial dialer, addr netip.AddrPort) bool {
 		dctx, cancel := context.WithTimeout(ctx, 2*time.Second)
