@@ -75,7 +75,7 @@ func (s nodeService) PortForward(ctx context.Context, stream *connect.BidiStream
 
 // dialFunc is a way the network driver dials a machine from its network's
 // gateway: Dial, or DialAnyPort.
-type dialFunc func(ctx context.Context, networkUID string, addr netip.AddrPort) (net.Conn, error)
+type dialFunc func(ctx context.Context, networkUID string, addr netip.AddrPort) (*net.TCPConn, error)
 
 // relay connects by dial to port of the running machine uid's eth0 and
 // relays bytes both ways: what receive gives goes to the guest until it
