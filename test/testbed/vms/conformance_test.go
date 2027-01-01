@@ -105,6 +105,7 @@ func conformanceHost(t *testing.T, h *host) drivertest.Host {
 		},
 		ReopenHypervisor: func(t *testing.T) driver.Hypervisor { return newHypervisor(t, testGrace) },
 		Firmware:         true,
+		Devices:          hostDevices(t),
 		HasTPMState: func(_ *testing.T, uid string) bool {
 			_, err := os.Stat(filepath.Join(vmDir, uid, "tpm"))
 			return err == nil
