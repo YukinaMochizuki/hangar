@@ -173,6 +173,13 @@ services_reserved_cpu_flag() {
 	fi
 }
 
+# services_pci_flags is the agent's --pci-device for each of
+# HANGAR_PCI_DEVICES, which lib.sh checked.
+services_pci_flags() {
+	local d
+	for d in ${HANGAR_PCI_DEVICES:-}; do printf -- ' --pci-device %s' "$d"; done
+}
+
 # services_placement_args sets SERVICES_PLACEMENT to the agent's placement
 # flags for what the host env file sets, each only when it is set
 # (docs/decisions/machine-placement.md).
@@ -661,7 +668,7 @@ ExecStartPre=/usr/bin/mountpoint -q /var/lib/hangar/vms
 ExecStartPre=/usr/bin/mountpoint -q /var/log/hangar/nat
 # The default paths: Cloud Hypervisor, the guest kernel and initramfs under
 # /usr/local, the pool's hangar dataset, /var/lib/hangar/images and vms.
-ExecStart=/usr/local/bin/hangar-node --drivers=host --name $HANGAR_NODE_NAME --uplink $HANGAR_UPLINK --public-ipv4 $HANGAR_PUBLIC_IPV4${HANGAR_SHARED_IPV4:+ --shared-ipv4 $HANGAR_SHARED_IPV4}$(services_ipv6_flags) --reserved-disk $(services_reserved_disk) --image-cache-high ${SERVICES_IMAGE_CACHE_HIGH}Gi --reserved-memory $HANGAR_RESERVED_MEMORY$(services_reserved_cpu_flag) --edge-dial-socket $SERVICES_EDGE_DIAL --edge-user $SERVICES_EDGE_USER --nat-log-dir /var/log/hangar/nat$(services_placement_flags)$(services_metrics_flag hangar-node "$SERVICES_NODE_METRICS")
+ExecStart=/usr/local/bin/hangar-node --drivers=host --name $HANGAR_NODE_NAME --uplink $HANGAR_UPLINK --public-ipv4 $HANGAR_PUBLIC_IPV4${HANGAR_SHARED_IPV4:+ --shared-ipv4 $HANGAR_SHARED_IPV4}$(services_ipv6_flags) --reserved-disk $(services_reserved_disk) --image-cache-high ${SERVICES_IMAGE_CACHE_HIGH}Gi --reserved-memory $HANGAR_RESERVED_MEMORY$(services_reserved_cpu_flag)$(services_pci_flags) --edge-dial-socket $SERVICES_EDGE_DIAL --edge-user $SERVICES_EDGE_USER --nat-log-dir /var/log/hangar/nat$(services_placement_flags)$(services_metrics_flag hangar-node "$SERVICES_NODE_METRICS")
 Restart=always
 RestartSec=2
 # Each VM is a transient unit of its own (hangar-vm-*.service), outside this

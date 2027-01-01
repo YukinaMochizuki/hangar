@@ -233,7 +233,7 @@ It refuses when nothing is, and when the installed files do not match the
 checksums recorded for them (a run that died half-way, or a file replaced
 by hand), so that no service restarts onto files of two releases; rerun
 with `--release DIR`. `--only <step>` runs a single step
-(`packages`, `swap-raid`, `zfs`, `network`, `firewall`, `sshd`, `sysctl`, `upgrades`,
+(`packages`, `swap-raid`, `zfs`, `network`, `firewall`, `sshd`, `sysctl`, `pci`, `upgrades`,
 `release`, `services`, `edge`, `monitoring`).
 
 ## Datasets, upgrades, the release and the services
@@ -400,7 +400,9 @@ with `--release DIR`. `--only <step>` runs a single step
     plus the host's own overhead), `--reserved-cpu HANGAR_RESERVED_CPU`
     only when the host env file sets it (CPUs no VM runs on, kept for the
     host's services, whole cores first; the agent gives the VMs' slice,
-    `hangar.slice`, the others, `docs/decisions/node-agent.md`), `--edge-dial-socket
+    `hangar.slice`, the others, `docs/decisions/node-agent.md`), one
+    `--pci-device NAME=ADDRESS` for each of `HANGAR_PCI_DEVICES` ("Giving a
+    VM a graphics card" below), `--edge-dial-socket
     /run/hangar/edge-dial.sock --edge-user hangar-edge` (the agent makes
     that socket, root's and group `hangar-edge`'s, 0660, and takes
     `hangar-edge`'s dials alone), `--region`, `--site`, `--chassis`,
@@ -1564,6 +1566,65 @@ Then:
 Removing the line, or setting it to `0`, and running `bootstrap.sh` again
 turns it off. A machine in the host pool stays in it until its next start.
 Meanwhile it holds all its memory and is billed for all of it.
+
+## Giving a VM a graphics card
+
+A PCI device of the host can go whole to one VirtualMachine
+(`docs/decisions/pci-passthrough.md`). Restarting the host is part of it, and
+stops every machine on it: pick the time.
+
+1. In the host's firmware, turn the IOMMU on (AMD-Vi, or Intel VT-d), and
+   "Above 4G Decoding" with it.
+2. Find the card, `lspci -D | grep -Ei 'vga|3d'`, and see what shares its
+   IOMMU group: `ls /sys/bus/pci/devices/0000:01:00.0/iommu_group/devices`.
+   Only the card's own functions, such as its audio, and PCI bridges may be
+   there; anything else means another slot.
+3. Set `HANGAR_PCI_DEVICES="gpu0=0000:01:00.0"` in the host env file, the
+   name being yours to choose, and run `bootstrap.sh`. The `pci` step
+   refuses one behind which the host has a disk in use or a network
+   interface that is up, and one it cannot give away alone; it writes
+   `/etc/modprobe.d/hangar-vfio.conf` and what puts it in the initramfs, and
+   says the host needs a restart. It changes nothing of the running host's
+   devices.
+4. Restart the host. A screen on that card goes blank during the boot. Then
+   `verify.sh` passes "PCI devices are vfio-pci's now", and `hangar get node
+   NAME -o yaml` lists the device under `status.devices`, `usable: true`.
+5. As a platform administrator, give it to a VM that reserves all its memory
+   and is not burstable:
+
+   ```yaml
+   spec:
+     devices:
+       - {node: node-01, name: gpu0}
+   ```
+
+To take the card back for the host, take it off its VM, unset
+`HANGAR_PCI_DEVICES`, run `bootstrap.sh` and restart the host.
+
+Ubuntu 24.04 with an NVIDIA card, in the guest: install NVIDIA's driver
+with its open kernel module (580.196.11 is what was run; the closed module
+does not drive these cards), then give `nvidia-uvm` the option below and
+restart the guest. Without it `nvidia-smi` works and CUDA's `cuInit` fails with error 3; the
+likely cause, not proven, is that heterogeneous memory management cannot
+claim the address space it wants beside the card's.
+
+```sh
+echo 'options nvidia_uvm uvm_disable_hmm=1' | sudo tee /etc/modprobe.d/nvidia-uvm.conf
+```
+
+A device that is `usable: false` says why in its `message`:
+
+- **another driver has it**, or none: the host has not restarted since the
+  `pci` step ran, or someone rebound it. Restart the host.
+- **it does not answer**: its last reset did not bring it back. Restarting
+  the host does not help, since the card stays powered: shut the host down,
+  cut its power for some seconds and start it again. The VM waits meanwhile,
+  `DeviceNotUsable`, and starts by itself.
+
+A card that answers can still be wedged for its driver: in the guest,
+`nvidia-smi` finds no device and the kernel log has `Xid 79`. The cure is the
+same power cut. The host's log has thousands of `No more images in the PCI
+ROM` at each start of such a VM; the card worked all the same.
 
 ## Finding the machine behind an abuse report
 

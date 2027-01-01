@@ -245,6 +245,18 @@ load_env() {
 		[[ $HANGAR_RESERVED_CPU =~ ^(0|[1-9][0-9]*)$ ]] ||
 			die "HANGAR_RESERVED_CPU must be a whole number of CPUs, such as 2, not $HANGAR_RESERVED_CPU"
 	fi
+	# Optional: the PCI devices VMs may be given (the pci step). They end up
+	# in the agent's ExecStart and in paths under /sys.
+	if [ -n "${HANGAR_PCI_DEVICES:-}" ]; then
+		local pci='[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?=[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]'
+		[[ $HANGAR_PCI_DEVICES =~ ^$pci(\ $pci)*$ ]] ||
+			die "HANGAR_PCI_DEVICES must be NAME=ADDRESS, separated by single spaces, such as gpu0=0000:01:00.0, not $HANGAR_PCI_DEVICES"
+		local f
+		for f in 1 2; do
+			[ -z "$(tr ' ' '\n' <<<"$HANGAR_PCI_DEVICES" | cut -d= -f"$f" | sort | uniq -d)" ] ||
+				die "HANGAR_PCI_DEVICES must give each name and each address once, not $HANGAR_PCI_DEVICES"
+		done
+	fi
 	# Optional; the upgrades step takes UTC without it. It ends up in a
 	# timer's OnCalendar=, so it must be a zone this host knows.
 	if [ -n "${HANGAR_UPGRADES_TZ:-}" ]; then
