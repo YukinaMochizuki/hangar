@@ -52,6 +52,7 @@ import { isNotRunning, useMachineUsage } from "@/lib/usage";
 import { MemoryBanners, MemoryRow, SharedBadge } from "@/components/machine-memory";
 import { balloonStuck, machineMemory } from "@/lib/memory-pool";
 import { BurstableBadge } from "@/components/cpu-baseline";
+import { DevicesField, GPUBadge } from "@/components/pci-devices";
 
 /**
  * The machine's CPU and memory over the last hour, asked of its node while
@@ -129,6 +130,7 @@ function Header({ m, terminal, set }: { m: MachineView; terminal: boolean; set: 
             <span className="tabular">{sizeText(m)}</span>
             <SharedBadge m={m} />
             <BurstableBadge m={m} />
+            <GPUBadge devices={m.vm?.spec?.devices ?? []} />
           </span>
           {nic?.ipv4 && <span className="font-mono text-[12px]">{bare(nic.ipv4)}</span>}
         </>
@@ -323,6 +325,7 @@ function Summary({ m, onEditLabels }: { m: MachineView; onEditLabels?: () => voi
         )}
         {m.container?.spec?.resources?.diskGrow && <DiskGrowth c={m.container} diskGi={m.diskGi} />}
         {m.container && <Field label="Restart policy">{restartPolicies[m.container.spec?.restartPolicy ?? 0]}</Field>}
+        <DevicesField devices={m.vm?.spec?.devices ?? []} />
         {m.vm && (
           <Field label="Root disk" mono>
             {m.vm.status?.rootDisk || (root?.case === "disk" ? root.value : "–")}
@@ -903,6 +906,12 @@ function Loaded({
         <PageBanner tone="warning" title={`${m.name} is waiting for room on its node`}>
           {m.waitingForRoom && <span className="block">{m.waitingForRoom}</span>}
           <span className="block">Stop withdraws the start.</span>
+        </PageBanner>
+      )}
+      {ready?.reason === "DeviceNotUsable" && !m.stopped && !m.deleting && (
+        <PageBanner tone="error" title={`${m.name} is waiting for its PCI device`}>
+          <span className="block">{ready.message}</span>
+          <span className="block">It starts with it by itself once the device can be used.</span>
         </PageBanner>
       )}
       {!m.deleting && <MemoryBanners m={m} />}

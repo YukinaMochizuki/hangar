@@ -218,6 +218,8 @@ type Host struct {
 
 	vms  map[string]*vm
 	logs map[string]*consoleLog // console logs kept, by machine uid
+	// devices are the PCI devices the host offers (SetDevices).
+	devices []driver.HostDevice
 	// tpmKeys are the TPM keys kept for machines' VMs, and tpms the TPM
 	// states, by machine uid: a stand-in for swtpm's, which a VM with a TPM
 	// starts with, kept across stops, and removed with the logs.
@@ -353,6 +355,7 @@ func (h *Host) Storage() driver.Storage       { return storage{h} }
 func (h *Host) Converter() driver.Converter   { return converter{h} }
 func (h *Host) Network() driver.Network       { return network{h} }
 func (h *Host) Hypervisor() driver.Hypervisor { return hypervisor{h} }
+func (h *Host) Devices() driver.HostDevices   { return devices{h} }
 func (h *Host) Guest() driver.Guest           { return guest{h} }
 
 func signal(ch chan struct{}) {
@@ -1608,6 +1611,51 @@ func (d network) DeleteInterfaces(_ context.Context, machineUID string) error {
 
 func (d network) Changes() <-chan struct{} { return d.h.netChange }
 
+// --- PCI devices ---
+
+type devices struct{ h *Host }
+
+func (d devices) HostDevices(context.Context) ([]driver.HostDevice, error) {
+	d.h.mu.Lock()
+	defer d.h.mu.Unlock()
+	return slices.Clone(d.h.devices), nil
+}
+
+// SetDevices makes the PCI devices the host offers ds.
+func (h *Host) SetDevices(ds ...driver.HostDevice) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.devices = slices.Clone(ds)
+}
+
+// checkDevices refuses what the real driver does of spec's PCI devices. h.mu
+// is held.
+func (h *Host) checkDevices(spec driver.VMSpec) error {
+	if len(spec.Devices) == 0 {
+		return nil
+	}
+	if !spec.Firmware || spec.Reserved() < spec.MemoryMiB {
+		return fmt.Errorf("machine %s has PCI devices, and boots no firmware or does not reserve all its memory", spec.MachineUID)
+	}
+	for _, d := range spec.Devices {
+		i := slices.IndexFunc(h.devices, func(o driver.HostDevice) bool {
+			return len(d.Addresses) > 0 && slices.Equal(o.Addresses, d.Addresses)
+		})
+		if i < 0 {
+			return fmt.Errorf("machine %s: no PCI device %s at %q", spec.MachineUID, d.Name, d.Addresses)
+		}
+		if p := h.devices[i].Problem; p != "" {
+			return fmt.Errorf("machine %s: PCI device %s: %s", spec.MachineUID, d.Name, p)
+		}
+		for uid, v := range h.vms {
+			if uid != spec.MachineUID && v.State == driver.VMRunning && v.HasAny(d.Addresses) {
+				return fmt.Errorf("machine %s's PCI device %s is in use by machine %s's VM", spec.MachineUID, d.Name, uid)
+			}
+		}
+	}
+	return nil
+}
+
 // --- Hypervisor ---
 
 type hypervisor struct{ h *Host }
@@ -1650,6 +1698,9 @@ func (d hypervisor) Start(_ context.Context, spec driver.VMSpec) error {
 		if r, ok := d.h.roots[spec.MachineUID]; !ok || r != spec.Root {
 			return fmt.Errorf("machine %s has no root disk %s", spec.MachineUID, spec.Root.Path)
 		}
+	}
+	if err := d.h.checkDevices(spec); err != nil {
+		return err
 	}
 	if spec.SystemSerialNumber != "" && !spec.Firmware {
 		return fmt.Errorf("machine %s is given a system serial number, and boots no firmware", spec.MachineUID)
@@ -1712,6 +1763,7 @@ func (d hypervisor) Start(_ context.Context, spec driver.VMSpec) error {
 			MachineUID: spec.MachineUID, Machine: spec.Machine, SpecHash: hash, State: driver.VMRunning, Started: time.Now(), Run: spec.Run, Interfaces: spec.Interfaces,
 			RootSize: spec.Root.Size, DiskSizes: diskSizes(spec.Disks), DiskUIDs: diskUIDs(spec.Disks), Mounts: spec.Mounts,
 			VCPUs: spec.VCPUs, MemoryMiB: spec.MemoryMiB, Firmware: spec.Firmware, FileShareServer: spec.FileShareServer != nil, Pool: spec.Pool(),
+			Devices: spec.Devices,
 		},
 		spec:  spec,
 		boots: boots,

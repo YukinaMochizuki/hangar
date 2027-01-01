@@ -34,6 +34,9 @@ type Drivers struct {
 	Network    driver.Network
 	Hypervisor driver.Hypervisor
 	Guest      driver.Guest
+	// Devices finds the host's PCI devices VMs may be given; nil offers
+	// none.
+	Devices driver.HostDevices
 }
 
 // stuck is a step the machine cannot get past yet, said the way its owner

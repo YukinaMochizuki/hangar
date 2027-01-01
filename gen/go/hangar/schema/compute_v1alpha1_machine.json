@@ -339,6 +339,21 @@
       },
       "type": "object"
     },
+    "hangar.compute.v1alpha1.MachineDevice": {
+      "additionalProperties": false,
+      "description": "MachineDevice is a host PCI device given to a machine.",
+      "properties": {
+        "name": {
+          "description": "Names the device, as the node's status.devices lists it.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Names the Node the device is in.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "hangar.compute.v1alpha1.MachineDisk": {
       "additionalProperties": false,
       "description": "MachineDisk is a Disk attached to the machine as a block device.",
@@ -436,6 +451,13 @@
         "cpuPool": {
           "$ref": "#/$defs/hangar.compute.v1alpha1.CPUPool",
           "description": "The CPUs the machine shares with its tenant's other machines; unset for a machine in no CPU pool, which may use its vCPUs whatever the others do. Its owner's controller sets it from the tenant's Plan and BillingAccount, and keeps it up to date while the machine runs: changing it restarts nothing. See docs/decisions/cpu-pool.md."
+        },
+        "devices": {
+          "description": "Host PCI devices the machine is given, all of one node, which the scheduler places it on. A device is given to one machine at a time. Only a firmware machine has any, and with one it can never move to another node running, nor have its running state saved. Changing them restarts the machine. See docs/decisions/pci-passthrough.md.",
+          "items": {
+            "$ref": "#/$defs/hangar.compute.v1alpha1.MachineDevice"
+          },
+          "type": "array"
         },
         "disks": {
           "description": "Disks attached after the ones the boot makes, in this order. A disk is attached to one machine at a time.",

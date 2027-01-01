@@ -21,6 +21,8 @@ import { customImageFloorGiB, customImageState, useCustomImages } from "@/lib/cu
 import { imageFloorGiB } from "@/lib/storage";
 import { Box, Check, Clock, Globe, HardDrive, Lock, RotateCw, Server, SlidersHorizontal, Undo2, X } from "lucide-react";
 import { DiskLink } from "@/components/links";
+import { DevicePicker, DevicesLocked } from "@/components/pci-devices";
+import { deviceKey, deviceTitle, useOfferedDevices, type DeviceRef } from "@/lib/pci-devices";
 import { networksAfter, VolumePicker, volumeProblems, type ShareAdds, type VolumeRow } from "@/components/volume-picker";
 import { addNetworks, removeNetworks, sharePerms, shareName, shareUses, shareYaml, useFileShares, withNetworks } from "@/lib/file-shares";
 import { useDeclarations } from "@/components/file-shares";
@@ -142,6 +144,8 @@ export type MachineEditing = {
   base: MachineObject;
   /** The disk the container's machine holds in whole GiB, once placed: an edit asks for no less. */
   placedDiskGi?: number;
+  /** The node it is placed on, which it never leaves. */
+  node?: string;
   /** Writes the edited object as it is, at the version it carries. */
   write: (o: MachineObject) => Promise<unknown>;
   /** Reads the object again, for the page to open the form on it anew. */
@@ -313,6 +317,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
     volumes: baseC ? volumeRowsOf(baseC) : [],
     advanced: baseC ? advancedOf(baseC) : noAdvanced,
     vmShares: baseV ? vmShareRowsOf(baseV) : [],
+    devices: (baseV?.spec?.devices ?? []).map((d): DeviceRef => ({ node: d.node, name: d.name })),
     dataDisks: baseV ? (baseV.spec?.disks ?? []).map((d) => d.disk) : [],
     vmAdvanced: baseV
       ? {
@@ -364,6 +369,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   // A VM's file shares, data disks, and its cloud-init and hardware fields, folded until opened.
   const [vmShares, setVmShares] = useState<VolumeRow[]>(initial.vmShares);
   const [dataDisks, setDataDisks] = useState<string[]>(initial.dataDisks);
+  const [devices, setDevices] = useState<DeviceRef[]>(initial.devices);
   const [vmAdvanced, setVmAdvanced] = useState<VmAdvanced>(initial.vmAdvanced);
   const [vmAdvancedOpen, setVmAdvancedOpen] = useState(false);
   // The port forward rows as edited; null until then, while they are the forwards the machine has.
@@ -419,6 +425,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const shares = useFileShares(project);
   const forwards = usePortForwards(project);
   const fwdQuota = usePortForwardQuota(project);
+  const offeredDevices = useOfferedDevices(kind === "vm");
   const sharePerm = useCan({ level: "project", name: project }, [sharePerms.apply]);
   const mayApplyShares = sharePerm.known ? sharePerm.can(sharePerms.apply) : undefined;
   // Naming a Secret for a container's process or a VM's guest needs use; without it no control names one.
@@ -570,6 +577,9 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   const diskQuantity = diskTyped === "" ? "" : `${diskTyped}Gi`;
   const grow = kind === "container" ? diskGrowSpec(diskGrow, diskGi) : { spec: undefined, problems: [] as string[] };
   const groupsHere = (securityGroups.data?.items ?? []).filter((g) => g.spec?.network === network).map((g) => g.metadata?.name ?? "");
+  // The devices section: what a platform administrator picks from, or what the VM has for anyone else.
+  const vmDevices = kind === "vm" ? devices : [];
+  const showDevices = kind === "vm" && (devices.length > 0 || initial.devices.length > 0 || (offeredDevices.mayGive && (offeredDevices.items.length > 0 || !!offeredDevices.error)));
   const noun = kind === "container" ? "container" : "virtual machine";
   const shortNoun = kind === "container" ? "container" : "VM";
 
@@ -628,6 +638,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
       if (JSON.stringify(diskGrow) !== JSON.stringify(initial.diskGrow)) changed.diskGrow = grow.spec ?? null;
     } else {
       if (json(dataDisks) !== json(initial.dataDisks)) changed.disks = dataDisks;
+      if (json(devices) !== json(initial.devices)) changed.devices = devices;
       if (json(vmShares) !== json(initial.vmShares)) changed.fileShares = vmShares;
       if (json(sshKeys) !== json(sshKeysOf(initial.vmAdvanced))) changed.sshAuthorizedKeys = sshKeys;
       if (vmAdvanced.userData !== initial.vmAdvanced.userData) changed.userData = vmAdvanced.userData;
@@ -670,6 +681,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
                 source: { case: "fromImage", value: { image: { name: chosenImage, project: chosenCustom ? project : "" }, size: s ? diskQuantity : "" } },
               },
               disks: dataDisks.filter(Boolean).map((disk) => ({ disk })),
+              devices,
               fileShares: vmSharesOf(vmShares.filter((v) => v.source)),
               sshAuthorizedKeys: sshKeys,
               userData: vmAdvanced.userData,
@@ -732,6 +744,8 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   else {
     if (vmShares.some((v) => !v.source)) problems.push("A file share row has no share.");
     if (new Set(vmShares.map((v) => v.source)).size < vmShares.length) problems.push("A file share is declared twice.");
+    if (devices.length > 0 && cpuBaseline > 0) problems.push("A VM with a PCI device keeps all of its memory, so its size is not Burstable.");
+    if (devices.length > 0 && shared) problems.push("A VM with a PCI device keeps all of its memory, so its memory is not Shared.");
     problems.push(...dataDiskProblems(dataDisks), ...vmAdvancedProblems(vmAdvanced));
   }
   for (const v of shareRows) {
@@ -830,6 +844,8 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
   });
   const stale = !!edit && isStale(submit.error);
   const blocked = problems.length > 0 || over.length > 0 || submit.isPending || (!!edit && (changes.length === 0 || stale));
+  // The sections after the devices count it only while it is shown.
+  const at = (n: number) => (showDevices ? n + 1 : n);
   const listPath = `/projects/${project}/${kind === "container" ? "containers" : "vms"}`;
 
   const side = (
@@ -847,6 +863,14 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
                   </span>
                 </div>
                 {shared && <div className="mt-0.5 text-[12.5px] text-muted tabular">Shared memory, {gibText(reservedMiB)} GiB reserved</div>}
+                {vmDevices.map((d) => {
+                  const o = offeredDevices.items.find((x) => deviceKey(x) === deviceKey(d));
+                  return (
+                    <div key={deviceKey(d)} className="mt-0.5 text-[12.5px] text-muted">
+                      {o ? deviceTitle(o.model).name : d.name}
+                    </div>
+                  );
+                })}
                 {cpuBaseline > 0 && <div className="mt-0.5 text-[12.5px] text-muted tabular">Burstable, {cpuBaseline}% baseline</div>}
                 {sGuaranteedMiB !== undefined && (
                   <div className="mt-0.5 text-[12.5px] text-muted tabular">{gibText(sGuaranteedMiB)} GiB memory guaranteed</div>
@@ -1174,7 +1198,21 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
         )}
       </Section>
 
-      <Section n={4} title={kind === "vm" ? "Disks" : "Disk"}>
+      {showDevices && (
+        <Section n={4} title="PCI devices" hint={offeredDevices.mayGive ? "Optional · platform administrators only" : undefined}>
+          {offeredDevices.loading ? (
+            <DevicesLocked devices={devices} loading />
+          ) : !offeredDevices.mayGive ? (
+            <DevicesLocked devices={devices} />
+          ) : offeredDevices.error ? (
+            <ErrorNotice error={offeredDevices.error} title="The nodes' devices did not load" onRetry={offeredDevices.refetch} className="max-w-xl p-0" />
+          ) : (
+            <DevicePicker offered={offeredDevices.items} value={devices} onChange={setDevices} node={edit?.node} vm={edit && { project, name }} />
+          )}
+        </Section>
+      )}
+
+      <Section n={at(4)} title={kind === "vm" ? "Disks" : "Disk"}>
         <div className="max-w-xl divide-y rounded-lg border bg-surface">
           <div className="px-4 py-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -1231,7 +1269,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
         </div>
       </Section>
 
-      <Section n={5} title="Network">
+      <Section n={at(5)} title="Network">
         <div className="max-w-xl space-y-3">
           {networks.error ? (
             <ErrorNotice error={networks.error} title="The networks did not load" onRetry={() => void networks.refetch()} className="p-0" />
@@ -1318,7 +1356,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
         </div>
       </Section>
 
-      <Section n={6} title={kind === "container" ? "Volumes" : "File shares"}>
+      <Section n={at(6)} title={kind === "container" ? "Volumes" : "File shares"}>
         <VolumePicker
           vm={kind === "vm"}
           project={project}
@@ -1335,7 +1373,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
         />
       </Section>
 
-      <Section n={7} title="Port forwards">
+      <Section n={at(7)} title="Port forwards">
         <MachinePortForwards
           kind={kind === "container" ? "Container" : "VirtualMachine"}
           machine={name}
@@ -1347,7 +1385,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
         />
       </Section>
 
-      <Section n={8} title="Advanced" hint="Optional">
+      <Section n={at(8)} title="Advanced" hint="Optional">
         {kind === "container" ? (
           <ContainerAdvanced
             value={advanced}
@@ -1372,7 +1410,7 @@ export function MachineForm({ kind: initialKind, size: initialSize, edit }: { ki
         )}
       </Section>
 
-      <Section n={9} title="Name">
+      <Section n={at(9)} title="Name">
         {edit ? (
           <Locked why="Does not change.">
             <span className="font-mono">{name}</span>

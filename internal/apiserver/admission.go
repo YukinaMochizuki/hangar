@@ -453,8 +453,9 @@ func hooksFor(r registry.Resource) kindHooks {
 		// for a root disk it owns. Its applies and deletes hold attach:
 		// whether its root disk is owned by it is checked against it, both
 		// ways (checkRootDiskOwner, refuseDeletingUnsettledVM), and so are
-		// the file shares it declares, and its names on its networks
-		// (checkAliasesFree).
+		// the file shares it declares, its names on its networks
+		// (checkAliasesFree), and its devices against every other VM's
+		// (validateVMDevices).
 		return kindHooks{
 			target:       projectTarget,
 			owner:        ownedByProject,
@@ -672,9 +673,7 @@ func hooksFor(r registry.Resource) kindHooks {
 			systemManaged: true,
 			nodeOf:        func(obj proto.Message) string { return object.Meta(obj).GetName() },
 			// Its placement is copied to every tenant's machine on it.
-			validateStatus: func(status proto.Message) error {
-				return computeapi.CheckPlacement(status.(*computev1alpha1.NodeStatus).GetPlacement())
-			},
+			validateStatus: checkNodeStatus,
 		}
 	}
 	if r.ProjectScoped() {
@@ -1313,6 +1312,9 @@ func validateMachine(ctx context.Context, s *Server, _ auth.Principal, old, obj 
 	}
 	meta := obj.(*computev1alpha1.Machine).GetMetadata()
 	if err := s.checkAttaching(ctx, meta, oldSpec, spec); err != nil {
+		return err
+	}
+	if err := s.checkMachineDevices(ctx, meta, oldSpec, spec); err != nil {
 		return err
 	}
 	if err := s.checkRoutedPlacement(ctx, meta.GetProject(), oldSpec, spec); err != nil {

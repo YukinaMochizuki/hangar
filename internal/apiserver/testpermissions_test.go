@@ -44,12 +44,13 @@ const (
 	cstatus = "compute.containers.updateStatus"
 	stapply = "iam.servicetokens.apply"
 	monread = "platform.monitoring.read"
+	devgive = "platform.devices.give"
 	suse    = "secrets.secrets.use"
 	// A CustomDomain is written at its tenant: a project's roles never may.
 	cdapply = "network.customdomains.apply"
 )
 
-var tested = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, mapply, iget, iapply, msget, msapply, msdel, msstat, udelete, cstatus, stapply, monread, cdapply}
+var tested = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, mapply, iget, iapply, msget, msapply, msdel, msstat, udelete, cstatus, stapply, monread, cdapply, devgive}
 
 func testPermissions(c clients, scope *iamv1alpha1.BindingScope, perms ...string) ([]string, error) {
 	res, err := c.accounts.TestPermissions(context.Background(), connect.NewRequest(&iamv1alpha1.TestPermissionsRequest{Scope: scope, Permissions: perms}))
@@ -126,7 +127,7 @@ func TestTestPermissionsByRole(t *testing.T) {
 	t.Parallel()
 	e := newPermEnv(t)
 	var (
-		rootAll   = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, iget, iapply, msget, msapply, msdel, stapply, monread, cdapply}
+		rootAll   = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, iget, iapply, msget, msapply, msdel, stapply, monread, cdapply, devgive}
 		owner     = []string{cget, capply, rbapply, exec, logs, ssh, access, suse, pdelete, tapply, tcreate, iget, msget, stapply, cdapply}
 		member    = []string{tcreate, iget, msget}
 		sponsor   = []string{tcreate, iget, msget, monread}
@@ -266,6 +267,19 @@ func TestTestPermissionsAgreesWithCalls(t *testing.T) {
 				_, err := c.monitoring.ListAlerts(ctx, connect.NewRequest(&monitoringv1alpha1.ListAlertsRequest{}))
 				return err
 			}, connect.CodeUnavailable},
+			// The node does not exist, which only a caller who may give its
+			// devices is told.
+			{platformScope(), devgive, func() error {
+				_, err := c.vms.ApplyVirtualMachine(ctx, connect.NewRequest(&computev1alpha1.ApplyVirtualMachineRequest{VirtualMachine: &computev1alpha1.VirtualMachine{
+					Metadata: &metav1.ObjectMeta{Project: "web", Name: fmt.Sprintf("probe-vm-%d", i)},
+					Spec: &computev1alpha1.VirtualMachineSpec{
+						Resources: &computev1alpha1.VirtualMachineResources{Cpu: "1", Memory: "1Gi"},
+						RootDisk:  &computev1alpha1.VirtualMachineRootDisk{Source: &computev1alpha1.VirtualMachineRootDisk_Disk{Disk: "probe"}},
+						Devices:   []*computev1alpha1.VirtualMachineDevice{{Node: "nowhere", Name: "gpu0"}},
+					},
+				}}))
+				return err
+			}, connect.CodeFailedPrecondition},
 			// The container has no machine, as the controllers do not run here,
 			// so a caller who may read its logs is told so.
 			{projectScope("web"), logs, func() error {
@@ -320,7 +334,7 @@ func TestTestPermissionsChecksItsRequest(t *testing.T) {
 			all = append(all, r.Group+"."+r.Plural+"."+v)
 		}
 	}
-	all = append(all, tcreate, "compute.machines.logs", exec, "compute.machines.ssh", "network.publicendpoints.access", "storage.fileshares.browse", suse, monread)
+	all = append(all, tcreate, "compute.machines.logs", exec, "compute.machines.ssh", "network.publicendpoints.access", "storage.fileshares.browse", suse, monread, devgive)
 	for chunk := range slices.Chunk(all, 100) {
 		if _, err := testPermissions(e.as(root), platformScope(), chunk...); err != nil {
 			t.Errorf("asking for known permissions: %v", err)

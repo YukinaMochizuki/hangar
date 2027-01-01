@@ -11,6 +11,7 @@ package chvm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/guest/bootdisk"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/chguest"
+	"github.com/YukinaMochizuki/hangar/internal/node/driver/hostpci"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/keylock"
 )
 
@@ -114,8 +116,12 @@ type Config struct {
 	dynamicOK bool
 	// etc, if set, replaces /etc, where the host's users and groups are.
 	etc string
-	// sysfs, if set, replaces /sys, where the host's online CPUs are.
-	sysfs string
+	// sysfs, if set, replaces /sys, where the host's online CPUs and PCI
+	// devices are, and vfio /dev/vfio.
+	sysfs, vfio string
+	// giveNode, if set, replaces giveNode, which a test that is not root
+	// cannot do.
+	giveNode func(path string, uid int) error
 	// removeAll, if set, replaces os.RemoveAll in removeRuntime.
 	removeAll func(string) error
 	// giveFile, if set, replaces giveFile, which a test that is not root
@@ -147,12 +153,17 @@ type Hypervisor struct {
 	// VM is started into one, so no sweep stops a slice a VM is starting
 	// in and no update leaves out a VM starting.
 	pools sync.Mutex
+	// devices is held while a VM is given its PCI devices, until its unit
+	// has started, and while they are taken back, so no two VMs are given
+	// one and none loses one given since.
+	devices sync.Mutex
 	// memEvents is MemoryEvents, signalled through pressure.
 	memEvents chan struct{}
 	pressure  pressure
 	procUsers func() (map[uint32]bool, error)
 	removeAll func(string) error
 	giveFile  func(path string, gid int) error
+	giveNode  func(path string, uid int) error
 	disownTPM func(path string) error
 	// nrOpen is the host's nr_open, a TPM VM's swtpm's RLIMIT_NOFILE.
 	nrOpen uint64
@@ -193,6 +204,8 @@ func New(ctx context.Context, cfg Config) (*Hypervisor, error) {
 	if cfg.cgroupRoot == "" {
 		cfg.cgroupRoot = "/sys/fs/cgroup"
 	}
+	cfg.sysfs = cmp.Or(cfg.sysfs, hostpci.DefaultSysfs)
+	cfg.vfio = cmp.Or(cfg.vfio, defaultVFIO)
 	if err := cfg.VMUsers.checkFree(cfg.etc); err != nil {
 		return nil, err
 	}
@@ -257,6 +270,10 @@ func New(ctx context.Context, cfg Config) (*Hypervisor, error) {
 	if h.giveFile == nil {
 		h.giveFile = giveFile
 	}
+	h.giveNode = cfg.giveNode
+	if h.giveNode == nil {
+		h.giveNode = giveNode
+	}
 	h.disownTPM = cfg.disownTPM
 	if h.disownTPM == nil {
 		h.disownTPM = disownTPMDir
@@ -286,9 +303,6 @@ func New(ctx context.Context, cfg Config) (*Hypervisor, error) {
 	}
 	cpus := cfg.MachineCPUs
 	if len(cpus) == 0 {
-		if cfg.sysfs == "" {
-			cfg.sysfs = "/sys"
-		}
 		var err error
 		if cpus, err = onlineCPUs(cfg.sysfs); err != nil {
 			h.sd.close()
@@ -423,6 +437,7 @@ func (h *Hypervisor) vm(uid string, unit *unitState) (driver.VM, bool, error) {
 		LastOOMKill: lastOOMKill(dir),
 		MachineUID:  uid, Machine: ln.Spec.Machine, Mounts: ln.Spec.Mounts, SpecHash: ln.Hash, Run: ln.Spec.Run, Interfaces: ln.Spec.Interfaces, RootSize: ln.Spec.Root.Size,
 		VCPUs: ln.Spec.VCPUs, MemoryMiB: ln.Spec.MemoryMiB, Firmware: ln.Spec.Firmware, FileShareServer: ln.Spec.FileShareServer != nil, Pool: ln.Spec.Pool(),
+		Devices: ln.Spec.Devices,
 	}
 	for _, v := range ln.Spec.Disks {
 		vm.DiskSizes = append(vm.DiskSizes, v.Size)
@@ -568,8 +583,23 @@ func (h *Hypervisor) Start(ctx context.Context, spec driver.VMSpec) error {
 			return err
 		}
 	}
-
 	dir := h.dir(uid)
+	// What the VM had when it last ran goes back before its spec does.
+	last, err := readLaunch(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if len(spec.Devices) > 0 || len(last.Spec.Devices) > 0 {
+		h.devices.Lock()
+		defer h.devices.Unlock()
+		if err := h.devicesFree(ctx, spec); err != nil {
+			return err
+		}
+		if err := h.takeDevices(last); err != nil {
+			return err
+		}
+	}
+
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -628,6 +658,11 @@ func (h *Hypervisor) Start(ctx context.Context, spec driver.VMSpec) error {
 	}
 	if c := spec.Converter; c != nil {
 		if err := h.giveFile(c.File, int(user)); err != nil {
+			return err
+		}
+	}
+	if len(spec.Devices) > 0 {
+		if sb.VFIO, err = h.giveDevices(spec, user); err != nil {
 			return err
 		}
 	}
@@ -830,6 +865,9 @@ func checkSpec(s driver.VMSpec) error {
 	}
 	if err := computeapi.CheckSystemSerialNumber(s.SystemSerialNumber); err != nil {
 		return fmt.Errorf("machine %s: system serial number: %w", s.MachineUID, err)
+	}
+	if err := checkDevices(s); err != nil {
+		return err
 	}
 	if s.TPM && !s.Firmware {
 		return fmt.Errorf("machine %s: only a firmware VM has a TPM", s.MachineUID)
@@ -1077,6 +1115,15 @@ func (h *Hypervisor) removeRuntime(dir string) error {
 	}
 	if err != nil {
 		return err
+	}
+	// Before the spec file goes, which frees the VM's id.
+	if ln, err := readLaunch(dir); err == nil && len(ln.Spec.Devices) != 0 {
+		h.devices.Lock()
+		err := h.takeDevices(ln)
+		h.devices.Unlock()
+		if err != nil {
+			return err
+		}
 	}
 	kept := 0
 	for _, e := range entries {

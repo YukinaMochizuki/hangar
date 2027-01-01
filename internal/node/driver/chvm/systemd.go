@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -156,6 +157,8 @@ type sandbox struct {
 	NoFile uint64
 	// Disks is how many disks Cloud Hypervisor serves.
 	Disks int
+	// VFIO are the VFIO devices of the VM's PCI devices.
+	VFIO []string
 }
 
 // vmTasks are the unit's tasks past two per vCPU and its disks' I/O
@@ -288,7 +291,7 @@ func (sb sandbox) props(spec driver.VMSpec) []sd.Property {
 		property("PrivateNetwork", true),
 		property("PrivateIPC", true),
 		property("DevicePolicy", "closed"),
-		property("DeviceAllow", devices(spec)),
+		property("DeviceAllow", append(devices(spec), sb.vfioDevices()...)),
 		property("CapabilityBoundingSet", caps),
 		property("AmbientCapabilities", uint64(0)),
 		property("NoNewPrivileges", true),
@@ -321,6 +324,14 @@ func (sb sandbox) props(spec driver.VMSpec) []sd.Property {
 		noSwap(),
 		property("TasksMax", unitTasks(spec, sb.Disks)),
 	}
+	if len(sb.VFIO) > 0 {
+		props = append(props,
+			// The guest's memory, which its devices reach, is locked whole;
+			// MemoryMax bounds it.
+			property("LimitMEMLOCK", uint64(math.MaxUint64)),
+			property("RestartPreventExitStatus", exitStatusSet{Codes: []int32{ExitDevice}, Signals: []int32{}}),
+		)
+	}
 	if spec.TPM {
 		props = append(props,
 			// The key, root's alone in the unit, read by the launcher.
@@ -330,6 +341,14 @@ func (sb sandbox) props(spec driver.VMSpec) []sd.Property {
 		)
 	}
 	return props
+}
+
+func (sb sandbox) vfioDevices() []pathPair {
+	var out []pathPair
+	for _, path := range sb.VFIO {
+		out = append(out, pathPair{path, "rw"})
+	}
+	return out
 }
 
 // dbusSystemd is systemd over D-Bus. It follows the driver's units and

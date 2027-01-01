@@ -64,6 +64,21 @@
       },
       "type": "object"
     },
+    "hangar.compute.v1alpha1.VirtualMachineDevice": {
+      "additionalProperties": false,
+      "description": "VirtualMachineDevice is a host PCI device given to a VM.",
+      "properties": {
+        "name": {
+          "description": "Names the device, as the node's status.devices lists it, such as \"gpu0\". Every function of it comes with it.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Names the Node the device is in.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "hangar.compute.v1alpha1.VirtualMachineDisk": {
       "additionalProperties": false,
       "description": "VirtualMachineDisk is a Disk attached to a VM.",
@@ -203,6 +218,13 @@
       "additionalProperties": false,
       "description": "VirtualMachineSpec is the desired state of a virtual machine.",
       "properties": {
+        "devices": {
+          "description": "Host PCI devices, such as a GPU, given to the VM whole, at most 4, each once and all of one node, where the VM then runs. Only a platform administrator sets or changes them. A device is one VM's at a time, whether or not the VM runs, until the VM lists it no more or is gone. The VM's memory is locked on its node while it runs, so resources.memory_reserved is all of it and resources.cpu_baseline is 100. A VM with one can never move to another node running, nor have its running state saved. Changing them restarts the VM. See docs/decisions/pci-passthrough.md.",
+          "items": {
+            "$ref": "#/$defs/hangar.compute.v1alpha1.VirtualMachineDevice"
+          },
+          "type": "array"
+        },
         "disks": {
           "description": "Disks attached after the root disk, in this order.",
           "items": {

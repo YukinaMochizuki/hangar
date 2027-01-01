@@ -183,7 +183,10 @@ type NodeStatus struct {
 	// The IPv4 address the host itself holds on its uplink, such as
 	// "10.20.0.5": the next hop a company router routes a STATIC_ROUTE
 	// IPv4Pool to (docs/decisions/routed-networks.md). Empty when unknown.
-	UplinkIpv4    string `protobuf:"bytes,11,opt,name=uplink_ipv4,json=uplinkIpv4,proto3" json:"uplink_ipv4,omitempty"`
+	UplinkIpv4 string `protobuf:"bytes,11,opt,name=uplink_ipv4,json=uplinkIpv4,proto3" json:"uplink_ipv4,omitempty"`
+	// The PCI devices the host's settings offer to VMs, in the order they
+	// are set there (docs/runbook/host-bootstrap.md).
+	Devices       []*NodeDevice `protobuf:"bytes,12,rep,name=devices,proto3" json:"devices,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -295,6 +298,98 @@ func (x *NodeStatus) GetUplinkIpv4() string {
 	return ""
 }
 
+func (x *NodeStatus) GetDevices() []*NodeDevice {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+// NodeDevice is a PCI device of the host a VM can be given whole.
+type NodeDevice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A DNS-1123 label, unique on the node, such as "gpu0".
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// What the device is, such as "NVIDIA Corporation GB206 [GeForce RTX 5060
+	// Ti]", or its vendor and device ids where the host has no name for them.
+	Model string `protobuf:"bytes,2,opt,name=model,proto3" json:"model,omitempty"`
+	// The PCI addresses of its functions, such as "0000:01:00.0": the whole
+	// IOMMU group, which goes to one VM together.
+	Addresses []string `protobuf:"bytes,3,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// Whether a VM can start with it. False keeps a VM given it from
+	// starting, and message says why.
+	Usable bool `protobuf:"varint,4,opt,name=usable,proto3" json:"usable,omitempty"`
+	// Why it is not usable, for people; empty while it is.
+	Message       string `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NodeDevice) Reset() {
+	*x = NodeDevice{}
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NodeDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NodeDevice) ProtoMessage() {}
+
+func (x *NodeDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NodeDevice.ProtoReflect.Descriptor instead.
+func (*NodeDevice) Descriptor() ([]byte, []int) {
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *NodeDevice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *NodeDevice) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *NodeDevice) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+func (x *NodeDevice) GetUsable() bool {
+	if x != nil {
+		return x.Usable
+	}
+	return false
+}
+
+func (x *NodeDevice) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 // NodeResources is an amount of compute. Each field is a quantity in
 // Kubernetes syntax; empty means the node does not report it.
 type NodeResources struct {
@@ -308,7 +403,7 @@ type NodeResources struct {
 
 func (x *NodeResources) Reset() {
 	*x = NodeResources{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[3]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -320,7 +415,7 @@ func (x *NodeResources) String() string {
 func (*NodeResources) ProtoMessage() {}
 
 func (x *NodeResources) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[3]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -333,7 +428,7 @@ func (x *NodeResources) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeResources.ProtoReflect.Descriptor instead.
 func (*NodeResources) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{3}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *NodeResources) GetCpu() string {
@@ -366,7 +461,7 @@ type GetNodeRequest struct {
 
 func (x *GetNodeRequest) Reset() {
 	*x = GetNodeRequest{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[4]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +473,7 @@ func (x *GetNodeRequest) String() string {
 func (*GetNodeRequest) ProtoMessage() {}
 
 func (x *GetNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[4]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +486,7 @@ func (x *GetNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeRequest.ProtoReflect.Descriptor instead.
 func (*GetNodeRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{4}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetNodeRequest) GetName() string {
@@ -410,7 +505,7 @@ type GetNodeResponse struct {
 
 func (x *GetNodeResponse) Reset() {
 	*x = GetNodeResponse{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[5]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -422,7 +517,7 @@ func (x *GetNodeResponse) String() string {
 func (*GetNodeResponse) ProtoMessage() {}
 
 func (x *GetNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[5]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -435,7 +530,7 @@ func (x *GetNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeResponse.ProtoReflect.Descriptor instead.
 func (*GetNodeResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{5}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetNodeResponse) GetNode() *Node {
@@ -456,7 +551,7 @@ type ListNodesRequest struct {
 
 func (x *ListNodesRequest) Reset() {
 	*x = ListNodesRequest{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[6]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -468,7 +563,7 @@ func (x *ListNodesRequest) String() string {
 func (*ListNodesRequest) ProtoMessage() {}
 
 func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[6]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -481,7 +576,7 @@ func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesRequest.ProtoReflect.Descriptor instead.
 func (*ListNodesRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{6}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListNodesRequest) GetLabelSelector() string {
@@ -516,7 +611,7 @@ type ListNodesResponse struct {
 
 func (x *ListNodesResponse) Reset() {
 	*x = ListNodesResponse{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[7]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -528,7 +623,7 @@ func (x *ListNodesResponse) String() string {
 func (*ListNodesResponse) ProtoMessage() {}
 
 func (x *ListNodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[7]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -541,7 +636,7 @@ func (x *ListNodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesResponse.ProtoReflect.Descriptor instead.
 func (*ListNodesResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{7}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListNodesResponse) GetItems() []*Node {
@@ -575,7 +670,7 @@ type WatchNodesRequest struct {
 
 func (x *WatchNodesRequest) Reset() {
 	*x = WatchNodesRequest{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[8]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -587,7 +682,7 @@ func (x *WatchNodesRequest) String() string {
 func (*WatchNodesRequest) ProtoMessage() {}
 
 func (x *WatchNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[8]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -600,7 +695,7 @@ func (x *WatchNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchNodesRequest.ProtoReflect.Descriptor instead.
 func (*WatchNodesRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{8}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *WatchNodesRequest) GetLabelSelector() string {
@@ -628,7 +723,7 @@ type WatchNodesResponse struct {
 
 func (x *WatchNodesResponse) Reset() {
 	*x = WatchNodesResponse{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[9]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -640,7 +735,7 @@ func (x *WatchNodesResponse) String() string {
 func (*WatchNodesResponse) ProtoMessage() {}
 
 func (x *WatchNodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[9]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -653,7 +748,7 @@ func (x *WatchNodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchNodesResponse.ProtoReflect.Descriptor instead.
 func (*WatchNodesResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{9}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *WatchNodesResponse) GetType() v1.EventType {
@@ -688,7 +783,7 @@ type ApplyNodeRequest struct {
 
 func (x *ApplyNodeRequest) Reset() {
 	*x = ApplyNodeRequest{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[10]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -700,7 +795,7 @@ func (x *ApplyNodeRequest) String() string {
 func (*ApplyNodeRequest) ProtoMessage() {}
 
 func (x *ApplyNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[10]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -713,7 +808,7 @@ func (x *ApplyNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyNodeRequest.ProtoReflect.Descriptor instead.
 func (*ApplyNodeRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{10}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ApplyNodeRequest) GetNode() *Node {
@@ -741,7 +836,7 @@ type ApplyNodeResponse struct {
 
 func (x *ApplyNodeResponse) Reset() {
 	*x = ApplyNodeResponse{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[11]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +848,7 @@ func (x *ApplyNodeResponse) String() string {
 func (*ApplyNodeResponse) ProtoMessage() {}
 
 func (x *ApplyNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[11]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +861,7 @@ func (x *ApplyNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyNodeResponse.ProtoReflect.Descriptor instead.
 func (*ApplyNodeResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{11}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ApplyNodeResponse) GetNode() *Node {
@@ -800,7 +895,7 @@ type DeleteNodeRequest struct {
 
 func (x *DeleteNodeRequest) Reset() {
 	*x = DeleteNodeRequest{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[12]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -812,7 +907,7 @@ func (x *DeleteNodeRequest) String() string {
 func (*DeleteNodeRequest) ProtoMessage() {}
 
 func (x *DeleteNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[12]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -825,7 +920,7 @@ func (x *DeleteNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNodeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteNodeRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{12}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeleteNodeRequest) GetName() string {
@@ -852,7 +947,7 @@ type DeleteNodeResponse struct {
 
 func (x *DeleteNodeResponse) Reset() {
 	*x = DeleteNodeResponse{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[13]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -864,7 +959,7 @@ func (x *DeleteNodeResponse) String() string {
 func (*DeleteNodeResponse) ProtoMessage() {}
 
 func (x *DeleteNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[13]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -877,7 +972,7 @@ func (x *DeleteNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteNodeResponse.ProtoReflect.Descriptor instead.
 func (*DeleteNodeResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{13}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DeleteNodeResponse) GetNode() *Node {
@@ -905,7 +1000,7 @@ type UpdateNodeStatusRequest struct {
 
 func (x *UpdateNodeStatusRequest) Reset() {
 	*x = UpdateNodeStatusRequest{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[14]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1012,7 @@ func (x *UpdateNodeStatusRequest) String() string {
 func (*UpdateNodeStatusRequest) ProtoMessage() {}
 
 func (x *UpdateNodeStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[14]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1025,7 @@ func (x *UpdateNodeStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNodeStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNodeStatusRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{14}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *UpdateNodeStatusRequest) GetName() string {
@@ -963,7 +1058,7 @@ type UpdateNodeStatusResponse struct {
 
 func (x *UpdateNodeStatusResponse) Reset() {
 	*x = UpdateNodeStatusResponse{}
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[15]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -975,7 +1070,7 @@ func (x *UpdateNodeStatusResponse) String() string {
 func (*UpdateNodeStatusResponse) ProtoMessage() {}
 
 func (x *UpdateNodeStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[15]
+	mi := &file_hangar_compute_v1alpha1_node_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -988,7 +1083,7 @@ func (x *UpdateNodeStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNodeStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateNodeStatusResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{15}
+	return file_hangar_compute_v1alpha1_node_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateNodeStatusResponse) GetNode() *Node {
@@ -1012,7 +1107,7 @@ const file_hangar_compute_v1alpha1_node_proto_rawDesc = "" +
 	"\x06status\x18\x05 \x01(\v2#.hangar.compute.v1alpha1.NodeStatusR\x06status:\x13\x8a\xb5\x18\x0f\n" +
 	"\x04Node\x12\x05nodes \x02\"0\n" +
 	"\bNodeSpec\x12$\n" +
-	"\runschedulable\x18\x01 \x01(\bR\runschedulable\"\xce\x04\n" +
+	"\runschedulable\x18\x01 \x01(\bR\runschedulable\"\x8d\x05\n" +
 	"\n" +
 	"NodeStatus\x12/\n" +
 	"\x13observed_generation\x18\x01 \x01(\x03R\x12observedGeneration\x129\n" +
@@ -1031,7 +1126,15 @@ const file_hangar_compute_v1alpha1_node_proto_rawDesc = "" +
 	"\x14custom_image_uploads\x18\n" +
 	" \x01(\bR\x12customImageUploads\x12\x1f\n" +
 	"\vuplink_ipv4\x18\v \x01(\tR\n" +
-	"uplinkIpv4\"l\n" +
+	"uplinkIpv4\x12=\n" +
+	"\adevices\x18\f \x03(\v2#.hangar.compute.v1alpha1.NodeDeviceR\adevices\"\x86\x01\n" +
+	"\n" +
+	"NodeDevice\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05model\x18\x02 \x01(\tR\x05model\x12\x1c\n" +
+	"\taddresses\x18\x03 \x03(\tR\taddresses\x12\x16\n" +
+	"\x06usable\x18\x04 \x01(\bR\x06usable\x12\x18\n" +
+	"\amessage\x18\x05 \x01(\tR\amessage\"l\n" +
 	"\rNodeResources\x12\x10\n" +
 	"\x03cpu\x18\x03 \x01(\tR\x03cpu\x12\x16\n" +
 	"\x06memory\x18\x04 \x01(\tR\x06memory\x12\x12\n" +
@@ -1102,65 +1205,67 @@ func file_hangar_compute_v1alpha1_node_proto_rawDescGZIP() []byte {
 	return file_hangar_compute_v1alpha1_node_proto_rawDescData
 }
 
-var file_hangar_compute_v1alpha1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_hangar_compute_v1alpha1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_hangar_compute_v1alpha1_node_proto_goTypes = []any{
 	(*Node)(nil),                     // 0: hangar.compute.v1alpha1.Node
 	(*NodeSpec)(nil),                 // 1: hangar.compute.v1alpha1.NodeSpec
 	(*NodeStatus)(nil),               // 2: hangar.compute.v1alpha1.NodeStatus
-	(*NodeResources)(nil),            // 3: hangar.compute.v1alpha1.NodeResources
-	(*GetNodeRequest)(nil),           // 4: hangar.compute.v1alpha1.GetNodeRequest
-	(*GetNodeResponse)(nil),          // 5: hangar.compute.v1alpha1.GetNodeResponse
-	(*ListNodesRequest)(nil),         // 6: hangar.compute.v1alpha1.ListNodesRequest
-	(*ListNodesResponse)(nil),        // 7: hangar.compute.v1alpha1.ListNodesResponse
-	(*WatchNodesRequest)(nil),        // 8: hangar.compute.v1alpha1.WatchNodesRequest
-	(*WatchNodesResponse)(nil),       // 9: hangar.compute.v1alpha1.WatchNodesResponse
-	(*ApplyNodeRequest)(nil),         // 10: hangar.compute.v1alpha1.ApplyNodeRequest
-	(*ApplyNodeResponse)(nil),        // 11: hangar.compute.v1alpha1.ApplyNodeResponse
-	(*DeleteNodeRequest)(nil),        // 12: hangar.compute.v1alpha1.DeleteNodeRequest
-	(*DeleteNodeResponse)(nil),       // 13: hangar.compute.v1alpha1.DeleteNodeResponse
-	(*UpdateNodeStatusRequest)(nil),  // 14: hangar.compute.v1alpha1.UpdateNodeStatusRequest
-	(*UpdateNodeStatusResponse)(nil), // 15: hangar.compute.v1alpha1.UpdateNodeStatusResponse
-	(*v1.ObjectMeta)(nil),            // 16: hangar.meta.v1.ObjectMeta
-	(*v1.Condition)(nil),             // 17: hangar.meta.v1.Condition
-	(*timestamppb.Timestamp)(nil),    // 18: google.protobuf.Timestamp
-	(*Placement)(nil),                // 19: hangar.compute.v1alpha1.Placement
-	(v1.EventType)(0),                // 20: hangar.meta.v1.EventType
+	(*NodeDevice)(nil),               // 3: hangar.compute.v1alpha1.NodeDevice
+	(*NodeResources)(nil),            // 4: hangar.compute.v1alpha1.NodeResources
+	(*GetNodeRequest)(nil),           // 5: hangar.compute.v1alpha1.GetNodeRequest
+	(*GetNodeResponse)(nil),          // 6: hangar.compute.v1alpha1.GetNodeResponse
+	(*ListNodesRequest)(nil),         // 7: hangar.compute.v1alpha1.ListNodesRequest
+	(*ListNodesResponse)(nil),        // 8: hangar.compute.v1alpha1.ListNodesResponse
+	(*WatchNodesRequest)(nil),        // 9: hangar.compute.v1alpha1.WatchNodesRequest
+	(*WatchNodesResponse)(nil),       // 10: hangar.compute.v1alpha1.WatchNodesResponse
+	(*ApplyNodeRequest)(nil),         // 11: hangar.compute.v1alpha1.ApplyNodeRequest
+	(*ApplyNodeResponse)(nil),        // 12: hangar.compute.v1alpha1.ApplyNodeResponse
+	(*DeleteNodeRequest)(nil),        // 13: hangar.compute.v1alpha1.DeleteNodeRequest
+	(*DeleteNodeResponse)(nil),       // 14: hangar.compute.v1alpha1.DeleteNodeResponse
+	(*UpdateNodeStatusRequest)(nil),  // 15: hangar.compute.v1alpha1.UpdateNodeStatusRequest
+	(*UpdateNodeStatusResponse)(nil), // 16: hangar.compute.v1alpha1.UpdateNodeStatusResponse
+	(*v1.ObjectMeta)(nil),            // 17: hangar.meta.v1.ObjectMeta
+	(*v1.Condition)(nil),             // 18: hangar.meta.v1.Condition
+	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
+	(*Placement)(nil),                // 20: hangar.compute.v1alpha1.Placement
+	(v1.EventType)(0),                // 21: hangar.meta.v1.EventType
 }
 var file_hangar_compute_v1alpha1_node_proto_depIdxs = []int32{
-	16, // 0: hangar.compute.v1alpha1.Node.metadata:type_name -> hangar.meta.v1.ObjectMeta
+	17, // 0: hangar.compute.v1alpha1.Node.metadata:type_name -> hangar.meta.v1.ObjectMeta
 	1,  // 1: hangar.compute.v1alpha1.Node.spec:type_name -> hangar.compute.v1alpha1.NodeSpec
 	2,  // 2: hangar.compute.v1alpha1.Node.status:type_name -> hangar.compute.v1alpha1.NodeStatus
-	17, // 3: hangar.compute.v1alpha1.NodeStatus.conditions:type_name -> hangar.meta.v1.Condition
-	3,  // 4: hangar.compute.v1alpha1.NodeStatus.capacity:type_name -> hangar.compute.v1alpha1.NodeResources
-	3,  // 5: hangar.compute.v1alpha1.NodeStatus.allocatable:type_name -> hangar.compute.v1alpha1.NodeResources
-	18, // 6: hangar.compute.v1alpha1.NodeStatus.last_heartbeat_time:type_name -> google.protobuf.Timestamp
-	19, // 7: hangar.compute.v1alpha1.NodeStatus.placement:type_name -> hangar.compute.v1alpha1.Placement
-	0,  // 8: hangar.compute.v1alpha1.GetNodeResponse.node:type_name -> hangar.compute.v1alpha1.Node
-	0,  // 9: hangar.compute.v1alpha1.ListNodesResponse.items:type_name -> hangar.compute.v1alpha1.Node
-	20, // 10: hangar.compute.v1alpha1.WatchNodesResponse.type:type_name -> hangar.meta.v1.EventType
-	0,  // 11: hangar.compute.v1alpha1.WatchNodesResponse.node:type_name -> hangar.compute.v1alpha1.Node
-	0,  // 12: hangar.compute.v1alpha1.ApplyNodeRequest.node:type_name -> hangar.compute.v1alpha1.Node
-	0,  // 13: hangar.compute.v1alpha1.ApplyNodeResponse.node:type_name -> hangar.compute.v1alpha1.Node
-	0,  // 14: hangar.compute.v1alpha1.DeleteNodeResponse.node:type_name -> hangar.compute.v1alpha1.Node
-	2,  // 15: hangar.compute.v1alpha1.UpdateNodeStatusRequest.status:type_name -> hangar.compute.v1alpha1.NodeStatus
-	0,  // 16: hangar.compute.v1alpha1.UpdateNodeStatusResponse.node:type_name -> hangar.compute.v1alpha1.Node
-	4,  // 17: hangar.compute.v1alpha1.NodeService.GetNode:input_type -> hangar.compute.v1alpha1.GetNodeRequest
-	6,  // 18: hangar.compute.v1alpha1.NodeService.ListNodes:input_type -> hangar.compute.v1alpha1.ListNodesRequest
-	8,  // 19: hangar.compute.v1alpha1.NodeService.WatchNodes:input_type -> hangar.compute.v1alpha1.WatchNodesRequest
-	10, // 20: hangar.compute.v1alpha1.NodeService.ApplyNode:input_type -> hangar.compute.v1alpha1.ApplyNodeRequest
-	12, // 21: hangar.compute.v1alpha1.NodeService.DeleteNode:input_type -> hangar.compute.v1alpha1.DeleteNodeRequest
-	14, // 22: hangar.compute.v1alpha1.NodeService.UpdateNodeStatus:input_type -> hangar.compute.v1alpha1.UpdateNodeStatusRequest
-	5,  // 23: hangar.compute.v1alpha1.NodeService.GetNode:output_type -> hangar.compute.v1alpha1.GetNodeResponse
-	7,  // 24: hangar.compute.v1alpha1.NodeService.ListNodes:output_type -> hangar.compute.v1alpha1.ListNodesResponse
-	9,  // 25: hangar.compute.v1alpha1.NodeService.WatchNodes:output_type -> hangar.compute.v1alpha1.WatchNodesResponse
-	11, // 26: hangar.compute.v1alpha1.NodeService.ApplyNode:output_type -> hangar.compute.v1alpha1.ApplyNodeResponse
-	13, // 27: hangar.compute.v1alpha1.NodeService.DeleteNode:output_type -> hangar.compute.v1alpha1.DeleteNodeResponse
-	15, // 28: hangar.compute.v1alpha1.NodeService.UpdateNodeStatus:output_type -> hangar.compute.v1alpha1.UpdateNodeStatusResponse
-	23, // [23:29] is the sub-list for method output_type
-	17, // [17:23] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	18, // 3: hangar.compute.v1alpha1.NodeStatus.conditions:type_name -> hangar.meta.v1.Condition
+	4,  // 4: hangar.compute.v1alpha1.NodeStatus.capacity:type_name -> hangar.compute.v1alpha1.NodeResources
+	4,  // 5: hangar.compute.v1alpha1.NodeStatus.allocatable:type_name -> hangar.compute.v1alpha1.NodeResources
+	19, // 6: hangar.compute.v1alpha1.NodeStatus.last_heartbeat_time:type_name -> google.protobuf.Timestamp
+	20, // 7: hangar.compute.v1alpha1.NodeStatus.placement:type_name -> hangar.compute.v1alpha1.Placement
+	3,  // 8: hangar.compute.v1alpha1.NodeStatus.devices:type_name -> hangar.compute.v1alpha1.NodeDevice
+	0,  // 9: hangar.compute.v1alpha1.GetNodeResponse.node:type_name -> hangar.compute.v1alpha1.Node
+	0,  // 10: hangar.compute.v1alpha1.ListNodesResponse.items:type_name -> hangar.compute.v1alpha1.Node
+	21, // 11: hangar.compute.v1alpha1.WatchNodesResponse.type:type_name -> hangar.meta.v1.EventType
+	0,  // 12: hangar.compute.v1alpha1.WatchNodesResponse.node:type_name -> hangar.compute.v1alpha1.Node
+	0,  // 13: hangar.compute.v1alpha1.ApplyNodeRequest.node:type_name -> hangar.compute.v1alpha1.Node
+	0,  // 14: hangar.compute.v1alpha1.ApplyNodeResponse.node:type_name -> hangar.compute.v1alpha1.Node
+	0,  // 15: hangar.compute.v1alpha1.DeleteNodeResponse.node:type_name -> hangar.compute.v1alpha1.Node
+	2,  // 16: hangar.compute.v1alpha1.UpdateNodeStatusRequest.status:type_name -> hangar.compute.v1alpha1.NodeStatus
+	0,  // 17: hangar.compute.v1alpha1.UpdateNodeStatusResponse.node:type_name -> hangar.compute.v1alpha1.Node
+	5,  // 18: hangar.compute.v1alpha1.NodeService.GetNode:input_type -> hangar.compute.v1alpha1.GetNodeRequest
+	7,  // 19: hangar.compute.v1alpha1.NodeService.ListNodes:input_type -> hangar.compute.v1alpha1.ListNodesRequest
+	9,  // 20: hangar.compute.v1alpha1.NodeService.WatchNodes:input_type -> hangar.compute.v1alpha1.WatchNodesRequest
+	11, // 21: hangar.compute.v1alpha1.NodeService.ApplyNode:input_type -> hangar.compute.v1alpha1.ApplyNodeRequest
+	13, // 22: hangar.compute.v1alpha1.NodeService.DeleteNode:input_type -> hangar.compute.v1alpha1.DeleteNodeRequest
+	15, // 23: hangar.compute.v1alpha1.NodeService.UpdateNodeStatus:input_type -> hangar.compute.v1alpha1.UpdateNodeStatusRequest
+	6,  // 24: hangar.compute.v1alpha1.NodeService.GetNode:output_type -> hangar.compute.v1alpha1.GetNodeResponse
+	8,  // 25: hangar.compute.v1alpha1.NodeService.ListNodes:output_type -> hangar.compute.v1alpha1.ListNodesResponse
+	10, // 26: hangar.compute.v1alpha1.NodeService.WatchNodes:output_type -> hangar.compute.v1alpha1.WatchNodesResponse
+	12, // 27: hangar.compute.v1alpha1.NodeService.ApplyNode:output_type -> hangar.compute.v1alpha1.ApplyNodeResponse
+	14, // 28: hangar.compute.v1alpha1.NodeService.DeleteNode:output_type -> hangar.compute.v1alpha1.DeleteNodeResponse
+	16, // 29: hangar.compute.v1alpha1.NodeService.UpdateNodeStatus:output_type -> hangar.compute.v1alpha1.UpdateNodeStatusResponse
+	24, // [24:30] is the sub-list for method output_type
+	18, // [18:24] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_hangar_compute_v1alpha1_node_proto_init() }
@@ -1169,15 +1274,15 @@ func file_hangar_compute_v1alpha1_node_proto_init() {
 		return
 	}
 	file_hangar_compute_v1alpha1_placement_proto_init()
-	file_hangar_compute_v1alpha1_node_proto_msgTypes[12].OneofWrappers = []any{}
-	file_hangar_compute_v1alpha1_node_proto_msgTypes[14].OneofWrappers = []any{}
+	file_hangar_compute_v1alpha1_node_proto_msgTypes[13].OneofWrappers = []any{}
+	file_hangar_compute_v1alpha1_node_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_compute_v1alpha1_node_proto_rawDesc), len(file_hangar_compute_v1alpha1_node_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

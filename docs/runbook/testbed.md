@@ -46,6 +46,29 @@ of memory and 20 GB of disk is enough. As a user with sudo:
    waits on it under the same global dirty limit, which wedged a full
    `make e2e-host` with tasks stuck in D state.
 
+### An emulated PCI device
+
+A testbed rarely has an IOMMU. QEMU emulates one, and an NVMe disk beside a
+network card in one IOMMU group, as a graphics card is with its audio, for a
+host inside the testbed VM:
+
+```sh
+qemu-system-x86_64 -machine q35,accel=kvm,kernel-irqchip=split -cpu host -smp 8 -m 8192 \
+  -device intel-iommu,intremap=on,caching-mode=on \
+  -drive file=host.qcow2,if=virtio -drive file=seed.img,if=virtio,format=raw \
+  -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
+  -device pcie-root-port,id=rp1,bus=pcie.0,chassis=1,addr=8 \
+  -drive file=nvme.raw,if=none,id=nv,format=raw \
+  -device nvme,drive=nv,serial=emu1,bus=rp1,addr=0.0,multifunction=on \
+  -device e1000e,bus=rp1,addr=0.1 -display none
+```
+
+There, `deploy/host/bootstrap.sh --only pci` with
+`HANGAR_PCI_DEVICES="disk0=0000:01:00.0"` and a restart show whether the two go
+to `vfio-pci` before the host's `nvme` and `e1000e` see them, which depends on
+what makes the initramfs: dracut on Ubuntu 26.04, initramfs-tools on 24.04.
+Guests in it are a third level of virtualization, and take minutes to boot.
+
 ## Run
 
 ```sh
@@ -145,6 +168,13 @@ node agent's memory pools without an apiserver (`node.MemoryPools`, which
 cache at disk speed beside a Standard one, and a second Standard one
 started then must wait for their balloons; it fails on any OOM kill on the
 testbed, and takes some five minutes.
+`HANGAR_TESTBED_PCI_DEVICE=0000:01:00.0,0000:01:00.1` also runs
+`TestAVMWithAPCIDevice`, which gives an Ubuntu VM those functions, all of one
+IOMMU group and `vfio-pci`'s already, an NVMe disk first, **whose first 4 KiB
+it overwrites**. The disk must still hold what the boot before wrote after the
+guest reboots, Cloud Hypervisor is killed and the VM is stopped and started,
+with Cloud Hypervisor the VM's user and its memory locked. It never needs a
+real card: "An emulated PCI device" above makes a testbed with one.
 `TestFreedMemoryReturns`, which runs every time, has a 2 GiB guest fill
 and free 1 GiB and fails unless its unit gives most of it back to the host
 within 30 s, through free page reporting; it takes about two minutes.

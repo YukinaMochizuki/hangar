@@ -807,6 +807,9 @@ func (mv *move) gather(ctx context.Context) error {
 				continue
 			}
 			owner := &movedMachine{r: r, obj: obj}
+			if len(owner.vm().GetSpec().GetDevices()) > 0 && !s.mayGiveDevices(mv.p) {
+				return denied("only platform administrators move virtual machine %s: it has devices of its node (spec.devices)", o.GetName())
+			}
 			mv.owners = append(mv.owners, owner)
 			mv.in[owner.key()] = true
 			mobj, err := s.get(ctx, registry.Machine, resource.Key{Project: mv.from(), Name: owner.machineName()})

@@ -202,6 +202,10 @@ func validateVirtualMachine(ctx context.Context, s *Server, p auth.Principal, ol
 	if n := vendorDataSize(vm, s.cfg.SSHCA.PublicKey()); n > maxVendorData {
 		return invalid("spec.ssh_authorized_keys: %d bytes once quoted as the guest's vendor-data, at most %d", n, maxVendorData)
 	}
+	oldVM, _ := old.(*computev1alpha1.VirtualMachine)
+	if err := s.validateVMDevices(ctx, p, oldVM, vm, sz.memory); err != nil {
+		return err
+	}
 	// Its resources and root disk parse: they were checked above.
 	cur, _ := vmShape(vm)
 	var was *machineShape
@@ -690,6 +694,9 @@ func vmMachineSpec(vm *computev1alpha1.VirtualMachine, caKey string) (*computev1
 	}
 	for _, f := range spec.GetFileShares() {
 		out.FileShares = append(out.FileShares, &computev1alpha1.MachineFileShare{FileShare: f.GetName(), ReadOnly: f.GetReadOnly()})
+	}
+	for _, d := range spec.GetDevices() {
+		out.Devices = append(out.Devices, &computev1alpha1.MachineDevice{Node: d.GetNode(), Name: d.GetName()})
 	}
 	return out, nil
 }

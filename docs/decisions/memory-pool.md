@@ -225,7 +225,8 @@ sold as. Tenants' pools stay as they are.
   change anything else (`tenancy-and-iam.md`). Its machines leave the
   pool as their node's room allows.
 - A FileShare's server is in no pool: its node holds its memory whole,
-  as before pools.
+  as before pools. So is a VM with PCI devices, which counts toward its
+  tenant's quota all the same (`pci-passthrough.md`).
 - A Shared machine's guest sees its memory move as its tenant's other
   machines use the pool: past its reservation, none of it is sure, page
   cache or not. A Shared container starts some seconds later than it

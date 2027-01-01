@@ -63,6 +63,16 @@ func (a *Agent) convergeFirmware(ctx context.Context, m *computev1alpha1.Machine
 	if spec, err = withMemoryShare(spec, m); err != nil {
 		return nil, err
 	}
+	lacks, err := a.addDevices(ctx, &spec, m)
+	if err != nil {
+		return nil, err
+	}
+	if lacks != "" && (vm == nil || !spec.Runs(*vm)) {
+		// A VM of another spec runs on meanwhile, as one waiting for memory.
+		a.gate.started(uid)
+		return notReady(phaseOf(vm), computeapi.ReasonDeviceNotUsable, lacks),
+			errors.Join(fmt.Errorf("%w: machine %s: %s", controller.ErrWaiting, spec.Machine, lacks), pending)
+	}
 	spec.CPULimit = a.credits.startLimit(m.GetMetadata().GetUid(), a.cfg.UsagePoll)
 	vm, obs, err := a.gateStart(ctx, &spec, vm)
 	if err != nil {

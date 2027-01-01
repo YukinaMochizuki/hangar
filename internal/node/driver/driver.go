@@ -1012,7 +1012,8 @@ type Interface struct {
 // gone. So does a TPM VM's TPM state, which goes with the log.
 type Hypervisor interface {
 	// Start runs the VM, or leaves it as it is if it already runs this exact
-	// spec. A VM running another spec is an error: stop it first.
+	// spec. A VM running another spec is an error: stop it first. So is a
+	// PCI device another running VM has.
 	Start(ctx context.Context, vm VMSpec) error
 	// Stop stops a machine's VM and forgets it, keeping its console log. A
 	// running guest is asked to stop its process first, as docker stop
@@ -1323,6 +1324,11 @@ type VMSpec struct {
 	Search      []string
 	// Run is what the guest runs.
 	Run RunSpec
+	// Devices are the host's PCI devices a firmware VM has for itself, all
+	// its memory locked while it runs (docs/decisions/pci-passthrough.md).
+	// Left out of the hash when empty, and their Addresses always: a name
+	// given another address is taken at the VM's next start.
+	Devices []PCIDevice `json:",omitempty"`
 	// Mounts are the Disks the guest mounts as volumes before Run starts.
 	// Left out of the hash when empty, as Disks are.
 	Mounts  []Mount `json:",omitempty"`
@@ -1370,6 +1376,32 @@ type VMSpec struct {
 	// credits are spent (docs/decisions/cpu-credits.md). It is no part of
 	// the hash: it changes while the VM runs (Hypervisor.SetCPULimit).
 	CPULimit int64 `json:",omitempty"`
+}
+
+// PCIDevice is a PCI device of the host given whole to a VM: its name, as
+// the host's administrator gave it, and the PCI addresses of its functions,
+// such as 0000:01:00.0, the named one first, every one of its IOMMU group.
+type PCIDevice struct {
+	Name      string
+	Addresses []string `json:",omitempty"`
+}
+
+// HostDevice is a PCI device the host offers VMs.
+type HostDevice struct {
+	PCIDevice
+	// Model names it for people, its vendor and device ids if nothing
+	// better is known; empty if it is not on the host.
+	Model string
+	// Problem says why no VM can start with it now; empty if one can, or
+	// has it.
+	Problem string
+}
+
+// HostDevices finds the PCI devices the host's administrator offers VMs.
+type HostDevices interface {
+	// HostDevices lists every one offered, in a fixed order, those with a
+	// Problem too. It never opens or resets a device.
+	HostDevices(ctx context.Context) ([]HostDevice, error)
 }
 
 // Pool is the name of the pool the VM runs in, its memory pool's or its
@@ -1527,6 +1559,10 @@ func (s VMSpec) sizedHash() string {
 	}
 	// Nor is its tailnet, which changes while it runs too.
 	s.Tailscale = nil
+	s.Devices = slices.Clone(s.Devices)
+	for i := range s.Devices {
+		s.Devices[i].Addresses = nil
+	}
 	return s.hash()
 }
 
@@ -1652,6 +1688,8 @@ type VM struct {
 	// VCPUs are its vCPUs as the VM was started, and MemoryMiB its memory.
 	VCPUs     int32
 	MemoryMiB int64
+	// Devices are the host's PCI devices it was started with.
+	Devices []PCIDevice
 	// Firmware and FileShareServer say what it runs, as its spec's do:
 	// neither is a container's.
 	Firmware, FileShareServer bool
@@ -1665,6 +1703,14 @@ type VM struct {
 	// whatever its restart policy did then; zero for never since it was
 	// last started by the driver.
 	LastOOMKill time.Time
+}
+
+// HasAny reports whether vm was started with a PCI device at any of
+// addresses.
+func (vm VM) HasAny(addresses []string) bool {
+	return slices.ContainsFunc(vm.Devices, func(d PCIDevice) bool {
+		return slices.ContainsFunc(d.Addresses, func(a string) bool { return slices.Contains(addresses, a) })
+	})
 }
 
 // VMState is where a VM is.

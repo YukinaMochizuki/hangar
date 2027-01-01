@@ -81,6 +81,33 @@ func TestAVMWithoutASerialNumberKeepsItsHash(t *testing.T) {
 	}
 }
 
+// TestAVMsDevicesInItsHash: a firmware VM a node started before VMSpec had
+// devices hashes as it did, so the agent does not restart it on upgrade;
+// giving it one restarts it, and that one's address changing does not.
+func TestAVMsDevicesInItsHash(t *testing.T) {
+	spec := driver.VMSpec{
+		MachineUID: "m1", Machine: "p/vm-m1", VCPUs: 1, MemoryMiB: 1024, Firmware: true,
+		Disks: []driver.Volume{{DiskUID: "d1", Path: "/dev/zvol/r", Size: 10 << 30}}, Restart: driver.RestartOnFailure,
+	}
+	b, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "Devices") {
+		t.Errorf("a spec without devices encodes as %s, which changes its hash", b)
+	}
+	before := spec.Hash()
+	spec.Devices = []driver.PCIDevice{{Name: "gpu0", Addresses: []string{"0000:01:00.0"}}}
+	given := spec.Hash()
+	if given == before {
+		t.Error("giving a VM a device leaves the hash as it was: the guest would not see it")
+	}
+	spec.Devices = []driver.PCIDevice{{Name: "gpu0", Addresses: []string{"0000:02:00.0"}}}
+	if spec.Hash() != given {
+		t.Error("a device at another address changes the hash: the VM would restart for it")
+	}
+}
+
 // TestAVMWithoutATPMKeepsItsHash: a firmware VM a node started before
 // VMSpec had a TPM hashes as it did, so the agent does not restart it on
 // upgrade; giving it one restarts it.

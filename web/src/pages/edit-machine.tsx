@@ -28,6 +28,7 @@ function EditForm({ m }: { m: MachineView }) {
       kind={m.kind === "Container" ? "container" : "vm"}
       edit={{
         base,
+        node: m.machine?.spec?.node || undefined,
         placedDiskGi: placedDisk ? wholeGiB(placedDisk) : undefined,
         write: (o) => applyMachineAt(transport, o),
         reload: { pending: read.isPending, error: read.error, run: () => read.mutate(undefined, { onSuccess: setBase }) },

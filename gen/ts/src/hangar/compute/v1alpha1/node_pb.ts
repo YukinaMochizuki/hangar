@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file hangar/compute/v1alpha1/node.proto.
  */
 export const file_hangar_compute_v1alpha1_node: GenFile = /*@__PURE__*/
-  fileDesc("CiJoYW5nYXIvY29tcHV0ZS92MWFscGhhMS9ub2RlLnByb3RvEhdoYW5nYXIuY29tcHV0ZS52MWFscGhhMSLSAQoETm9kZRITCgthcGlfdmVyc2lvbhgBIAEoCRIMCgRraW5kGAIgASgJEiwKCG1ldGFkYXRhGAMgASgLMhouaGFuZ2FyLm1ldGEudjEuT2JqZWN0TWV0YRIvCgRzcGVjGAQgASgLMiEuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZVNwZWMSMwoGc3RhdHVzGAUgASgLMiMuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZVN0YXR1czoTirUYDwoETm9kZRIFbm9kZXMgAiIhCghOb2RlU3BlYxIVCg11bnNjaGVkdWxhYmxlGAEgASgIIrMDCgpOb2RlU3RhdHVzEhsKE29ic2VydmVkX2dlbmVyYXRpb24YASABKAMSLQoKY29uZGl0aW9ucxgCIAMoCzIZLmhhbmdhci5tZXRhLnYxLkNvbmRpdGlvbhI4CghjYXBhY2l0eRgDIAEoCzImLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLk5vZGVSZXNvdXJjZXMSOwoLYWxsb2NhdGFibGUYBCABKAsyJi5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlUmVzb3VyY2VzEjcKE2xhc3RfaGVhcnRiZWF0X3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWFnZW50X3ZlcnNpb24YBiABKAkSEwoLaXB2Nl9wcmVmaXgYByABKAkSNQoJcGxhY2VtZW50GAggASgLMiIuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuUGxhY2VtZW50EhMKC3NoYXJlZF9pcHY0GAkgASgJEhwKFGN1c3RvbV9pbWFnZV91cGxvYWRzGAogASgIEhMKC3VwbGlua19pcHY0GAsgASgJIlkKDU5vZGVSZXNvdXJjZXMSCwoDY3B1GAMgASgJEg4KBm1lbW9yeRgEIAEoCRIMCgRkaXNrGAUgASgJSgQIARACSgQIAhADUgV2Y3B1c1IKbWVtb3J5X21pYiIeCg5HZXROb2RlUmVxdWVzdBIMCgRuYW1lGAEgASgJIj4KD0dldE5vZGVSZXNwb25zZRIrCgRub2RlGAEgASgLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZSJRChBMaXN0Tm9kZXNSZXF1ZXN0EhYKDmxhYmVsX3NlbGVjdG9yGAEgASgJEhEKCXBhZ2Vfc2l6ZRgCIAEoBRISCgpwYWdlX3Rva2VuGAMgASgJImwKEUxpc3ROb2Rlc1Jlc3BvbnNlEiwKBWl0ZW1zGAEgAygLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEAoIcmV2aXNpb24YAyABKAMiQwoRV2F0Y2hOb2Rlc1JlcXVlc3QSFgoObGFiZWxfc2VsZWN0b3IYASABKAkSFgoOc2luY2VfcmV2aXNpb24YAiABKAMifAoSV2F0Y2hOb2Rlc1Jlc3BvbnNlEicKBHR5cGUYASABKA4yGS5oYW5nYXIubWV0YS52MS5FdmVudFR5cGUSKwoEbm9kZRgCIAEoCzIdLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLk5vZGUSEAoIcmV2aXNpb24YAyABKAMiVAoQQXBwbHlOb2RlUmVxdWVzdBIrCgRub2RlGAEgASgLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZRITCgtjcmVhdGVfb25seRgCIAEoCCJjChFBcHBseU5vZGVSZXNwb25zZRIrCgRub2RlGAEgASgLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZRIQCgh3YXJuaW5ncxgCIAMoCRIPCgdjcmVhdGVkGAMgASgIImcKEURlbGV0ZU5vZGVSZXF1ZXN0EgwKBG5hbWUYASABKAkSJgoZZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbhgCIAEoA0gAiAEBQhwKGl9leHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uIlMKEkRlbGV0ZU5vZGVSZXNwb25zZRIrCgRub2RlGAEgASgLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZRIQCgh3YXJuaW5ncxgCIAMoCSKiAQoXVXBkYXRlTm9kZVN0YXR1c1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIzCgZzdGF0dXMYAiABKAsyIy5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlU3RhdHVzEiYKGWV4cGVjdGVkX3Jlc291cmNlX3ZlcnNpb24YAyABKANIAIgBAUIcChpfZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbiJHChhVcGRhdGVOb2RlU3RhdHVzUmVzcG9uc2USKwoEbm9kZRgBIAEoCzIdLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLk5vZGUy/AQKC05vZGVTZXJ2aWNlElwKB0dldE5vZGUSJy5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5HZXROb2RlUmVxdWVzdBooLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLkdldE5vZGVSZXNwb25zZRJiCglMaXN0Tm9kZXMSKS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5MaXN0Tm9kZXNSZXF1ZXN0GiouaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTGlzdE5vZGVzUmVzcG9uc2USZwoKV2F0Y2hOb2RlcxIqLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLldhdGNoTm9kZXNSZXF1ZXN0GisuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuV2F0Y2hOb2Rlc1Jlc3BvbnNlMAESYgoJQXBwbHlOb2RlEikuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuQXBwbHlOb2RlUmVxdWVzdBoqLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLkFwcGx5Tm9kZVJlc3BvbnNlEmUKCkRlbGV0ZU5vZGUSKi5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5EZWxldGVOb2RlUmVxdWVzdBorLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLkRlbGV0ZU5vZGVSZXNwb25zZRJ3ChBVcGRhdGVOb2RlU3RhdHVzEjAuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuVXBkYXRlTm9kZVN0YXR1c1JlcXVlc3QaMS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5VcGRhdGVOb2RlU3RhdHVzUmVzcG9uc2VC+AEKG2NvbS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMUIJTm9kZVByb3RvUAFaUGdpdGh1Yi5jb20vWXVraW5hTW9jaGl6dWtpL2hhbmdhci9nZW4vZ28vaGFuZ2FyL2NvbXB1dGUvdjFhbHBoYTE7Y29tcHV0ZXYxYWxwaGExogIDSENYqgIXSGFuZ2FyLkNvbXB1dGUuVjFhbHBoYTHKAhdIYW5nYXJcQ29tcHV0ZVxWMWFscGhhMeICI0hhbmdhclxDb21wdXRlXFYxYWxwaGExXEdQQk1ldGFkYXRh6gIZSGFuZ2FyOjpDb21wdXRlOjpWMWFscGhhMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_hangar_compute_v1alpha1_placement, file_hangar_meta_v1_meta, file_hangar_meta_v1_options]);
+  fileDesc("CiJoYW5nYXIvY29tcHV0ZS92MWFscGhhMS9ub2RlLnByb3RvEhdoYW5nYXIuY29tcHV0ZS52MWFscGhhMSLSAQoETm9kZRITCgthcGlfdmVyc2lvbhgBIAEoCRIMCgRraW5kGAIgASgJEiwKCG1ldGFkYXRhGAMgASgLMhouaGFuZ2FyLm1ldGEudjEuT2JqZWN0TWV0YRIvCgRzcGVjGAQgASgLMiEuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZVNwZWMSMwoGc3RhdHVzGAUgASgLMiMuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZVN0YXR1czoTirUYDwoETm9kZRIFbm9kZXMgAiIhCghOb2RlU3BlYxIVCg11bnNjaGVkdWxhYmxlGAEgASgIIukDCgpOb2RlU3RhdHVzEhsKE29ic2VydmVkX2dlbmVyYXRpb24YASABKAMSLQoKY29uZGl0aW9ucxgCIAMoCzIZLmhhbmdhci5tZXRhLnYxLkNvbmRpdGlvbhI4CghjYXBhY2l0eRgDIAEoCzImLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLk5vZGVSZXNvdXJjZXMSOwoLYWxsb2NhdGFibGUYBCABKAsyJi5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlUmVzb3VyY2VzEjcKE2xhc3RfaGVhcnRiZWF0X3RpbWUYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWFnZW50X3ZlcnNpb24YBiABKAkSEwoLaXB2Nl9wcmVmaXgYByABKAkSNQoJcGxhY2VtZW50GAggASgLMiIuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuUGxhY2VtZW50EhMKC3NoYXJlZF9pcHY0GAkgASgJEhwKFGN1c3RvbV9pbWFnZV91cGxvYWRzGAogASgIEhMKC3VwbGlua19pcHY0GAsgASgJEjQKB2RldmljZXMYDCADKAsyIy5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlRGV2aWNlIl0KCk5vZGVEZXZpY2USDAoEbmFtZRgBIAEoCRINCgVtb2RlbBgCIAEoCRIRCglhZGRyZXNzZXMYAyADKAkSDgoGdXNhYmxlGAQgASgIEg8KB21lc3NhZ2UYBSABKAkiWQoNTm9kZVJlc291cmNlcxILCgNjcHUYAyABKAkSDgoGbWVtb3J5GAQgASgJEgwKBGRpc2sYBSABKAlKBAgBEAJKBAgCEANSBXZjcHVzUgptZW1vcnlfbWliIh4KDkdldE5vZGVSZXF1ZXN0EgwKBG5hbWUYASABKAkiPgoPR2V0Tm9kZVJlc3BvbnNlEisKBG5vZGUYASABKAsyHS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlIlEKEExpc3ROb2Rlc1JlcXVlc3QSFgoObGFiZWxfc2VsZWN0b3IYASABKAkSEQoJcGFnZV9zaXplGAIgASgFEhIKCnBhZ2VfdG9rZW4YAyABKAkibAoRTGlzdE5vZGVzUmVzcG9uc2USLAoFaXRlbXMYASADKAsyHS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAyJDChFXYXRjaE5vZGVzUmVxdWVzdBIWCg5sYWJlbF9zZWxlY3RvchgBIAEoCRIWCg5zaW5jZV9yZXZpc2lvbhgCIAEoAyJ8ChJXYXRjaE5vZGVzUmVzcG9uc2USJwoEdHlwZRgBIAEoDjIZLmhhbmdhci5tZXRhLnYxLkV2ZW50VHlwZRIrCgRub2RlGAIgASgLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZRIQCghyZXZpc2lvbhgDIAEoAyJUChBBcHBseU5vZGVSZXF1ZXN0EisKBG5vZGUYASABKAsyHS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlEhMKC2NyZWF0ZV9vbmx5GAIgASgIImMKEUFwcGx5Tm9kZVJlc3BvbnNlEisKBG5vZGUYASABKAsyHS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlEhAKCHdhcm5pbmdzGAIgAygJEg8KB2NyZWF0ZWQYAyABKAgiZwoRRGVsZXRlTm9kZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRImChlleHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uGAIgASgDSACIAQFCHAoaX2V4cGVjdGVkX3Jlc291cmNlX3ZlcnNpb24iUwoSRGVsZXRlTm9kZVJlc3BvbnNlEisKBG5vZGUYASABKAsyHS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5Ob2RlEhAKCHdhcm5pbmdzGAIgAygJIqIBChdVcGRhdGVOb2RlU3RhdHVzUmVxdWVzdBIMCgRuYW1lGAEgASgJEjMKBnN0YXR1cxgCIAEoCzIjLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLk5vZGVTdGF0dXMSJgoZZXhwZWN0ZWRfcmVzb3VyY2VfdmVyc2lvbhgDIAEoA0gAiAEBQhwKGl9leHBlY3RlZF9yZXNvdXJjZV92ZXJzaW9uIkcKGFVwZGF0ZU5vZGVTdGF0dXNSZXNwb25zZRIrCgRub2RlGAEgASgLMh0uaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuTm9kZTL8BAoLTm9kZVNlcnZpY2USXAoHR2V0Tm9kZRInLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLkdldE5vZGVSZXF1ZXN0GiguaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuR2V0Tm9kZVJlc3BvbnNlEmIKCUxpc3ROb2RlcxIpLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLkxpc3ROb2Rlc1JlcXVlc3QaKi5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5MaXN0Tm9kZXNSZXNwb25zZRJnCgpXYXRjaE5vZGVzEiouaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuV2F0Y2hOb2Rlc1JlcXVlc3QaKy5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5XYXRjaE5vZGVzUmVzcG9uc2UwARJiCglBcHBseU5vZGUSKS5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5BcHBseU5vZGVSZXF1ZXN0GiouaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuQXBwbHlOb2RlUmVzcG9uc2USZQoKRGVsZXRlTm9kZRIqLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLkRlbGV0ZU5vZGVSZXF1ZXN0GisuaGFuZ2FyLmNvbXB1dGUudjFhbHBoYTEuRGVsZXRlTm9kZVJlc3BvbnNlEncKEFVwZGF0ZU5vZGVTdGF0dXMSMC5oYW5nYXIuY29tcHV0ZS52MWFscGhhMS5VcGRhdGVOb2RlU3RhdHVzUmVxdWVzdBoxLmhhbmdhci5jb21wdXRlLnYxYWxwaGExLlVwZGF0ZU5vZGVTdGF0dXNSZXNwb25zZUL4AQobY29tLmhhbmdhci5jb21wdXRlLnYxYWxwaGExQglOb2RlUHJvdG9QAVpQZ2l0aHViLmNvbS9ZdWtpbmFNb2NoaXp1a2kvaGFuZ2FyL2dlbi9nby9oYW5nYXIvY29tcHV0ZS92MWFscGhhMTtjb21wdXRldjFhbHBoYTGiAgNIQ1iqAhdIYW5nYXIuQ29tcHV0ZS5WMWFscGhhMcoCF0hhbmdhclxDb21wdXRlXFYxYWxwaGEx4gIjSGFuZ2FyXENvbXB1dGVcVjFhbHBoYTFcR1BCTWV0YWRhdGHqAhlIYW5nYXI6OkNvbXB1dGU6OlYxYWxwaGExYgZwcm90bzM", [file_google_protobuf_timestamp, file_hangar_compute_v1alpha1_placement, file_hangar_meta_v1_meta, file_hangar_meta_v1_options]);
 
 /**
  * Node is a host that runs machines. The apiserver creates one for each node
@@ -172,6 +172,14 @@ export type NodeStatus = Message<"hangar.compute.v1alpha1.NodeStatus"> & {
    * @generated from field: string uplink_ipv4 = 11;
    */
   uplinkIpv4: string;
+
+  /**
+   * The PCI devices the host's settings offer to VMs, in the order they
+   * are set there (docs/runbook/host-bootstrap.md).
+   *
+   * @generated from field: repeated hangar.compute.v1alpha1.NodeDevice devices = 12;
+   */
+  devices: NodeDevice[];
 };
 
 /**
@@ -180,6 +188,58 @@ export type NodeStatus = Message<"hangar.compute.v1alpha1.NodeStatus"> & {
  */
 export const NodeStatusSchema: GenMessage<NodeStatus> = /*@__PURE__*/
   messageDesc(file_hangar_compute_v1alpha1_node, 2);
+
+/**
+ * NodeDevice is a PCI device of the host a VM can be given whole.
+ *
+ * @generated from message hangar.compute.v1alpha1.NodeDevice
+ */
+export type NodeDevice = Message<"hangar.compute.v1alpha1.NodeDevice"> & {
+  /**
+   * A DNS-1123 label, unique on the node, such as "gpu0".
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * What the device is, such as "NVIDIA Corporation GB206 [GeForce RTX 5060
+   * Ti]", or its vendor and device ids where the host has no name for them.
+   *
+   * @generated from field: string model = 2;
+   */
+  model: string;
+
+  /**
+   * The PCI addresses of its functions, such as "0000:01:00.0": the whole
+   * IOMMU group, which goes to one VM together.
+   *
+   * @generated from field: repeated string addresses = 3;
+   */
+  addresses: string[];
+
+  /**
+   * Whether a VM can start with it. False keeps a VM given it from
+   * starting, and message says why.
+   *
+   * @generated from field: bool usable = 4;
+   */
+  usable: boolean;
+
+  /**
+   * Why it is not usable, for people; empty while it is.
+   *
+   * @generated from field: string message = 5;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message hangar.compute.v1alpha1.NodeDevice.
+ * Use `create(NodeDeviceSchema)` to create a new message.
+ */
+export const NodeDeviceSchema: GenMessage<NodeDevice> = /*@__PURE__*/
+  messageDesc(file_hangar_compute_v1alpha1_node, 3);
 
 /**
  * NodeResources is an amount of compute. Each field is a quantity in
@@ -209,7 +269,7 @@ export type NodeResources = Message<"hangar.compute.v1alpha1.NodeResources"> & {
  * Use `create(NodeResourcesSchema)` to create a new message.
  */
 export const NodeResourcesSchema: GenMessage<NodeResources> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 3);
+  messageDesc(file_hangar_compute_v1alpha1_node, 4);
 
 /**
  * @generated from message hangar.compute.v1alpha1.GetNodeRequest
@@ -226,7 +286,7 @@ export type GetNodeRequest = Message<"hangar.compute.v1alpha1.GetNodeRequest"> &
  * Use `create(GetNodeRequestSchema)` to create a new message.
  */
 export const GetNodeRequestSchema: GenMessage<GetNodeRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 4);
+  messageDesc(file_hangar_compute_v1alpha1_node, 5);
 
 /**
  * @generated from message hangar.compute.v1alpha1.GetNodeResponse
@@ -243,7 +303,7 @@ export type GetNodeResponse = Message<"hangar.compute.v1alpha1.GetNodeResponse">
  * Use `create(GetNodeResponseSchema)` to create a new message.
  */
 export const GetNodeResponseSchema: GenMessage<GetNodeResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 5);
+  messageDesc(file_hangar_compute_v1alpha1_node, 6);
 
 /**
  * @generated from message hangar.compute.v1alpha1.ListNodesRequest
@@ -270,7 +330,7 @@ export type ListNodesRequest = Message<"hangar.compute.v1alpha1.ListNodesRequest
  * Use `create(ListNodesRequestSchema)` to create a new message.
  */
 export const ListNodesRequestSchema: GenMessage<ListNodesRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 6);
+  messageDesc(file_hangar_compute_v1alpha1_node, 7);
 
 /**
  * @generated from message hangar.compute.v1alpha1.ListNodesResponse
@@ -297,7 +357,7 @@ export type ListNodesResponse = Message<"hangar.compute.v1alpha1.ListNodesRespon
  * Use `create(ListNodesResponseSchema)` to create a new message.
  */
 export const ListNodesResponseSchema: GenMessage<ListNodesResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 7);
+  messageDesc(file_hangar_compute_v1alpha1_node, 8);
 
 /**
  * @generated from message hangar.compute.v1alpha1.WatchNodesRequest
@@ -319,7 +379,7 @@ export type WatchNodesRequest = Message<"hangar.compute.v1alpha1.WatchNodesReque
  * Use `create(WatchNodesRequestSchema)` to create a new message.
  */
 export const WatchNodesRequestSchema: GenMessage<WatchNodesRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 8);
+  messageDesc(file_hangar_compute_v1alpha1_node, 9);
 
 /**
  * @generated from message hangar.compute.v1alpha1.WatchNodesResponse
@@ -346,7 +406,7 @@ export type WatchNodesResponse = Message<"hangar.compute.v1alpha1.WatchNodesResp
  * Use `create(WatchNodesResponseSchema)` to create a new message.
  */
 export const WatchNodesResponseSchema: GenMessage<WatchNodesResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 9);
+  messageDesc(file_hangar_compute_v1alpha1_node, 10);
 
 /**
  * @generated from message hangar.compute.v1alpha1.ApplyNodeRequest
@@ -370,7 +430,7 @@ export type ApplyNodeRequest = Message<"hangar.compute.v1alpha1.ApplyNodeRequest
  * Use `create(ApplyNodeRequestSchema)` to create a new message.
  */
 export const ApplyNodeRequestSchema: GenMessage<ApplyNodeRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 10);
+  messageDesc(file_hangar_compute_v1alpha1_node, 11);
 
 /**
  * @generated from message hangar.compute.v1alpha1.ApplyNodeResponse
@@ -397,7 +457,7 @@ export type ApplyNodeResponse = Message<"hangar.compute.v1alpha1.ApplyNodeRespon
  * Use `create(ApplyNodeResponseSchema)` to create a new message.
  */
 export const ApplyNodeResponseSchema: GenMessage<ApplyNodeResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 11);
+  messageDesc(file_hangar_compute_v1alpha1_node, 12);
 
 /**
  * @generated from message hangar.compute.v1alpha1.DeleteNodeRequest
@@ -419,7 +479,7 @@ export type DeleteNodeRequest = Message<"hangar.compute.v1alpha1.DeleteNodeReque
  * Use `create(DeleteNodeRequestSchema)` to create a new message.
  */
 export const DeleteNodeRequestSchema: GenMessage<DeleteNodeRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 12);
+  messageDesc(file_hangar_compute_v1alpha1_node, 13);
 
 /**
  * @generated from message hangar.compute.v1alpha1.DeleteNodeResponse
@@ -441,7 +501,7 @@ export type DeleteNodeResponse = Message<"hangar.compute.v1alpha1.DeleteNodeResp
  * Use `create(DeleteNodeResponseSchema)` to create a new message.
  */
 export const DeleteNodeResponseSchema: GenMessage<DeleteNodeResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 13);
+  messageDesc(file_hangar_compute_v1alpha1_node, 14);
 
 /**
  * @generated from message hangar.compute.v1alpha1.UpdateNodeStatusRequest
@@ -468,7 +528,7 @@ export type UpdateNodeStatusRequest = Message<"hangar.compute.v1alpha1.UpdateNod
  * Use `create(UpdateNodeStatusRequestSchema)` to create a new message.
  */
 export const UpdateNodeStatusRequestSchema: GenMessage<UpdateNodeStatusRequest> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 14);
+  messageDesc(file_hangar_compute_v1alpha1_node, 15);
 
 /**
  * @generated from message hangar.compute.v1alpha1.UpdateNodeStatusResponse
@@ -485,7 +545,7 @@ export type UpdateNodeStatusResponse = Message<"hangar.compute.v1alpha1.UpdateNo
  * Use `create(UpdateNodeStatusResponseSchema)` to create a new message.
  */
 export const UpdateNodeStatusResponseSchema: GenMessage<UpdateNodeStatusResponse> = /*@__PURE__*/
-  messageDesc(file_hangar_compute_v1alpha1_node, 15);
+  messageDesc(file_hangar_compute_v1alpha1_node, 16);
 
 /**
  * NodeService exposes nodes. Only the system may apply or delete them.

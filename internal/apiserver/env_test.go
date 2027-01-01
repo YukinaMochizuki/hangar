@@ -195,6 +195,7 @@ type clients struct {
 	names      tenancyv1alpha1connect.NameServiceClient
 	containers computev1alpha1connect.ContainerServiceClient
 	machines   computev1alpha1connect.MachineServiceClient
+	vms        computev1alpha1connect.VirtualMachineServiceClient
 	nodes      computev1alpha1connect.NodeServiceClient
 	sizes      computev1alpha1connect.MachineSizeServiceClient
 	tokens     iamv1alpha1connect.ServiceTokenServiceClient
@@ -216,6 +217,7 @@ func newClients(hc connect.HTTPClient, url string, opts ...connect.ClientOption)
 		names:      tenancyv1alpha1connect.NewNameServiceClient(hc, url, opts...),
 		containers: computev1alpha1connect.NewContainerServiceClient(hc, url, opts...),
 		machines:   computev1alpha1connect.NewMachineServiceClient(hc, url, opts...),
+		vms:        computev1alpha1connect.NewVirtualMachineServiceClient(hc, url, opts...),
 		nodes:      computev1alpha1connect.NewNodeServiceClient(hc, url, opts...),
 		sizes:      computev1alpha1connect.NewMachineSizeServiceClient(hc, url, opts...),
 		tokens:     iamv1alpha1connect.NewServiceTokenServiceClient(hc, url, opts...),

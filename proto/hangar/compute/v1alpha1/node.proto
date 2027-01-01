@@ -64,6 +64,26 @@ message NodeStatus {
   // "10.20.0.5": the next hop a company router routes a STATIC_ROUTE
   // IPv4Pool to (docs/decisions/routed-networks.md). Empty when unknown.
   string uplink_ipv4 = 11;
+  // The PCI devices the host's settings offer to VMs, in the order they
+  // are set there (docs/runbook/host-bootstrap.md).
+  repeated NodeDevice devices = 12;
+}
+
+// NodeDevice is a PCI device of the host a VM can be given whole.
+message NodeDevice {
+  // A DNS-1123 label, unique on the node, such as "gpu0".
+  string name = 1;
+  // What the device is, such as "NVIDIA Corporation GB206 [GeForce RTX 5060
+  // Ti]", or its vendor and device ids where the host has no name for them.
+  string model = 2;
+  // The PCI addresses of its functions, such as "0000:01:00.0": the whole
+  // IOMMU group, which goes to one VM together.
+  repeated string addresses = 3;
+  // Whether a VM can start with it. False keeps a VM given it from
+  // starting, and message says why.
+  bool usable = 4;
+  // Why it is not usable, for people; empty while it is.
+  string message = 5;
 }
 
 // NodeResources is an amount of compute. Each field is a quantity in

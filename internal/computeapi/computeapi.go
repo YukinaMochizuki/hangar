@@ -220,7 +220,11 @@ const (
 	ReasonDiskGrowing   = "DiskGrowing"
 	ReasonNetworkFailed = "NetworkFailed"
 	ReasonBootFailed    = "BootFailed"
-	ReasonExited        = "Exited"
+	// ReasonDeviceNotUsable means the VM waits to start for a PCI device of
+	// its that its node does not offer, cannot give now, or that another VM
+	// still has: the message says which, and what to do.
+	ReasonDeviceNotUsable = "DeviceNotUsable"
+	ReasonExited          = "Exited"
 	// ReasonOutOfMemory means the node killed the machine's VM whole, as
 	// the machines of its memory pool on the node held more than the pool
 	// lets them (docs/decisions/memory-pool.md); its restart policy keeps
