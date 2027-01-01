@@ -1,6 +1,7 @@
 package chvm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/chguest"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/hostnet"
+	"github.com/YukinaMochizuki/hangar/internal/node/driver/hostpci"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/zfsstore"
 )
 
@@ -96,6 +98,8 @@ type Launcher struct {
 	// DropCaps leaves the launcher only what it needs once Cloud
 	// Hypervisor runs, with a VM user. Nil means dropCaps(launcherKeeps).
 	DropCaps func() error
+	// Sysfs is where the host's PCI devices are. Empty means /sys.
+	Sysfs string
 	// Credentials is where the unit's credentials are, a TPM VM's key
 	// among them. Empty means $CREDENTIALS_DIRECTORY.
 	Credentials string
@@ -270,6 +274,12 @@ func (l *Launcher) Run(ctx context.Context, uid string) int {
 		l.Log.Error("vmm: removing the last exit record", "error", err)
 	}
 	code, err := l.run(ctx, uid, dir, started)
+	if errors.Is(err, errDevice) {
+		// With no record, the VM is one to start again, which the driver
+		// does once it can be.
+		l.Log.Error("vmm: the VM cannot start", "machine_uid", uid, "error", err)
+		return ExitDevice
+	}
 	if err != nil {
 		l.Log.Error("vmm: the VM did not start", "machine_uid", uid, "error", err)
 		l.record(dir, exitRecord{Code: ExitFailed, Error: err.Error(), Started: started, Ended: time.Now()})
@@ -302,6 +312,11 @@ func (l *Launcher) run(ctx context.Context, uid, dir string, started time.Time) 
 	}
 	if err := checkOwn(filepath.Join(dir, specFile)); err != nil {
 		return 0, err
+	}
+	for _, d := range ln.Spec.Devices {
+		if err := hostpci.Check(cmp.Or(l.Sysfs, hostpci.DefaultSysfs), d.Addresses); err != nil {
+			return 0, fmt.Errorf("%w: %s: %w", errDevice, d.Name, err)
+		}
 	}
 	// The VM's group; root's, with no VM user.
 	gid := int(ln.VMUser)

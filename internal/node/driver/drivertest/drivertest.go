@@ -34,6 +34,9 @@ type Host struct {
 	Network    driver.Network
 	Hypervisor driver.Hypervisor
 	Guest      driver.Guest
+	// Devices are the PCI devices the host offers; their part runs on a host
+	// with Firmware and one at least that can be used, which it takes.
+	Devices driver.HostDevices
 	// Converter converts uploaded files; its part runs with Storage.
 	Converter driver.Converter
 	// Publish makes an image pullable under a reference made of name, and
@@ -207,6 +210,7 @@ func Run(t *testing.T, fresh func(t *testing.T) Host) {
 	part("logs", logs, vms)
 	part("exec", exec, func(h Host) bool { return vms(h) && h.Exec != nil })
 	part("firmware", firmware, func(h Host) bool { return vms(h) && h.Firmware })
+	part("PCI devices", pciDevices, func(h Host) bool { return vms(h) && h.Firmware && h.Devices != nil })
 	part("TPM keys", tpmKeys, func(h Host) bool { return h.Hypervisor != nil })
 	part("TPM state", tpmState, func(h Host) bool {
 		return vms(h) && h.Firmware && h.HasTPMState != nil && h.DropLog != nil

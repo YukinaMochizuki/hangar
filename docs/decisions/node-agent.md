@@ -320,7 +320,7 @@ only as a socket, never through a link Cloud Hypervisor put in its place.
 | A uid and gid of the VM's own | Signalling, tracing, or reading the files and sockets of another VM's Cloud Hypervisor, which is another user; every host file not open to all |
 | No capability, `no_new_privs`, empty bounding set | Getting root's powers back by any exec, setuid file or file capability |
 | Empty root (`TemporaryFileSystem=/:ro`, `MountAPIVFS`), only the launcher, Cloud Hypervisor, the kernel, the initramfs and `/run/netns` bound read-only, and the VM's directory read-write; `/run` read-only | Reading any host file, even one open to all (`/etc`, `/home`, `/var/lib/hangar`), and seeing other VMs' directories; writing anywhere but `ch/` |
-| `DevicePolicy=closed` with `/dev/kvm`, `/dev/net/tun` and the root disk alone | Opening another zvol, a host disk or any other device, even as root in the unit, or as the KVM group (`/dev/vhost-*`) |
+| `DevicePolicy=closed` with `/dev/kvm`, `/dev/net/tun` and the root disk alone | Opening another zvol, a host disk or any other device, even as root in the unit, or as the KVM group (`/dev/vhost-*`). A VM with PCI devices may also open `/dev/vfio/vfio` and its own IOMMU groups' VFIO devices (`docs/decisions/pci-passthrough.md`) |
 | `/dev/shm`, `/dev/mqueue`, `/dev/pts`, `/dev/ptmx` inaccessible; `PrivateIPC` | Leaving shared memory or queues that outlive the VM; using up the host's ptys |
 | The host's `/dev`, which `MountAPIVFS` binds, read-only (`ReadOnlyPaths`) | Making, removing or renaming anything in the host's `/dev`, even as root in the unit; its devices still open for writing |
 | `PrivateNetwork`, `IPAddressDeny=any`, `RestrictAddressFamilies=AF_UNIX AF_NETLINK` | Any network but its taps' fds, and the host's abstract sockets |
@@ -421,7 +421,8 @@ within 60 s, and without the balloon stayed at 1837 MiB (measured once,
 by hand, with a unit planted in the cloud image). Placement still
 reserves a running machine's whole memory, so this frees the host's memory
 for its page cache and the ARC, not for more machines; a machine its node
-has stopped reserves none (`machine-model.md`).
+has stopped reserves none (`machine-model.md`). A VM with PCI devices has no
+balloon, as its memory is locked whole (`pci-passthrough.md`).
 
 Not `ProtectSystem=strict`, which binds the host's root again over the
 empty one; not `PrivateTmp` or `ProtectHome=tmpfs`, which add directories

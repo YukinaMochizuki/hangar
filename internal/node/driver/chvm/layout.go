@@ -135,6 +135,9 @@ const (
 	// ExitFailed means the launcher could not start the VM, such as for a
 	// root disk that is not the machine's.
 	ExitFailed = 252
+	// ExitDevice means a PCI device of the VM's cannot be used: its unit is
+	// not restarted, whatever its restart policy, and leaves no record.
+	ExitDevice = 251
 )
 
 // How long each step of a stop may take. A stop asks the guest to stop its

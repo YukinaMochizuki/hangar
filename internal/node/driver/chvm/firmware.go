@@ -66,10 +66,11 @@ func pressPowerButton(ctx context.Context, socket string) error {
 
 // firmwareArgs is Cloud Hypervisor's command line for a firmware VM: the
 // firmware, its vCPUs with nested virtualization, the balloon for free
-// page reporting, its serial number, its volumes at their nodes in dir
+// page reporting but with PCI devices, whose memory stays locked, its
+// serial number, its volumes at their nodes in dir
 // with their serials, the root first, the taps on fds 3 and on (netArgs),
 // its serial console on a socket for its console helper, no virtio
-// console, its API socket, and a TPM VM's swtpm.
+// console, its API socket, and a TPM VM's swtpm, and its PCI devices.
 func firmwareArgs(ln launch, dir string, taps int) []string {
 	s := ln.Spec
 	args := []string{
@@ -78,10 +79,14 @@ func firmwareArgs(ln launch, dir string, taps int) []string {
 		// v54 turned it off by default (docs/decisions/vm-boot.md).
 		"--cpus", fmt.Sprintf("boot=%d,nested=on", s.VCPUs),
 		"--memory", fmt.Sprintf("size=%dM", s.MemoryMiB),
-		"--balloon", balloonArg(s),
-		"--platform", "system_serial_number=" + quoteOption(cmp.Or(s.SystemSerialNumber, NoCloudSerial)),
-		"--disk",
 	}
+	if len(s.Devices) == 0 {
+		args = append(args, "--balloon", balloonArg(s))
+	}
+	args = append(args,
+		"--platform", "system_serial_number="+quoteOption(cmp.Or(s.SystemSerialNumber, NoCloudSerial)),
+		"--disk",
+	)
 	for n, v := range s.Disks {
 		disk := zvolDisk(filepath.Join(dir, volumeNode(n)))
 		if v.Serial != "" {
@@ -95,6 +100,7 @@ func firmwareArgs(ln launch, dir string, taps int) []string {
 		"--console", "off",
 		"--serial", "socket="+filepath.Join(dir, serialSocket),
 	)
+	args = append(args, deviceArgs(s)...)
 	if s.TPM {
 		args = append(args, "--tpm", "socket="+filepath.Join(dir, tpmSocket))
 	}

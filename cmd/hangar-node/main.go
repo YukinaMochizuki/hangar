@@ -41,10 +41,12 @@ import (
 	"github.com/YukinaMochizuki/hangar/internal/computeapi"
 	"github.com/YukinaMochizuki/hangar/internal/metrics"
 	"github.com/YukinaMochizuki/hangar/internal/node"
+	"github.com/YukinaMochizuki/hangar/internal/node/driver"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/chvm"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/diskimage"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/fake"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/hostnet"
+	"github.com/YukinaMochizuki/hangar/internal/node/driver/hostpci"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/ocilayer"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/registry"
 	"github.com/YukinaMochizuki/hangar/internal/node/driver/zfsstore"
@@ -56,6 +58,7 @@ const defaultCmdline = "console=ttyS0 root=/dev/vda rw quiet spectre_bhi=on"
 
 // hostFlags are what the host drivers are built with.
 type hostFlags struct {
+	devices                         []hostpci.Offer // --pci-device
 	network, uplink, publicIPv4     string
 	sharedIPv4                      string
 	publicIPv6                      string
@@ -289,7 +292,12 @@ func fakeDrivers(hf hostFlags) (*node.Drivers, func(), error) {
 		return nil, none, err
 	}
 	h.SetSharedIPv4(shared)
-	d := &node.Drivers{Images: h.Images(), DiskImages: h.DiskImages(), Storage: h.Storage(), Converter: h.Converter(), Network: h.Network(), Hypervisor: h.Hypervisor(), Guest: h.Guest()}
+	d := &node.Drivers{Images: h.Images(), DiskImages: h.DiskImages(), Storage: h.Storage(), Converter: h.Converter(), Network: h.Network(), Hypervisor: h.Hypervisor(), Guest: h.Guest(), Devices: h.Devices()}
+	var offered []driver.HostDevice
+	for _, o := range hf.devices {
+		offered = append(offered, driver.HostDevice{PCIDevice: driver.PCIDevice{Name: o.Name, Addresses: []string{o.Address}}, Model: "Simulated device"})
+	}
+	h.SetDevices(offered...)
 	switch hf.network {
 	case "fake":
 		return d, none, nil
@@ -355,6 +363,11 @@ func (hf *hostFlags) bind(fs *flag.FlagSet) {
 	fs.DurationVar(&hf.convertTimeout, "convert-timeout", node.DefaultConvertTimeout, "how long converting a file uploaded for a custom image, once read, may take, its converter VM's boot included, before the image fails for good")
 	fs.StringVar(&hf.cmdline, "guest-cmdline", defaultCmdline, "for --drivers=host, the guests' kernel command line")
 	fs.StringVar(&hf.vmDir, "vm-dir", chvm.DefaultDir, "for --drivers=host, the VMs' directories: what they run, their sockets and their console logs")
+	fs.Func("pci-device", "a PCI device of the host virtual machines may be given whole, with the rest of its IOMMU group, as NAME=ADDRESS such as gpu0=0000:01:00.0; repeat it for each (docs/runbook/host-bootstrap.md)", func(v string) error {
+		o, err := hostpci.ParseOffer(v)
+		hf.devices = append(hf.devices, o)
+		return err
+	})
 	fs.StringVar(&hf.firmware, "vm-firmware", "/usr/local/lib/hangar/CLOUDHV.fd", "for --drivers=host, the firmware virtual machines boot through; without the file, they are refused")
 	fs.StringVar(&hf.swtpm, "vm-swtpm", "/usr/local/lib/hangar/swtpm", "for --drivers=host, the swtpm bundle virtual machines' TPMs run from (deploy/swtpm); without it, machines with a TPM are refused")
 	fs.StringVar(&hf.tpmKeys, "vm-tpm-keys", chvm.DefaultTPMKeys, "for --drivers=host, where each machine with a TPM has its key, a file named by its uid")
@@ -531,12 +544,17 @@ func hostDrivers(ctx context.Context, hf hostFlags) (*node.Drivers, func(), erro
 	if err != nil {
 		return nil, none, fmt.Errorf("hypervisor driver: %w", err)
 	}
+	devices, err := hostpci.New(hf.devices, "", "")
+	if err != nil {
+		_ = vms.Close()
+		return nil, none, err
+	}
 	n, err := network(hf)
 	if err != nil {
 		_ = vms.Close()
 		return nil, none, err
 	}
-	d := &node.Drivers{Images: images, DiskImages: diskImages, Storage: storage, Network: n, Hypervisor: vms, Guest: vms.Guest()}
+	d := &node.Drivers{Images: images, DiskImages: diskImages, Storage: storage, Network: n, Hypervisor: vms, Guest: vms.Guest(), Devices: devices}
 	if converter != "" {
 		d.Converter = vms.Converter()
 	}

@@ -48,10 +48,11 @@ func TestConformance(t *testing.T) {
 
 // host is the suite's view of h.
 func host(h *fake.Host) drivertest.Host {
+	h.SetDevices(driver.HostDevice{PCIDevice: driver.PCIDevice{Name: "gpu0", Addresses: []string{"0000:01:00.0", "0000:01:00.1"}}, Model: "Example GPU"})
 	published := 0
 	return drivertest.Host{
 		Images: h.Images(), DiskImages: h.DiskImages(), Storage: h.Storage(), Network: h.Network(), Hypervisor: h.Hypervisor(), Guest: h.Guest(),
-		Converter: h.Converter(),
+		Converter: h.Converter(), Devices: h.Devices(),
 		HasTPMState: func(_ *testing.T, uid string) bool {
 			_, ok := h.TPMIdentity(uid)
 			return ok

@@ -236,7 +236,8 @@ func (w *world) startAgent() {
 		// bound; on the default cap they come seconds apart.
 		RetryMaxBackoff: time.Second,
 		Drivers: &node.Drivers{
-			Images: w.host.Images(), DiskImages: w.host.DiskImages(), Storage: w.host.Storage(), Network: w.host.Network(),
+			Devices: w.host.Devices(),
+			Images:  w.host.Images(), DiskImages: w.host.DiskImages(), Storage: w.host.Storage(), Network: w.host.Network(),
 			Hypervisor: w.host.Hypervisor(), Guest: w.host.Guest(), Converter: w.host.Converter(),
 		},
 	})
