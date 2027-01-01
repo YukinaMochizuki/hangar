@@ -40,7 +40,7 @@ func TestKnownPermissions(t *testing.T) {
 		"compute.machines.ssh", "compute.machines.portforward", "network.publicendpoints.access",
 		"storage.fileshares.browse", "secrets.secrets.use",
 		"compute.machinesizes.get", "compute.machinesizes.apply", "compute.machinesizes.updateStatus",
-		"platform.monitoring.read",
+		"platform.monitoring.read", "platform.devices.give",
 	} {
 		if !KnownPermission(perm) {
 			t.Errorf("%q is not known", perm)

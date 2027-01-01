@@ -73,6 +73,25 @@ message VirtualMachineSpec {
   // until it does. Changing them restarts nothing. See
   // docs/decisions/workload-secrets.md.
   repeated string secrets = 11;
+  // Host PCI devices, such as a GPU, given to the VM whole, at most 4, each
+  // once and all of one node, where the VM then runs. Only a platform
+  // administrator sets or changes them. A device is one VM's at a time,
+  // whether or not the VM runs, until the VM lists it no more or is gone.
+  // The VM's memory is locked on its node while it runs, so
+  // resources.memory_reserved is all of it and resources.cpu_baseline is
+  // 100. A VM with one can never move to another node running, nor have its
+  // running state saved. Changing them restarts the VM. See
+  // docs/decisions/pci-passthrough.md.
+  repeated VirtualMachineDevice devices = 12;
+}
+
+// VirtualMachineDevice is a host PCI device given to a VM.
+message VirtualMachineDevice {
+  // Names the Node the device is in.
+  string node = 1;
+  // Names the device, as the node's status.devices lists it, such as
+  // "gpu0". Every function of it comes with it.
+  string name = 2;
 }
 
 // VirtualMachineTPM is a VM's TPM. Its state is the VM's alone: kept, encrypted,

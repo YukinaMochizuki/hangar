@@ -862,8 +862,8 @@ func (s *Server) scheduleMachine(ctx context.Context, key resource.Key, m *compu
 }
 
 // place picks a node for m and writes it, as one decision about the node's
-// memory and disk: the node its bound disks and its file shares live on,
-// if any, or for a share's server the node its share goes to
+// memory and disk: the node its bound disks, its file shares and its
+// devices are on, if any, or for a share's server the node its share goes to
 // (serverPlacement). The disks m lists that live on no node yet are bound
 // to it first, and so is the share a server serves, and the IPv6 addresses
 // of the node's prefix are given with it, so the machine starts with them.
@@ -884,7 +884,18 @@ func (s *Server) place(ctx context.Context, m *computev1alpha1.Machine) (*comput
 	if disksOn != "" && sharesOn != "" && disksOn != sharesOn && m.GetSpec().GetContainer() != nil {
 		return nil, "", fmt.Sprintf("its disks live on node %s and its file shares on node %s", disksOn, sharesOn), nil
 	}
-	disksOn = cmp.Or(disksOn, sharesOn)
+	// Held until m is written, so its VM is given no device of another node
+	// once a disk of m's is bound to this one.
+	s.attach.Lock()
+	defer s.attach.Unlock()
+	devicesOn, why, err := s.machineDeviceNode(ctx, m)
+	if err != nil || why != "" {
+		return nil, "", why, err
+	}
+	if disksOn != "" && devicesOn != "" && disksOn != devicesOn {
+		return nil, "", fmt.Sprintf("its disks live on node %s and its devices are of node %s", disksOn, devicesOn), nil
+	}
+	disksOn = cmp.Or(disksOn, devicesOn, sharesOn)
 	var extra uint64
 	var share *storagev1alpha1.FileShare
 	if m.GetSpec().GetFileShareServer() != nil {
@@ -911,6 +922,9 @@ func (s *Server) place(ctx context.Context, m *computev1alpha1.Machine) (*comput
 		return nil, "", why, err
 	}
 	node, why, err := s.pickNode(ctx, m, disksOn, routed, extra)
+	if why != "" && devicesOn != "" {
+		why += fmt.Sprintf("; it goes only to node %s, for its device %s", devicesOn, m.GetSpec().GetDevices()[0].GetName())
+	}
 	if err != nil || node == "" {
 		return nil, "", why, err
 	}
@@ -930,7 +944,7 @@ func (s *Server) place(ctx context.Context, m *computev1alpha1.Machine) (*comput
 	if err := s.assignIPv6(ctx, ownerOfMachine(m), m.GetSpec(), placed.GetSpec()); err != nil && !errors.Is(err, errAddressMoving) {
 		return nil, "", "", err
 	}
-	res, err := s.backend(registry.Machine).Apply(s.system(ctx), placed)
+	res, err := s.backend(registry.Machine).Apply(holding(s.system(ctx), &s.attach), placed)
 	if err != nil {
 		return nil, "", "", err
 	}
@@ -1127,11 +1141,11 @@ func (s *Server) pickNode(ctx context.Context, m *computev1alpha1.Machine, only 
 			return s.pickNodeAmong(ctx, m, nil, "", extra)
 		}
 		return s.pickNodeAmong(ctx, m, func(n *computev1alpha1.Node) bool { return n.GetMetadata().GetName() == only },
-			fmt.Sprintf("its disks or file shares live on node %s, which is not registered", only), extra)
+			fmt.Sprintf("its disks, file shares or devices are on node %s, which is not registered", only), extra)
 	}
 	none := fmt.Sprintf("its routed networks are on %s, which is not registered", routed)
 	if only != "" {
-		none = fmt.Sprintf("its disks or file shares live on node %s, and its routed networks are on %s", only, routed)
+		none = fmt.Sprintf("its disks, file shares or devices are on node %s, and its routed networks are on %s", only, routed)
 	}
 	node, why, err := s.pickNodeAmong(ctx, m, func(n *computev1alpha1.Node) bool {
 		name := n.GetMetadata().GetName()

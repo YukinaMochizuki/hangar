@@ -54,8 +54,12 @@ func (t poolTerms) pools(tenant string, hostPool bool) machinePools {
 // memoryOf is the memory pool a machine of spec carries: the host pool for
 // a burstable one while the tenant's are in it, the tenant's otherwise. A
 // tenant with a pool does not pay as it goes, so none of its machines is in
-// both.
+// both. One with devices is in neither: it takes all its memory from the
+// node as it starts, which a pool's other machines may still have.
 func (p machinePools) memoryOf(spec *computev1alpha1.MachineSpec) *computev1alpha1.MemoryPool {
+	if len(spec.GetDevices()) != 0 {
+		return nil
+	}
 	if p.host && spec.GetResources().GetCpuBaseline() != 0 {
 		return &computev1alpha1.MemoryPool{Host: true}
 	}

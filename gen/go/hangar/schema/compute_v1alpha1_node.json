@@ -1,5 +1,35 @@
 {
   "$defs": {
+    "hangar.compute.v1alpha1.NodeDevice": {
+      "additionalProperties": false,
+      "description": "NodeDevice is a PCI device of the host a VM can be given whole.",
+      "properties": {
+        "addresses": {
+          "description": "The PCI addresses of its functions, such as \"0000:01:00.0\": the whole IOMMU group, which goes to one VM together.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "message": {
+          "description": "Why it is not usable, for people; empty while it is.",
+          "type": "string"
+        },
+        "model": {
+          "description": "What the device is, such as \"NVIDIA Corporation GB206 [GeForce RTX 5060 Ti]\", or its vendor and device ids where the host has no name for them.",
+          "type": "string"
+        },
+        "name": {
+          "description": "A DNS-1123 label, unique on the node, such as \"gpu0\".",
+          "type": "string"
+        },
+        "usable": {
+          "description": "Whether a VM can start with it. False keeps a VM given it from starting, and message says why.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "hangar.compute.v1alpha1.NodeResources": {
       "additionalProperties": false,
       "description": "NodeResources is an amount of compute. Each field is a quantity in Kubernetes syntax; empty means the node does not report it.",
@@ -52,6 +82,13 @@
         "customImageUploads": {
           "description": "Whether the node takes uploaded files for custom images, which needs a converter VM and a place to stage them. Uploads are placed only on nodes that do.",
           "type": "boolean"
+        },
+        "devices": {
+          "description": "The PCI devices the host's settings offer to VMs, in the order they are set there (docs/runbook/host-bootstrap.md).",
+          "items": {
+            "$ref": "#/$defs/hangar.compute.v1alpha1.NodeDevice"
+          },
+          "type": "array"
         },
         "ipv6Prefix": {
           "description": "The host's public IPv6 prefix, such as \"2001:db8:0:1::/64\", from which each machine interface on the node gets a /128; empty when the host has none, and its machines then have no IPv6.",

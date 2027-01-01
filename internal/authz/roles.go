@@ -109,9 +109,15 @@ var usePermissions = []string{SecretUse}
 // docs/decisions/monitoring.md.
 const MonitoringRead = "platform.monitoring.read"
 
+// DevicesGive is the permission to give a VM PCI devices of a host, and to
+// take them back. It is on no kind, as a Node's spec is nobody's to write,
+// and held at the platform alone, by platform.root. See
+// docs/decisions/pci-passthrough.md.
+const DevicesGive = "platform.devices.give"
+
 // platformPermissions are on no kind: they are held at the platform, and
 // checked there whatever the scope.
-var platformPermissions = []string{MonitoringRead}
+var platformPermissions = []string{MonitoringRead, DevicesGive}
 
 // IsPlatform reports whether a permission is on no kind, and so is held and
 // checked at the platform alone.

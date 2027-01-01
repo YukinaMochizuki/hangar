@@ -266,7 +266,13 @@ type MachineSpec struct {
 	// is started with its balance more than 7 days old; it is kept between.
 	// Unset before the machine was first burstable. See
 	// docs/decisions/cpu-credits.md.
-	CpuLaunch     *CPULaunchDecision `protobuf:"bytes,26,opt,name=cpu_launch,json=cpuLaunch,proto3" json:"cpu_launch,omitempty"`
+	CpuLaunch *CPULaunchDecision `protobuf:"bytes,26,opt,name=cpu_launch,json=cpuLaunch,proto3" json:"cpu_launch,omitempty"`
+	// Host PCI devices the machine is given, all of one node, which the
+	// scheduler places it on. A device is given to one machine at a time.
+	// Only a firmware machine has any, and with one it can never move to
+	// another node running, nor have its running state saved. Changing them
+	// restarts the machine. See docs/decisions/pci-passthrough.md.
+	Devices       []*MachineDevice `protobuf:"bytes,27,rep,name=devices,proto3" json:"devices,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -405,6 +411,13 @@ func (x *MachineSpec) GetCpuLaunch() *CPULaunchDecision {
 	return nil
 }
 
+func (x *MachineSpec) GetDevices() []*MachineDevice {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
 type isMachineSpec_Boot interface {
 	isMachineSpec_Boot()
 }
@@ -427,6 +440,61 @@ func (*MachineSpec_Firmware) isMachineSpec_Boot() {}
 
 func (*MachineSpec_FileShareServer) isMachineSpec_Boot() {}
 
+// MachineDevice is a host PCI device given to a machine.
+type MachineDevice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the Node the device is in.
+	Node string `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	// Names the device, as the node's status.devices lists it.
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MachineDevice) Reset() {
+	*x = MachineDevice{}
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MachineDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MachineDevice) ProtoMessage() {}
+
+func (x *MachineDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MachineDevice.ProtoReflect.Descriptor instead.
+func (*MachineDevice) Descriptor() ([]byte, []int) {
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *MachineDevice) GetNode() string {
+	if x != nil {
+		return x.Node
+	}
+	return ""
+}
+
+func (x *MachineDevice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 // CPULaunchDecision is whether a burstable machine gets launch credits.
 type CPULaunchDecision struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -443,7 +511,7 @@ type CPULaunchDecision struct {
 
 func (x *CPULaunchDecision) Reset() {
 	*x = CPULaunchDecision{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[2]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +523,7 @@ func (x *CPULaunchDecision) String() string {
 func (*CPULaunchDecision) ProtoMessage() {}
 
 func (x *CPULaunchDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[2]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +536,7 @@ func (x *CPULaunchDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPULaunchDecision.ProtoReflect.Descriptor instead.
 func (*CPULaunchDecision) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{2}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CPULaunchDecision) GetGranted() bool {
@@ -508,7 +576,7 @@ type MemoryPool struct {
 
 func (x *MemoryPool) Reset() {
 	*x = MemoryPool{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[3]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +588,7 @@ func (x *MemoryPool) String() string {
 func (*MemoryPool) ProtoMessage() {}
 
 func (x *MemoryPool) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[3]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,7 +601,7 @@ func (x *MemoryPool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryPool.ProtoReflect.Descriptor instead.
 func (*MemoryPool) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{3}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *MemoryPool) GetName() string {
@@ -573,7 +641,7 @@ type CPUPool struct {
 
 func (x *CPUPool) Reset() {
 	*x = CPUPool{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[4]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -585,7 +653,7 @@ func (x *CPUPool) String() string {
 func (*CPUPool) ProtoMessage() {}
 
 func (x *CPUPool) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[4]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -598,7 +666,7 @@ func (x *CPUPool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CPUPool.ProtoReflect.Descriptor instead.
 func (*CPUPool) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{4}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CPUPool) GetName() string {
@@ -626,7 +694,7 @@ type MachineDisk struct {
 
 func (x *MachineDisk) Reset() {
 	*x = MachineDisk{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[5]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -638,7 +706,7 @@ func (x *MachineDisk) String() string {
 func (*MachineDisk) ProtoMessage() {}
 
 func (x *MachineDisk) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[5]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -651,7 +719,7 @@ func (x *MachineDisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineDisk.ProtoReflect.Descriptor instead.
 func (*MachineDisk) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{5}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MachineDisk) GetDisk() string {
@@ -682,7 +750,7 @@ type MachineFileShare struct {
 
 func (x *MachineFileShare) Reset() {
 	*x = MachineFileShare{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[6]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +762,7 @@ func (x *MachineFileShare) String() string {
 func (*MachineFileShare) ProtoMessage() {}
 
 func (x *MachineFileShare) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[6]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +775,7 @@ func (x *MachineFileShare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineFileShare.ProtoReflect.Descriptor instead.
 func (*MachineFileShare) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{6}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MachineFileShare) GetFileShare() string {
@@ -772,7 +840,7 @@ type ContainerBoot struct {
 
 func (x *ContainerBoot) Reset() {
 	*x = ContainerBoot{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[7]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +852,7 @@ func (x *ContainerBoot) String() string {
 func (*ContainerBoot) ProtoMessage() {}
 
 func (x *ContainerBoot) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[7]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +865,7 @@ func (x *ContainerBoot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerBoot.ProtoReflect.Descriptor instead.
 func (*ContainerBoot) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{7}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ContainerBoot) GetImage() string {
@@ -879,7 +947,7 @@ type ContainerBootSecretContent struct {
 
 func (x *ContainerBootSecretContent) Reset() {
 	*x = ContainerBootSecretContent{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[8]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -891,7 +959,7 @@ func (x *ContainerBootSecretContent) String() string {
 func (*ContainerBootSecretContent) ProtoMessage() {}
 
 func (x *ContainerBootSecretContent) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[8]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -904,7 +972,7 @@ func (x *ContainerBootSecretContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerBootSecretContent.ProtoReflect.Descriptor instead.
 func (*ContainerBootSecretContent) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{8}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ContainerBootSecretContent) GetName() string {
@@ -941,7 +1009,7 @@ type ContainerBootVolume struct {
 
 func (x *ContainerBootVolume) Reset() {
 	*x = ContainerBootVolume{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[9]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -953,7 +1021,7 @@ func (x *ContainerBootVolume) String() string {
 func (*ContainerBootVolume) ProtoMessage() {}
 
 func (x *ContainerBootVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[9]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -966,7 +1034,7 @@ func (x *ContainerBootVolume) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContainerBootVolume.ProtoReflect.Descriptor instead.
 func (*ContainerBootVolume) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{9}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ContainerBootVolume) GetDisk() string {
@@ -1041,7 +1109,7 @@ type FirmwareBoot struct {
 
 func (x *FirmwareBoot) Reset() {
 	*x = FirmwareBoot{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[10]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1121,7 @@ func (x *FirmwareBoot) String() string {
 func (*FirmwareBoot) ProtoMessage() {}
 
 func (x *FirmwareBoot) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[10]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1134,7 @@ func (x *FirmwareBoot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FirmwareBoot.ProtoReflect.Descriptor instead.
 func (*FirmwareBoot) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{10}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FirmwareBoot) GetRootDisk() string {
@@ -1120,7 +1188,7 @@ type FileShareServerBoot struct {
 
 func (x *FileShareServerBoot) Reset() {
 	*x = FileShareServerBoot{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[11]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1132,7 +1200,7 @@ func (x *FileShareServerBoot) String() string {
 func (*FileShareServerBoot) ProtoMessage() {}
 
 func (x *FileShareServerBoot) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[11]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1145,7 +1213,7 @@ func (x *FileShareServerBoot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileShareServerBoot.ProtoReflect.Descriptor instead.
 func (*FileShareServerBoot) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{11}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FileShareServerBoot) GetFileShare() string {
@@ -1180,7 +1248,7 @@ type MachineCloudInit struct {
 
 func (x *MachineCloudInit) Reset() {
 	*x = MachineCloudInit{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[12]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1192,7 +1260,7 @@ func (x *MachineCloudInit) String() string {
 func (*MachineCloudInit) ProtoMessage() {}
 
 func (x *MachineCloudInit) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[12]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1205,7 +1273,7 @@ func (x *MachineCloudInit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineCloudInit.ProtoReflect.Descriptor instead.
 func (*MachineCloudInit) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{12}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *MachineCloudInit) GetInstanceId() string {
@@ -1259,7 +1327,7 @@ type MachineInterface struct {
 
 func (x *MachineInterface) Reset() {
 	*x = MachineInterface{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[13]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1271,7 +1339,7 @@ func (x *MachineInterface) String() string {
 func (*MachineInterface) ProtoMessage() {}
 
 func (x *MachineInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[13]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1284,7 +1352,7 @@ func (x *MachineInterface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineInterface.ProtoReflect.Descriptor instead.
 func (*MachineInterface) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{13}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MachineInterface) GetName() string {
@@ -1375,7 +1443,7 @@ type MachineStatus struct {
 
 func (x *MachineStatus) Reset() {
 	*x = MachineStatus{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[14]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +1455,7 @@ func (x *MachineStatus) String() string {
 func (*MachineStatus) ProtoMessage() {}
 
 func (x *MachineStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[14]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1400,7 +1468,7 @@ func (x *MachineStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineStatus.ProtoReflect.Descriptor instead.
 func (*MachineStatus) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{14}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MachineStatus) GetObservedGeneration() int64 {
@@ -1494,7 +1562,7 @@ type MachineCPUCredits struct {
 
 func (x *MachineCPUCredits) Reset() {
 	*x = MachineCPUCredits{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[15]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1574,7 @@ func (x *MachineCPUCredits) String() string {
 func (*MachineCPUCredits) ProtoMessage() {}
 
 func (x *MachineCPUCredits) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[15]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1587,7 @@ func (x *MachineCPUCredits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineCPUCredits.ProtoReflect.Descriptor instead.
 func (*MachineCPUCredits) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{15}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MachineCPUCredits) GetBalance() float64 {
@@ -1549,7 +1617,7 @@ type MachineDiskWanted struct {
 
 func (x *MachineDiskWanted) Reset() {
 	*x = MachineDiskWanted{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[16]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1561,7 +1629,7 @@ func (x *MachineDiskWanted) String() string {
 func (*MachineDiskWanted) ProtoMessage() {}
 
 func (x *MachineDiskWanted) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[16]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1574,7 +1642,7 @@ func (x *MachineDiskWanted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MachineDiskWanted.ProtoReflect.Descriptor instead.
 func (*MachineDiskWanted) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{16}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MachineDiskWanted) GetDisk() string {
@@ -1601,7 +1669,7 @@ type GetMachineRequest struct {
 
 func (x *GetMachineRequest) Reset() {
 	*x = GetMachineRequest{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[17]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1613,7 +1681,7 @@ func (x *GetMachineRequest) String() string {
 func (*GetMachineRequest) ProtoMessage() {}
 
 func (x *GetMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[17]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1626,7 +1694,7 @@ func (x *GetMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMachineRequest.ProtoReflect.Descriptor instead.
 func (*GetMachineRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{17}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetMachineRequest) GetProject() string {
@@ -1652,7 +1720,7 @@ type GetMachineResponse struct {
 
 func (x *GetMachineResponse) Reset() {
 	*x = GetMachineResponse{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[18]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1664,7 +1732,7 @@ func (x *GetMachineResponse) String() string {
 func (*GetMachineResponse) ProtoMessage() {}
 
 func (x *GetMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[18]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1677,7 +1745,7 @@ func (x *GetMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMachineResponse.ProtoReflect.Descriptor instead.
 func (*GetMachineResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{18}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetMachineResponse) GetMachine() *Machine {
@@ -1700,7 +1768,7 @@ type ListMachinesRequest struct {
 
 func (x *ListMachinesRequest) Reset() {
 	*x = ListMachinesRequest{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[19]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1712,7 +1780,7 @@ func (x *ListMachinesRequest) String() string {
 func (*ListMachinesRequest) ProtoMessage() {}
 
 func (x *ListMachinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[19]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +1793,7 @@ func (x *ListMachinesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMachinesRequest.ProtoReflect.Descriptor instead.
 func (*ListMachinesRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{19}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListMachinesRequest) GetProject() string {
@@ -1767,7 +1835,7 @@ type ListMachinesResponse struct {
 
 func (x *ListMachinesResponse) Reset() {
 	*x = ListMachinesResponse{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[20]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1779,7 +1847,7 @@ func (x *ListMachinesResponse) String() string {
 func (*ListMachinesResponse) ProtoMessage() {}
 
 func (x *ListMachinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[20]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1792,7 +1860,7 @@ func (x *ListMachinesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMachinesResponse.ProtoReflect.Descriptor instead.
 func (*ListMachinesResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{20}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListMachinesResponse) GetItems() []*Machine {
@@ -1832,7 +1900,7 @@ type WatchMachinesRequest struct {
 
 func (x *WatchMachinesRequest) Reset() {
 	*x = WatchMachinesRequest{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[21]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1844,7 +1912,7 @@ func (x *WatchMachinesRequest) String() string {
 func (*WatchMachinesRequest) ProtoMessage() {}
 
 func (x *WatchMachinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[21]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1857,7 +1925,7 @@ func (x *WatchMachinesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchMachinesRequest.ProtoReflect.Descriptor instead.
 func (*WatchMachinesRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{21}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *WatchMachinesRequest) GetProject() string {
@@ -1901,7 +1969,7 @@ type WatchMachinesResponse struct {
 
 func (x *WatchMachinesResponse) Reset() {
 	*x = WatchMachinesResponse{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[22]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1913,7 +1981,7 @@ func (x *WatchMachinesResponse) String() string {
 func (*WatchMachinesResponse) ProtoMessage() {}
 
 func (x *WatchMachinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[22]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1926,7 +1994,7 @@ func (x *WatchMachinesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchMachinesResponse.ProtoReflect.Descriptor instead.
 func (*WatchMachinesResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{22}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WatchMachinesResponse) GetType() v1.EventType {
@@ -1968,7 +2036,7 @@ type ApplyMachineRequest struct {
 
 func (x *ApplyMachineRequest) Reset() {
 	*x = ApplyMachineRequest{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[23]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1980,7 +2048,7 @@ func (x *ApplyMachineRequest) String() string {
 func (*ApplyMachineRequest) ProtoMessage() {}
 
 func (x *ApplyMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[23]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1993,7 +2061,7 @@ func (x *ApplyMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyMachineRequest.ProtoReflect.Descriptor instead.
 func (*ApplyMachineRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{23}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ApplyMachineRequest) GetMachine() *Machine {
@@ -2021,7 +2089,7 @@ type ApplyMachineResponse struct {
 
 func (x *ApplyMachineResponse) Reset() {
 	*x = ApplyMachineResponse{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[24]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2033,7 +2101,7 @@ func (x *ApplyMachineResponse) String() string {
 func (*ApplyMachineResponse) ProtoMessage() {}
 
 func (x *ApplyMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[24]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2046,7 +2114,7 @@ func (x *ApplyMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyMachineResponse.ProtoReflect.Descriptor instead.
 func (*ApplyMachineResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{24}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ApplyMachineResponse) GetMachine() *Machine {
@@ -2081,7 +2149,7 @@ type DeleteMachineRequest struct {
 
 func (x *DeleteMachineRequest) Reset() {
 	*x = DeleteMachineRequest{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[25]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2093,7 +2161,7 @@ func (x *DeleteMachineRequest) String() string {
 func (*DeleteMachineRequest) ProtoMessage() {}
 
 func (x *DeleteMachineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[25]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2106,7 +2174,7 @@ func (x *DeleteMachineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMachineRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMachineRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{25}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeleteMachineRequest) GetProject() string {
@@ -2140,7 +2208,7 @@ type DeleteMachineResponse struct {
 
 func (x *DeleteMachineResponse) Reset() {
 	*x = DeleteMachineResponse{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[26]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2220,7 @@ func (x *DeleteMachineResponse) String() string {
 func (*DeleteMachineResponse) ProtoMessage() {}
 
 func (x *DeleteMachineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[26]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2233,7 @@ func (x *DeleteMachineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMachineResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMachineResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{26}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeleteMachineResponse) GetMachine() *Machine {
@@ -2194,7 +2262,7 @@ type UpdateMachineStatusRequest struct {
 
 func (x *UpdateMachineStatusRequest) Reset() {
 	*x = UpdateMachineStatusRequest{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[27]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2206,7 +2274,7 @@ func (x *UpdateMachineStatusRequest) String() string {
 func (*UpdateMachineStatusRequest) ProtoMessage() {}
 
 func (x *UpdateMachineStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[27]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2219,7 +2287,7 @@ func (x *UpdateMachineStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMachineStatusRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMachineStatusRequest) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{27}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateMachineStatusRequest) GetProject() string {
@@ -2259,7 +2327,7 @@ type UpdateMachineStatusResponse struct {
 
 func (x *UpdateMachineStatusResponse) Reset() {
 	*x = UpdateMachineStatusResponse{}
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[28]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2271,7 +2339,7 @@ func (x *UpdateMachineStatusResponse) String() string {
 func (*UpdateMachineStatusResponse) ProtoMessage() {}
 
 func (x *UpdateMachineStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[28]
+	mi := &file_hangar_compute_v1alpha1_machine_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2284,7 +2352,7 @@ func (x *UpdateMachineStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMachineStatusResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMachineStatusResponse) Descriptor() ([]byte, []int) {
-	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{28}
+	return file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateMachineStatusResponse) GetMachine() *Machine {
@@ -2306,7 +2374,7 @@ const file_hangar_compute_v1alpha1_machine_proto_rawDesc = "" +
 	"\bmetadata\x18\x03 \x01(\v2\x1a.hangar.meta.v1.ObjectMetaR\bmetadata\x128\n" +
 	"\x04spec\x18\x04 \x01(\v2$.hangar.compute.v1alpha1.MachineSpecR\x04spec\x12>\n" +
 	"\x06status\x18\x05 \x01(\v2&.hangar.compute.v1alpha1.MachineStatusR\x06status:\x1d\x8a\xb5\x18\x19\n" +
-	"\aMachine\x12\bmachines\x1a\x02mc \x01\"\x8b\a\n" +
+	"\aMachine\x12\bmachines\x1a\x02mc \x01\"\xcd\a\n" +
 	"\vMachineSpec\x12\x12\n" +
 	"\x04node\x18\x01 \x01(\tR\x04node\x12@\n" +
 	"\tresources\x18\x02 \x01(\v2\".hangar.compute.v1alpha1.ResourcesR\tresources\x12E\n" +
@@ -2326,8 +2394,12 @@ const file_hangar_compute_v1alpha1_machine_proto_rawDesc = "" +
 	"memoryPool\x12;\n" +
 	"\bcpu_pool\x18\x19 \x01(\v2 .hangar.compute.v1alpha1.CPUPoolR\acpuPool\x12I\n" +
 	"\n" +
-	"cpu_launch\x18\x1a \x01(\v2*.hangar.compute.v1alpha1.CPULaunchDecisionR\tcpuLaunchB\x06\n" +
-	"\x04boot\"c\n" +
+	"cpu_launch\x18\x1a \x01(\v2*.hangar.compute.v1alpha1.CPULaunchDecisionR\tcpuLaunch\x12@\n" +
+	"\adevices\x18\x1b \x03(\v2&.hangar.compute.v1alpha1.MachineDeviceR\adevicesB\x06\n" +
+	"\x04boot\"7\n" +
+	"\rMachineDevice\x12\x12\n" +
+	"\x04node\x18\x01 \x01(\tR\x04node\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"c\n" +
 	"\x11CPULaunchDecision\x12\x18\n" +
 	"\agranted\x18\x01 \x01(\bR\agranted\x124\n" +
 	"\adecided\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\adecided\"H\n" +
@@ -2499,106 +2571,108 @@ func file_hangar_compute_v1alpha1_machine_proto_rawDescGZIP() []byte {
 }
 
 var file_hangar_compute_v1alpha1_machine_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_hangar_compute_v1alpha1_machine_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_hangar_compute_v1alpha1_machine_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_hangar_compute_v1alpha1_machine_proto_goTypes = []any{
 	(MachineRunState)(0),                // 0: hangar.compute.v1alpha1.MachineRunState
 	(MachinePhase)(0),                   // 1: hangar.compute.v1alpha1.MachinePhase
 	(*Machine)(nil),                     // 2: hangar.compute.v1alpha1.Machine
 	(*MachineSpec)(nil),                 // 3: hangar.compute.v1alpha1.MachineSpec
-	(*CPULaunchDecision)(nil),           // 4: hangar.compute.v1alpha1.CPULaunchDecision
-	(*MemoryPool)(nil),                  // 5: hangar.compute.v1alpha1.MemoryPool
-	(*CPUPool)(nil),                     // 6: hangar.compute.v1alpha1.CPUPool
-	(*MachineDisk)(nil),                 // 7: hangar.compute.v1alpha1.MachineDisk
-	(*MachineFileShare)(nil),            // 8: hangar.compute.v1alpha1.MachineFileShare
-	(*ContainerBoot)(nil),               // 9: hangar.compute.v1alpha1.ContainerBoot
-	(*ContainerBootSecretContent)(nil),  // 10: hangar.compute.v1alpha1.ContainerBootSecretContent
-	(*ContainerBootVolume)(nil),         // 11: hangar.compute.v1alpha1.ContainerBootVolume
-	(*FirmwareBoot)(nil),                // 12: hangar.compute.v1alpha1.FirmwareBoot
-	(*FileShareServerBoot)(nil),         // 13: hangar.compute.v1alpha1.FileShareServerBoot
-	(*MachineCloudInit)(nil),            // 14: hangar.compute.v1alpha1.MachineCloudInit
-	(*MachineInterface)(nil),            // 15: hangar.compute.v1alpha1.MachineInterface
-	(*MachineStatus)(nil),               // 16: hangar.compute.v1alpha1.MachineStatus
-	(*MachineCPUCredits)(nil),           // 17: hangar.compute.v1alpha1.MachineCPUCredits
-	(*MachineDiskWanted)(nil),           // 18: hangar.compute.v1alpha1.MachineDiskWanted
-	(*GetMachineRequest)(nil),           // 19: hangar.compute.v1alpha1.GetMachineRequest
-	(*GetMachineResponse)(nil),          // 20: hangar.compute.v1alpha1.GetMachineResponse
-	(*ListMachinesRequest)(nil),         // 21: hangar.compute.v1alpha1.ListMachinesRequest
-	(*ListMachinesResponse)(nil),        // 22: hangar.compute.v1alpha1.ListMachinesResponse
-	(*WatchMachinesRequest)(nil),        // 23: hangar.compute.v1alpha1.WatchMachinesRequest
-	(*WatchMachinesResponse)(nil),       // 24: hangar.compute.v1alpha1.WatchMachinesResponse
-	(*ApplyMachineRequest)(nil),         // 25: hangar.compute.v1alpha1.ApplyMachineRequest
-	(*ApplyMachineResponse)(nil),        // 26: hangar.compute.v1alpha1.ApplyMachineResponse
-	(*DeleteMachineRequest)(nil),        // 27: hangar.compute.v1alpha1.DeleteMachineRequest
-	(*DeleteMachineResponse)(nil),       // 28: hangar.compute.v1alpha1.DeleteMachineResponse
-	(*UpdateMachineStatusRequest)(nil),  // 29: hangar.compute.v1alpha1.UpdateMachineStatusRequest
-	(*UpdateMachineStatusResponse)(nil), // 30: hangar.compute.v1alpha1.UpdateMachineStatusResponse
-	(*v1.ObjectMeta)(nil),               // 31: hangar.meta.v1.ObjectMeta
-	(*Resources)(nil),                   // 32: hangar.compute.v1alpha1.Resources
-	(RestartPolicy)(0),                  // 33: hangar.compute.v1alpha1.RestartPolicy
-	(*timestamppb.Timestamp)(nil),       // 34: google.protobuf.Timestamp
-	(*EnvVar)(nil),                      // 35: hangar.compute.v1alpha1.EnvVar
-	(*ContainerTailscale)(nil),          // 36: hangar.compute.v1alpha1.ContainerTailscale
-	(*ContainerSecret)(nil),             // 37: hangar.compute.v1alpha1.ContainerSecret
-	(*v1.Condition)(nil),                // 38: hangar.meta.v1.Condition
-	(*ContainerSecretStatus)(nil),       // 39: hangar.compute.v1alpha1.ContainerSecretStatus
-	(v1.EventType)(0),                   // 40: hangar.meta.v1.EventType
+	(*MachineDevice)(nil),               // 4: hangar.compute.v1alpha1.MachineDevice
+	(*CPULaunchDecision)(nil),           // 5: hangar.compute.v1alpha1.CPULaunchDecision
+	(*MemoryPool)(nil),                  // 6: hangar.compute.v1alpha1.MemoryPool
+	(*CPUPool)(nil),                     // 7: hangar.compute.v1alpha1.CPUPool
+	(*MachineDisk)(nil),                 // 8: hangar.compute.v1alpha1.MachineDisk
+	(*MachineFileShare)(nil),            // 9: hangar.compute.v1alpha1.MachineFileShare
+	(*ContainerBoot)(nil),               // 10: hangar.compute.v1alpha1.ContainerBoot
+	(*ContainerBootSecretContent)(nil),  // 11: hangar.compute.v1alpha1.ContainerBootSecretContent
+	(*ContainerBootVolume)(nil),         // 12: hangar.compute.v1alpha1.ContainerBootVolume
+	(*FirmwareBoot)(nil),                // 13: hangar.compute.v1alpha1.FirmwareBoot
+	(*FileShareServerBoot)(nil),         // 14: hangar.compute.v1alpha1.FileShareServerBoot
+	(*MachineCloudInit)(nil),            // 15: hangar.compute.v1alpha1.MachineCloudInit
+	(*MachineInterface)(nil),            // 16: hangar.compute.v1alpha1.MachineInterface
+	(*MachineStatus)(nil),               // 17: hangar.compute.v1alpha1.MachineStatus
+	(*MachineCPUCredits)(nil),           // 18: hangar.compute.v1alpha1.MachineCPUCredits
+	(*MachineDiskWanted)(nil),           // 19: hangar.compute.v1alpha1.MachineDiskWanted
+	(*GetMachineRequest)(nil),           // 20: hangar.compute.v1alpha1.GetMachineRequest
+	(*GetMachineResponse)(nil),          // 21: hangar.compute.v1alpha1.GetMachineResponse
+	(*ListMachinesRequest)(nil),         // 22: hangar.compute.v1alpha1.ListMachinesRequest
+	(*ListMachinesResponse)(nil),        // 23: hangar.compute.v1alpha1.ListMachinesResponse
+	(*WatchMachinesRequest)(nil),        // 24: hangar.compute.v1alpha1.WatchMachinesRequest
+	(*WatchMachinesResponse)(nil),       // 25: hangar.compute.v1alpha1.WatchMachinesResponse
+	(*ApplyMachineRequest)(nil),         // 26: hangar.compute.v1alpha1.ApplyMachineRequest
+	(*ApplyMachineResponse)(nil),        // 27: hangar.compute.v1alpha1.ApplyMachineResponse
+	(*DeleteMachineRequest)(nil),        // 28: hangar.compute.v1alpha1.DeleteMachineRequest
+	(*DeleteMachineResponse)(nil),       // 29: hangar.compute.v1alpha1.DeleteMachineResponse
+	(*UpdateMachineStatusRequest)(nil),  // 30: hangar.compute.v1alpha1.UpdateMachineStatusRequest
+	(*UpdateMachineStatusResponse)(nil), // 31: hangar.compute.v1alpha1.UpdateMachineStatusResponse
+	(*v1.ObjectMeta)(nil),               // 32: hangar.meta.v1.ObjectMeta
+	(*Resources)(nil),                   // 33: hangar.compute.v1alpha1.Resources
+	(RestartPolicy)(0),                  // 34: hangar.compute.v1alpha1.RestartPolicy
+	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
+	(*EnvVar)(nil),                      // 36: hangar.compute.v1alpha1.EnvVar
+	(*ContainerTailscale)(nil),          // 37: hangar.compute.v1alpha1.ContainerTailscale
+	(*ContainerSecret)(nil),             // 38: hangar.compute.v1alpha1.ContainerSecret
+	(*v1.Condition)(nil),                // 39: hangar.meta.v1.Condition
+	(*ContainerSecretStatus)(nil),       // 40: hangar.compute.v1alpha1.ContainerSecretStatus
+	(v1.EventType)(0),                   // 41: hangar.meta.v1.EventType
 }
 var file_hangar_compute_v1alpha1_machine_proto_depIdxs = []int32{
-	31, // 0: hangar.compute.v1alpha1.Machine.metadata:type_name -> hangar.meta.v1.ObjectMeta
+	32, // 0: hangar.compute.v1alpha1.Machine.metadata:type_name -> hangar.meta.v1.ObjectMeta
 	3,  // 1: hangar.compute.v1alpha1.Machine.spec:type_name -> hangar.compute.v1alpha1.MachineSpec
-	16, // 2: hangar.compute.v1alpha1.Machine.status:type_name -> hangar.compute.v1alpha1.MachineStatus
-	32, // 3: hangar.compute.v1alpha1.MachineSpec.resources:type_name -> hangar.compute.v1alpha1.Resources
+	17, // 2: hangar.compute.v1alpha1.Machine.status:type_name -> hangar.compute.v1alpha1.MachineStatus
+	33, // 3: hangar.compute.v1alpha1.MachineSpec.resources:type_name -> hangar.compute.v1alpha1.Resources
 	0,  // 4: hangar.compute.v1alpha1.MachineSpec.run_state:type_name -> hangar.compute.v1alpha1.MachineRunState
-	9,  // 5: hangar.compute.v1alpha1.MachineSpec.container:type_name -> hangar.compute.v1alpha1.ContainerBoot
-	12, // 6: hangar.compute.v1alpha1.MachineSpec.firmware:type_name -> hangar.compute.v1alpha1.FirmwareBoot
-	13, // 7: hangar.compute.v1alpha1.MachineSpec.file_share_server:type_name -> hangar.compute.v1alpha1.FileShareServerBoot
-	15, // 8: hangar.compute.v1alpha1.MachineSpec.interfaces:type_name -> hangar.compute.v1alpha1.MachineInterface
-	33, // 9: hangar.compute.v1alpha1.MachineSpec.restart_policy:type_name -> hangar.compute.v1alpha1.RestartPolicy
-	7,  // 10: hangar.compute.v1alpha1.MachineSpec.disks:type_name -> hangar.compute.v1alpha1.MachineDisk
-	8,  // 11: hangar.compute.v1alpha1.MachineSpec.file_shares:type_name -> hangar.compute.v1alpha1.MachineFileShare
-	5,  // 12: hangar.compute.v1alpha1.MachineSpec.memory_pool:type_name -> hangar.compute.v1alpha1.MemoryPool
-	6,  // 13: hangar.compute.v1alpha1.MachineSpec.cpu_pool:type_name -> hangar.compute.v1alpha1.CPUPool
-	4,  // 14: hangar.compute.v1alpha1.MachineSpec.cpu_launch:type_name -> hangar.compute.v1alpha1.CPULaunchDecision
-	34, // 15: hangar.compute.v1alpha1.CPULaunchDecision.decided:type_name -> google.protobuf.Timestamp
-	35, // 16: hangar.compute.v1alpha1.ContainerBoot.env:type_name -> hangar.compute.v1alpha1.EnvVar
-	11, // 17: hangar.compute.v1alpha1.ContainerBoot.volumes:type_name -> hangar.compute.v1alpha1.ContainerBootVolume
-	36, // 18: hangar.compute.v1alpha1.ContainerBoot.tailscale:type_name -> hangar.compute.v1alpha1.ContainerTailscale
-	37, // 19: hangar.compute.v1alpha1.ContainerBoot.secrets:type_name -> hangar.compute.v1alpha1.ContainerSecret
-	10, // 20: hangar.compute.v1alpha1.ContainerBoot.secret_contents:type_name -> hangar.compute.v1alpha1.ContainerBootSecretContent
-	14, // 21: hangar.compute.v1alpha1.FirmwareBoot.cloud_init:type_name -> hangar.compute.v1alpha1.MachineCloudInit
-	38, // 22: hangar.compute.v1alpha1.MachineStatus.conditions:type_name -> hangar.meta.v1.Condition
-	1,  // 23: hangar.compute.v1alpha1.MachineStatus.phase:type_name -> hangar.compute.v1alpha1.MachinePhase
-	34, // 24: hangar.compute.v1alpha1.MachineStatus.boot_time:type_name -> google.protobuf.Timestamp
-	18, // 25: hangar.compute.v1alpha1.MachineStatus.disks_wanted:type_name -> hangar.compute.v1alpha1.MachineDiskWanted
-	17, // 26: hangar.compute.v1alpha1.MachineStatus.cpu_credits:type_name -> hangar.compute.v1alpha1.MachineCPUCredits
-	39, // 27: hangar.compute.v1alpha1.MachineStatus.secrets:type_name -> hangar.compute.v1alpha1.ContainerSecretStatus
-	34, // 28: hangar.compute.v1alpha1.MachineCPUCredits.as_of:type_name -> google.protobuf.Timestamp
-	2,  // 29: hangar.compute.v1alpha1.GetMachineResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
-	2,  // 30: hangar.compute.v1alpha1.ListMachinesResponse.items:type_name -> hangar.compute.v1alpha1.Machine
-	40, // 31: hangar.compute.v1alpha1.WatchMachinesResponse.type:type_name -> hangar.meta.v1.EventType
-	2,  // 32: hangar.compute.v1alpha1.WatchMachinesResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
-	2,  // 33: hangar.compute.v1alpha1.ApplyMachineRequest.machine:type_name -> hangar.compute.v1alpha1.Machine
-	2,  // 34: hangar.compute.v1alpha1.ApplyMachineResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
-	2,  // 35: hangar.compute.v1alpha1.DeleteMachineResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
-	16, // 36: hangar.compute.v1alpha1.UpdateMachineStatusRequest.status:type_name -> hangar.compute.v1alpha1.MachineStatus
-	2,  // 37: hangar.compute.v1alpha1.UpdateMachineStatusResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
-	19, // 38: hangar.compute.v1alpha1.MachineService.GetMachine:input_type -> hangar.compute.v1alpha1.GetMachineRequest
-	21, // 39: hangar.compute.v1alpha1.MachineService.ListMachines:input_type -> hangar.compute.v1alpha1.ListMachinesRequest
-	23, // 40: hangar.compute.v1alpha1.MachineService.WatchMachines:input_type -> hangar.compute.v1alpha1.WatchMachinesRequest
-	25, // 41: hangar.compute.v1alpha1.MachineService.ApplyMachine:input_type -> hangar.compute.v1alpha1.ApplyMachineRequest
-	27, // 42: hangar.compute.v1alpha1.MachineService.DeleteMachine:input_type -> hangar.compute.v1alpha1.DeleteMachineRequest
-	29, // 43: hangar.compute.v1alpha1.MachineService.UpdateMachineStatus:input_type -> hangar.compute.v1alpha1.UpdateMachineStatusRequest
-	20, // 44: hangar.compute.v1alpha1.MachineService.GetMachine:output_type -> hangar.compute.v1alpha1.GetMachineResponse
-	22, // 45: hangar.compute.v1alpha1.MachineService.ListMachines:output_type -> hangar.compute.v1alpha1.ListMachinesResponse
-	24, // 46: hangar.compute.v1alpha1.MachineService.WatchMachines:output_type -> hangar.compute.v1alpha1.WatchMachinesResponse
-	26, // 47: hangar.compute.v1alpha1.MachineService.ApplyMachine:output_type -> hangar.compute.v1alpha1.ApplyMachineResponse
-	28, // 48: hangar.compute.v1alpha1.MachineService.DeleteMachine:output_type -> hangar.compute.v1alpha1.DeleteMachineResponse
-	30, // 49: hangar.compute.v1alpha1.MachineService.UpdateMachineStatus:output_type -> hangar.compute.v1alpha1.UpdateMachineStatusResponse
-	44, // [44:50] is the sub-list for method output_type
-	38, // [38:44] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	10, // 5: hangar.compute.v1alpha1.MachineSpec.container:type_name -> hangar.compute.v1alpha1.ContainerBoot
+	13, // 6: hangar.compute.v1alpha1.MachineSpec.firmware:type_name -> hangar.compute.v1alpha1.FirmwareBoot
+	14, // 7: hangar.compute.v1alpha1.MachineSpec.file_share_server:type_name -> hangar.compute.v1alpha1.FileShareServerBoot
+	16, // 8: hangar.compute.v1alpha1.MachineSpec.interfaces:type_name -> hangar.compute.v1alpha1.MachineInterface
+	34, // 9: hangar.compute.v1alpha1.MachineSpec.restart_policy:type_name -> hangar.compute.v1alpha1.RestartPolicy
+	8,  // 10: hangar.compute.v1alpha1.MachineSpec.disks:type_name -> hangar.compute.v1alpha1.MachineDisk
+	9,  // 11: hangar.compute.v1alpha1.MachineSpec.file_shares:type_name -> hangar.compute.v1alpha1.MachineFileShare
+	6,  // 12: hangar.compute.v1alpha1.MachineSpec.memory_pool:type_name -> hangar.compute.v1alpha1.MemoryPool
+	7,  // 13: hangar.compute.v1alpha1.MachineSpec.cpu_pool:type_name -> hangar.compute.v1alpha1.CPUPool
+	5,  // 14: hangar.compute.v1alpha1.MachineSpec.cpu_launch:type_name -> hangar.compute.v1alpha1.CPULaunchDecision
+	4,  // 15: hangar.compute.v1alpha1.MachineSpec.devices:type_name -> hangar.compute.v1alpha1.MachineDevice
+	35, // 16: hangar.compute.v1alpha1.CPULaunchDecision.decided:type_name -> google.protobuf.Timestamp
+	36, // 17: hangar.compute.v1alpha1.ContainerBoot.env:type_name -> hangar.compute.v1alpha1.EnvVar
+	12, // 18: hangar.compute.v1alpha1.ContainerBoot.volumes:type_name -> hangar.compute.v1alpha1.ContainerBootVolume
+	37, // 19: hangar.compute.v1alpha1.ContainerBoot.tailscale:type_name -> hangar.compute.v1alpha1.ContainerTailscale
+	38, // 20: hangar.compute.v1alpha1.ContainerBoot.secrets:type_name -> hangar.compute.v1alpha1.ContainerSecret
+	11, // 21: hangar.compute.v1alpha1.ContainerBoot.secret_contents:type_name -> hangar.compute.v1alpha1.ContainerBootSecretContent
+	15, // 22: hangar.compute.v1alpha1.FirmwareBoot.cloud_init:type_name -> hangar.compute.v1alpha1.MachineCloudInit
+	39, // 23: hangar.compute.v1alpha1.MachineStatus.conditions:type_name -> hangar.meta.v1.Condition
+	1,  // 24: hangar.compute.v1alpha1.MachineStatus.phase:type_name -> hangar.compute.v1alpha1.MachinePhase
+	35, // 25: hangar.compute.v1alpha1.MachineStatus.boot_time:type_name -> google.protobuf.Timestamp
+	19, // 26: hangar.compute.v1alpha1.MachineStatus.disks_wanted:type_name -> hangar.compute.v1alpha1.MachineDiskWanted
+	18, // 27: hangar.compute.v1alpha1.MachineStatus.cpu_credits:type_name -> hangar.compute.v1alpha1.MachineCPUCredits
+	40, // 28: hangar.compute.v1alpha1.MachineStatus.secrets:type_name -> hangar.compute.v1alpha1.ContainerSecretStatus
+	35, // 29: hangar.compute.v1alpha1.MachineCPUCredits.as_of:type_name -> google.protobuf.Timestamp
+	2,  // 30: hangar.compute.v1alpha1.GetMachineResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
+	2,  // 31: hangar.compute.v1alpha1.ListMachinesResponse.items:type_name -> hangar.compute.v1alpha1.Machine
+	41, // 32: hangar.compute.v1alpha1.WatchMachinesResponse.type:type_name -> hangar.meta.v1.EventType
+	2,  // 33: hangar.compute.v1alpha1.WatchMachinesResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
+	2,  // 34: hangar.compute.v1alpha1.ApplyMachineRequest.machine:type_name -> hangar.compute.v1alpha1.Machine
+	2,  // 35: hangar.compute.v1alpha1.ApplyMachineResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
+	2,  // 36: hangar.compute.v1alpha1.DeleteMachineResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
+	17, // 37: hangar.compute.v1alpha1.UpdateMachineStatusRequest.status:type_name -> hangar.compute.v1alpha1.MachineStatus
+	2,  // 38: hangar.compute.v1alpha1.UpdateMachineStatusResponse.machine:type_name -> hangar.compute.v1alpha1.Machine
+	20, // 39: hangar.compute.v1alpha1.MachineService.GetMachine:input_type -> hangar.compute.v1alpha1.GetMachineRequest
+	22, // 40: hangar.compute.v1alpha1.MachineService.ListMachines:input_type -> hangar.compute.v1alpha1.ListMachinesRequest
+	24, // 41: hangar.compute.v1alpha1.MachineService.WatchMachines:input_type -> hangar.compute.v1alpha1.WatchMachinesRequest
+	26, // 42: hangar.compute.v1alpha1.MachineService.ApplyMachine:input_type -> hangar.compute.v1alpha1.ApplyMachineRequest
+	28, // 43: hangar.compute.v1alpha1.MachineService.DeleteMachine:input_type -> hangar.compute.v1alpha1.DeleteMachineRequest
+	30, // 44: hangar.compute.v1alpha1.MachineService.UpdateMachineStatus:input_type -> hangar.compute.v1alpha1.UpdateMachineStatusRequest
+	21, // 45: hangar.compute.v1alpha1.MachineService.GetMachine:output_type -> hangar.compute.v1alpha1.GetMachineResponse
+	23, // 46: hangar.compute.v1alpha1.MachineService.ListMachines:output_type -> hangar.compute.v1alpha1.ListMachinesResponse
+	25, // 47: hangar.compute.v1alpha1.MachineService.WatchMachines:output_type -> hangar.compute.v1alpha1.WatchMachinesResponse
+	27, // 48: hangar.compute.v1alpha1.MachineService.ApplyMachine:output_type -> hangar.compute.v1alpha1.ApplyMachineResponse
+	29, // 49: hangar.compute.v1alpha1.MachineService.DeleteMachine:output_type -> hangar.compute.v1alpha1.DeleteMachineResponse
+	31, // 50: hangar.compute.v1alpha1.MachineService.UpdateMachineStatus:output_type -> hangar.compute.v1alpha1.UpdateMachineStatusResponse
+	45, // [45:51] is the sub-list for method output_type
+	39, // [39:45] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_hangar_compute_v1alpha1_machine_proto_init() }
@@ -2612,15 +2686,15 @@ func file_hangar_compute_v1alpha1_machine_proto_init() {
 		(*MachineSpec_Firmware)(nil),
 		(*MachineSpec_FileShareServer)(nil),
 	}
-	file_hangar_compute_v1alpha1_machine_proto_msgTypes[25].OneofWrappers = []any{}
-	file_hangar_compute_v1alpha1_machine_proto_msgTypes[27].OneofWrappers = []any{}
+	file_hangar_compute_v1alpha1_machine_proto_msgTypes[26].OneofWrappers = []any{}
+	file_hangar_compute_v1alpha1_machine_proto_msgTypes[28].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hangar_compute_v1alpha1_machine_proto_rawDesc), len(file_hangar_compute_v1alpha1_machine_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   29,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

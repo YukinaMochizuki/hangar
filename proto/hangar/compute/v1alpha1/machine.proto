@@ -69,6 +69,20 @@ message MachineSpec {
   // Unset before the machine was first burstable. See
   // docs/decisions/cpu-credits.md.
   CPULaunchDecision cpu_launch = 26;
+  // Host PCI devices the machine is given, all of one node, which the
+  // scheduler places it on. A device is given to one machine at a time.
+  // Only a firmware machine has any, and with one it can never move to
+  // another node running, nor have its running state saved. Changing them
+  // restarts the machine. See docs/decisions/pci-passthrough.md.
+  repeated MachineDevice devices = 27;
+}
+
+// MachineDevice is a host PCI device given to a machine.
+message MachineDevice {
+  // Names the Node the device is in.
+  string node = 1;
+  // Names the device, as the node's status.devices lists it.
+  string name = 2;
 }
 
 // CPULaunchDecision is whether a burstable machine gets launch credits.

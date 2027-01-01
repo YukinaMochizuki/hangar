@@ -54,7 +54,9 @@ cloud, and some people fund the hardware and should see more of it.
     system-managed.
   - A few permissions are on no kind and are held at the platform alone:
     `platform.monitoring.read`, reading the platform's monitoring
-    (`monitoring.md`), which `platform.root` and `platform.sponsor` hold.
+    (`monitoring.md`), which `platform.root` and `platform.sponsor` hold,
+    and `platform.devices.give`, giving a VM a host's PCI devices
+    (`pci-passthrough.md`), which `platform.root` holds.
   - Roles bundle permissions, and a check compares the permission asked
     for with every bound role's, never a role's name. They are built in
     for now and may become resources later. Below the platform they follow
