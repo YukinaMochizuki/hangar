@@ -11,6 +11,7 @@ import { ChassisArt, type ArtStatus } from "@/components/chassis-art";
 import { AlertList, Chart, hostCharts, LayerCard, ranges, SectionHead, Segmented } from "@/components/monitoring";
 import { Notice } from "@/components/notice";
 import { ConditionsCard } from "@/components/object";
+import { NodeDevicesCard } from "@/components/pci-devices";
 import { DetailHead, DetailSkeleton, LoadingTable, PageHead } from "@/components/page";
 import { Topbar } from "@/components/shell";
 import { EmptyState, ErrorNotice, SkeletonRows } from "@/components/states";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { ago } from "@/lib/machines";
 import { isUnavailable, monitoringPermission, useMonitoringOverview, type SeriesRange } from "@/lib/monitoring";
 import { capacities, formatAmount, nodePerms, useMachinesPerNode, useNodes, type Capacity, type NodeView, type Readiness as ReadinessKind, type Stopped } from "@/lib/nodes";
+import { useOfferedDevices } from "@/lib/pci-devices";
 import { usePlatformCan } from "@/lib/permissions";
 
 const readyTone: Record<ReadinessKind, Tone> = { ready: "ok", notReady: "fail", unknown: "pending" };
@@ -250,6 +252,7 @@ function NodePage({ n, initial, may }: { n: NodeView; initial: SeriesRange; may:
   const stopped = perNode.stopped(n.name);
   const [range, setRange] = useState<SeriesRange>(initial);
   const o = useMonitoringOverview(may.monitoring);
+  const devices = useOfferedDevices(n.devices.length > 0).items.filter((d) => d.node === n.name);
   return (
     <>
       <DetailHead
@@ -302,6 +305,7 @@ function NodePage({ n, initial, may }: { n: NodeView; initial: SeriesRange; may:
               ))}
             </ul>
           </Card>
+          <NodeDevicesCard devices={devices} />
           <Card>
             <CardHeader title="Agent" />
             <dl className="px-4 py-1">

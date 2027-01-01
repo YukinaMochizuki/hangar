@@ -21,6 +21,7 @@ import {
 } from "@hangar/api/hangar/compute/v1alpha1/container_pb";
 import { NetworkInterfaceSchema, type NetworkInterface } from "@hangar/api/hangar/compute/v1alpha1/interface_pb";
 import {
+  VirtualMachineDeviceSchema,
   VirtualMachineDiskSchema,
   VirtualMachineFileShareSchema,
   VirtualMachinePlatformSchema,
@@ -33,6 +34,7 @@ import {
 import { modeText, type Advanced, type Restart } from "@/components/container-advanced";
 import type { VolumeRow } from "@/components/volume-picker";
 import { formatNumber, parseQuantity, quantityCPU, quantityGiB } from "@/lib/quantity";
+import type { DeviceRef } from "@/lib/pci-devices";
 import { joinWords } from "@/lib/shell-words";
 
 export type MachineObject = Container | VirtualMachine;
@@ -161,6 +163,8 @@ export type FormSpec = {
   serialNumber?: string;
   /** The opaque Secrets a VM's guest may read from the metadata service, by name. */
   vmSecrets?: string[];
+  /** The host PCI devices a VM has. */
+  devices?: DeviceRef[];
 };
 
 /**
@@ -208,6 +212,7 @@ export function editedObject(base: MachineObject, changed: FormSpec): MachineObj
   if (changed.userData !== undefined) s.userData = changed.userData;
   if (changed.serialNumber !== undefined) s.platform = changed.serialNumber ? create(VirtualMachinePlatformSchema, { serialNumber: changed.serialNumber }) : undefined;
   if (changed.vmSecrets !== undefined) s.secrets = changed.vmSecrets;
+  if (changed.devices !== undefined) s.devices = changed.devices.map((d) => create(VirtualMachineDeviceSchema, d));
   if (changed.cpu !== undefined || changed.memory !== undefined || changed.memoryReserved !== undefined || changed.cpuBaseline !== undefined) {
     s.resources = create(VirtualMachineResourcesSchema, {
       cpu: changed.cpu ?? s.resources?.cpu ?? "",
@@ -347,8 +352,8 @@ function growText(g: Json | undefined): string {
  * it does: a container's image rebuilds its root disk; its interfaces,
  * volumes, entrypoint, command, environment, secrets, restart policy, cpu,
  * memory and disk reach its VMSpec and restart it; image pull secrets are read only at
- * a pull and restart nothing. A VM's interfaces, cpu, memory and serial
- * number restart it; its file shares (its shares' exports), user data
+ * a pull and restart nothing. A VM's interfaces, cpu, memory, PCI devices
+ * and serial number restart it; its file shares (its shares' exports), user data
  * (the metadata service, cloud-init's first boot) and secrets (the
  * metadata service, read afresh each time) restart nothing. Either
  * kind's interfaces whose aliases alone changed restart nothing.
@@ -395,6 +400,7 @@ export function changesOf(base: MachineObject, next: MachineObject, opts: { outs
     addReserved(ra, rb, String(ra.memory || d.memory), String(rb.memory || d.memory), !!opts.outsidePool, out);
     addBaseline(ra, rb, out);
     addInterfaces(a, b, out);
+    add("devices", "PCI devices", "restart", listDetail(a.devices, b.devices, (d) => String(d.name ?? "")));
     add("disks", "Data disks", "restart", listDetail(a.disks, b.disks, (d) => String(d.disk ?? "")));
     add("fileShares", "File shares", "nothing", listDetail(a.fileShares, b.fileShares, (s) => String(s.name ?? "")));
     add("sshAuthorizedKeys", "SSH keys", "nothing", "changed; cloud-init reads them on the first boot only");

@@ -1475,6 +1475,27 @@ Settled with the owner on screenshots before the pages read the API.
   token pages have no controls, and an object page's CLI lists only the
   commands the caller may run.
 
+### PCI devices
+
+Settled with the owner on screenshots, 2027-01 (`pci-passthrough.md`).
+
+- **A node's page lists what it offers VMs**, under Resources: each
+  device's model as people know it ("GeForce RTX 5060 Ti", its chip under
+  it), its name and addresses, whether a VM can have it, and, to whoever
+  may read every project's VMs, the VM that has it. To anyone else one that
+  works is "Usable", never "Available", as who has it is not known.
+- **A VM's form has a PCI devices section for platform administrators**
+  (`platform.devices.give`), when a node offers one. A card another VM has or
+  that cannot be used stays in sight, saying so, and cannot be picked; nor
+  can one of another node. On an edit, anyone else sees the names of what
+  the VM has, locked, and no section when it has none.
+- **A Burstable size or Shared memory with a device is refused on the
+  form**, with the reason, as the API would.
+- **A VM's page names its devices**, with the model where the caller may
+  read the node. A device whose name starts with `gpu` marks the VM "GPU"
+  beside its size. One waiting for its device says so in a banner, with the
+  node's reason.
+
 ### Platform monitoring and Nodes
 
 Settled with the owner on screenshots of mock data before the pages read the

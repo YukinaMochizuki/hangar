@@ -7,7 +7,7 @@
 
 import { useQuery } from "@connectrpc/connect-query";
 import { skipToken } from "@tanstack/react-query";
-import { NodeService, type Node } from "@hangar/api/hangar/compute/v1alpha1/node_pb";
+import { NodeService, type Node, type NodeDevice } from "@hangar/api/hangar/compute/v1alpha1/node_pb";
 import { MonitoringService } from "@hangar/api/hangar/monitoring/v1alpha1/monitoring_pb";
 import { ConditionStatus, type Condition } from "@hangar/api/hangar/meta/v1/meta_pb";
 import { date, refetchInterval } from "@/lib/machines";
@@ -81,6 +81,8 @@ export type NodeView = {
   /** The host's own IPv4 address on its uplink, the next hop of a static route to a pool; empty when not reported. */
   uplinkIpv4: string;
   host?: HostInfo;
+  /** The PCI devices its host offers to VMs, in the host's order. */
+  devices: NodeDevice[];
   conditions: Condition[];
 };
 
@@ -103,6 +105,7 @@ export function toNodeView(n: Node): NodeView {
     ipv6Prefix: n.status?.ipv6Prefix ?? "",
     uplinkIpv4: n.status?.uplinkIpv4 ?? "",
     host: placementOf(n.status?.placement, name),
+    devices: n.status?.devices ?? [],
     conditions,
   };
 }

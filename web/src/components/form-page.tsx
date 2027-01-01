@@ -122,6 +122,7 @@ export function Choice({
   onClick,
   disabled,
   label,
+  describedBy,
   className,
   role = "radio",
   children,
@@ -130,6 +131,8 @@ export function Choice({
   onClick: () => void;
   disabled?: boolean;
   label?: string;
+  /** The id of what in the card says more than its label, such as why it is disabled. */
+  describedBy?: string;
   className?: string;
   /** "checkbox" for a card of a group that takes more than one. */
   role?: "radio" | "checkbox";
@@ -141,6 +144,7 @@ export function Choice({
       role={role}
       aria-checked={selected}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled}
       onClick={onClick}
       className={cn(
